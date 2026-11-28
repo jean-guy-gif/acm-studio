@@ -776,7 +776,8 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
       );
       // Mission 127 B — (c) « Chercher les nouveaux venus » : simulé en démo, aucun appel ; deux
       // biens vus sur le marché après le rendez-vous ; un retenu. Mission 129 — de −5 % du prix
-      // (1 557 000 €), mou-07 seul : la recherche s'élargit à −10 % et trouve mou-03.
+      // (1 510 000 €), aucun : la recherche s'élargit à −10 % et trouve mou-15 et mou-03 (lot C :
+      // sur le mandat de Valbonne, 1 590 000 €).
       await expect(row.getByTestId('newcomers-proposal')).toContainText(
         'Recherche comptée dans le forfait du mois',
       );
@@ -786,7 +787,7 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
       await expect(results).toContainText(/2 trouvés/);
       await expect(results).toContainText('0 annonce comptée');
       await expectNoUsageCost(page, 'Les nouveaux venus du Point marché');
-      await expect(results).toContainText(/cherchés de 1\s?475\s?000\s?€ à 1\s?639\s?500\s?€/);
+      await expect(results).toContainText(/cherchés de 1\s?431\s?000\s?€ à 1\s?590\s?000\s?€/);
       await expect(results).toContainText(
         'recherche élargie à 10 % sous le prix de commercialisation',
       );
