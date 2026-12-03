@@ -148,6 +148,7 @@ export async function loadIdealPanel(buyer: Buyer, profile: Profile) {
               visitedAt: line.visitedAt,
               opinion: line.report?.opinion ?? null,
               outcome: line.outcome,
+              scheduledAt: line.scheduledAt ?? null,
             })),
           }),
           ownVisits.map((line) => ({

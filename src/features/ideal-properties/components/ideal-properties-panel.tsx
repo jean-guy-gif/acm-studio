@@ -1376,7 +1376,12 @@ export function IdealPropertiesPanel({
                   <span className="text-sm text-zinc-600 stage:text-white/70">
                     {[
                       item.listedPrice != null ? formatEuro(item.listedPrice) : null,
-                      item.source === 'listing' ? 'Annonce du marché' : 'Dans l’agence',
+                      // Lot F — un concurrent n'est pas « Dans l'agence » (« Son suivi » le dit).
+                      item.source === 'listing'
+                        ? 'Annonce du marché'
+                        : item.source === 'competitor'
+                          ? 'Concurrent à prospecter'
+                          : 'Dans l’agence',
                       index < baseline.length ? null : 'À retenir',
                     ]
                       .filter((part): part is string => part != null)

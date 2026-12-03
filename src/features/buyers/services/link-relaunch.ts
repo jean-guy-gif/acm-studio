@@ -9,6 +9,7 @@ import {
   type BuyerLoopProperty,
 } from '@/features/buyers/services/property-buyers';
 import type { Buyer } from '@/features/buyers/types';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
 
 // Mission 135 — « Un lien sans réponse devient une relance ». Pur.
 //   • Sa sélection la plus récente est « envoyée » à sa première proposition notée (M134) ou à son
@@ -107,7 +108,7 @@ export function relaunchMessage(input: {
 }): string {
   const language = input.language ?? 'fr';
   const t = clientTexts(language).buyer.messages;
-  const lines = [t.hello(input.buyer.name)];
+  const lines = [t.hello(greetingName(input.buyer.name))];
   const ask = t.relaunch.ask(
     language === 'fr'
       ? dayLabel(input.sentOn)

@@ -16,6 +16,9 @@ import {
   type VisitOpinion,
   type VisitTag,
 } from '@/features/buyer-messages/templates/types';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
+
+export { greetingName };
 
 // Mission 139 — les messages prêts de l'après-visite et de la recherche, dans la langue du client :
 // le code assemble, dans l'ordre, les phrases que chaque modèle a écrites ; il n'invente rien (un
@@ -85,7 +88,7 @@ export function visitBuyerMessage(input: {
   const disliked = spokenTags(input.report.disliked).map((tag) => t.visit.tags[tag].disliked);
   return signed(
     [
-      t.greeting(input.buyerName),
+      t.greeting(greetingName(input.buyerName)),
       t.visit.thanks(
         t.property(input.property.kind, input.property.city),
         visitDay(input.visitedAt, t.locale),
@@ -116,7 +119,7 @@ export function visitSellerMessage(input: {
   const disliked = spokenTags(input.report.disliked).map((tag) => t.visit.tags[tag].disliked);
   return signed(
     [
-      s.hello(input.sellerName),
+      s.hello(greetingName(input.sellerName)),
       s.line(visitDay(input.visitedAt, t.locale), s.opinions[input.report.opinion]),
       liked.length > 0 ? s.liked(listOf(liked, t.locale)) : '',
       disliked.length > 0 ? s.disliked(listOf(disliked, t.locale)) : '',
@@ -187,7 +190,7 @@ export function weeklyReportMessage(input: {
     body = `${t.weekly.lead}${parts.join(', ')}.`;
   }
   return signed(
-    [t.greeting(input.buyerName), t.weekly.intro, body, t.weekly.closing],
+    [t.greeting(greetingName(input.buyerName)), t.weekly.intro, body, t.weekly.closing],
     input.advisorFirstName,
   );
 }
@@ -198,5 +201,8 @@ export function meetingProposalMessage(input: {
   advisorFirstName: string | null;
 }): string {
   const t = TEMPLATES[input.language];
-  return signed([t.greeting(input.buyerName), t.meeting.body], input.advisorFirstName);
+  return signed(
+    [t.greeting(greetingName(input.buyerName)), t.meeting.body],
+    input.advisorFirstName,
+  );
 }

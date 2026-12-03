@@ -17,6 +17,8 @@ import {
 import { getVisitLetters } from '@/features/buyer-prospecting/queries/get-visit-letters';
 import { getVisitVouchers } from '@/features/visit-voucher/queries/get-visit-vouchers';
 import { getVisitOfferAnswers } from '@/features/purchase-offer/queries/get-offer-answers';
+import { getClosedMandates } from '@/features/mandate-life/queries/get-mandates-beyond-signed';
+import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Visites — ACM Studio' };
@@ -68,7 +70,8 @@ export default async function VisitsPage({
   // Mission 137 — le bon de visite signé de chaque visite.
   const supabase = await createClient();
   // Mission 138 — et la réponse du vendeur à l'offre née de chaque visite.
-  const [vouchers, offerAnswers] = await Promise.all([
+  const profile = await getProfile();
+  const [vouchers, offerAnswers, closedMandates] = await Promise.all([
     getVisitVouchers(
       supabase,
       lines.map((line) => line.id),
@@ -77,8 +80,17 @@ export default async function VisitsPage({
       supabase,
       lines.map((line) => line.id),
     ),
+    // Lot F — l'étape d'un mandat sous compromis, vendu ou terminé : la mention sur ses visites.
+    profile ? getClosedMandates(supabase, profile.agency_id) : Promise.resolve(null),
   ]);
+  // La mention d'une visite à venir sur un mandat clos, sauf pour l'acquéreur de son compromis.
+  const closedStageOf = (line: VisitLine): string | null => {
+    if (line.visitedAt != null || line.itemSource !== 'project') return null;
+    const closed = closedMandates?.get(line.itemReference);
+    return closed && closed.compromiseBuyerId !== line.buyerId ? closed.label : null;
+  };
   const pending = lines.filter((line) => line.visitedAt == null);
+  const nowMs = new Date().getTime();
   const done = lines.filter((line) => line.visitedAt != null);
   return (
     // La refonte, lot F (Jean-Guy, 26/11) — Visites aligné sur le socle : le titre et sa ligne, les
@@ -93,6 +105,12 @@ export default async function VisitsPage({
           </p>
         ) : null}
       </div>
+      {profile && closedMandates == null ? (
+        <p role="alert" className={alertError}>
+          L’étape des mandats n’a pas pu être lue&nbsp;: rechargez la page pour savoir si un bien
+          est sous compromis.
+        </p>
+      ) : null}
       {offerAnswers == null ? (
         <p role="alert" className={alertError}>
           Les réponses aux offres d’achat n’ont pas pu être lues&nbsp;: rechargez la page.
@@ -134,6 +152,11 @@ export default async function VisitsPage({
                       letter={letters.get(line.id) ?? null}
                       voucher={vouchers.get(line.id) ?? null}
                       offerAnswer={offerAnswers?.get(line.id) ?? null}
+                      closedStage={closedStageOf(line)}
+                      warnBuyer={
+                        line.scheduledAt != null && new Date(line.scheduledAt).getTime() > nowMs
+                      }
+                      stepOnlyOnPhone
                     />
                   ))}
                 </ul>

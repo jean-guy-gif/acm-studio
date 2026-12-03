@@ -84,8 +84,13 @@ export function todayBoard(dues: SuiviTask[], today: string): TodayBoard {
     const lines: TodayLine[] = [];
     // Mission 145 — une relance qui porte l'argument (des acquéreurs prêts) a sa propre ligne, en
     // tête du bloc Vendeurs ; l'Urgent n'est jamais regroupé.
+    // Lot F — une visite confirmée sur un mandat clos (« prévenez … ») a aussi sa ligne : elle ne se
+    // range jamais dans « Organiser des visites ».
     const own = tasks.filter(
-      (task) => block === 'urgent' || (task.kind === 'follow_up' && (task.readyBuyers ?? 0) > 0),
+      (task) =>
+        block === 'urgent' ||
+        (task.kind === 'follow_up' && (task.readyBuyers ?? 0) > 0) ||
+        (task.kind === 'visit' && task.closedStage != null),
     );
     for (const task of own) {
       lines.push({
@@ -109,7 +114,14 @@ export function todayBoard(dues: SuiviTask[], today: string): TodayBoard {
     if (lines.length > 0) blocks.push({ key: block, lines });
   }
   const lineCount = blocks.reduce((sum, block) => sum + block.lines.length, 0);
-  return { blocks, lineCount, taskCount: dues.length };
+  // Lot F (Jean-Guy, 03/12) — la prospection compte pour une seule tâche, quel que soit le nombre
+  // de mandats à démarcher : la pastille reste lisible (son bloc dit « courriers et passages »).
+  const prospecting = dues.filter((task) => BLOCK_OF[task.kind] === 'prospecting').length;
+  return {
+    blocks,
+    lineCount,
+    taskCount: dues.length - prospecting + (prospecting > 0 ? 1 : 0),
+  };
 }
 
 // --- « Mes tâches » ----------------------------------------------------------------------------

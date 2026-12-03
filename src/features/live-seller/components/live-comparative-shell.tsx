@@ -39,6 +39,7 @@ import { clientTexts, textLanguage, type TextLanguage } from '@/lib/client-texts
 import { LivePageRevised } from '@/features/live-seller/components/live-page-revised';
 import { LivePageQuickGuess } from '@/features/live-seller/components/live-page-quick-guess';
 import { LivePageQuickReveal } from '@/features/live-seller/components/live-page-quick-reveal';
+import { slowRevealNote } from '@/features/live-seller/services/slow-reveal';
 import { LivePagePerceived } from '@/features/live-seller/components/live-page-perceived';
 import { LivePageProperty } from '@/features/live-seller/components/live-page-property';
 import { LivePagePrice } from '@/features/live-seller/components/live-page-price';
@@ -97,6 +98,13 @@ export type LiveStageTheme = 'dark' | 'light';
 // (page courante, plein écran, thème scène sombre/clair au choix du conseiller).
 // Nothing about the source data is editable here; only the seller's Live answers
 // are persisted through server actions.
+// Lot F (Jean-Guy, 03/12) — une révélation de prix de plus de 2 secondes est notée au journal,
+// avec sa durée ; rien ne s'affiche devant le vendeur.
+function noteSlowReveal(started: number): void {
+  const note = slowRevealNote(performance.now() - started);
+  if (note) signalClientError('live', note);
+}
+
 export function LiveComparativeShell({
   projectId,
   live,
@@ -726,6 +734,7 @@ export function LiveComparativeShell({
         go(1);
         return;
       }
+      const revealStarted = performance.now();
       const r = await awaited(() =>
         deliverLiveFragment(projectId, {
           kind: 'comparable-reveal',
@@ -733,6 +742,7 @@ export function LiveComparativeShell({
           formData: fd,
         }),
       );
+      noteSlowReveal(revealStarted);
       if (!r.ok) {
         setAwaitError(errorFor(r.error, t.saveFailed));
         return;
@@ -810,6 +820,7 @@ export function LiveComparativeShell({
         setAwaitError(t.priceGuessMissing);
         return;
       }
+      const revealStarted = performance.now();
       const r = await awaited(() =>
         deliverLiveFragment(projectId, {
           kind: 'comparable-reveal',
@@ -817,6 +828,7 @@ export function LiveComparativeShell({
           formData: fd,
         }),
       );
+      noteSlowReveal(revealStarted);
       if (!r.ok) {
         setAwaitError(errorFor(r.error, t.saveFailed));
         return;

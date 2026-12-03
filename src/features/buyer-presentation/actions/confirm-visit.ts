@@ -21,6 +21,7 @@ import { getProfile } from '@/lib/auth/get-profile';
 import { spokenLanguage } from '@/lib/client-language';
 import { clientTexts, textLanguage } from '@/lib/client-texts';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
 
 const FAILED = 'L’action n’a pas abouti. Réessayez.';
 
@@ -130,7 +131,7 @@ export async function confirmVisit(
   );
   const signature = context.profile.first_name?.trim();
   const message = [
-    t.hello(context.buyer.name),
+    t.hello(greetingName(context.buyer.name)),
     ...t.visitConfirm.lines(
       property,
       moment.day(language),

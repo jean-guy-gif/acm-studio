@@ -39,6 +39,7 @@ import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 import { FRENCH_TEXTS } from '@/lib/client-texts/fr';
 import type { DossierAcademiaLink } from '@/features/buyer-dossier/types';
 import { withFrenchSpacing } from '@/lib/typography/french-spacing';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 140 — dans la langue de l'acquéreur, celle de son déroulé (le français par défaut).
 const screensOf = (deck: BuyerDeck) => clientTexts(deck.language ?? 'fr').buyer.screens;
@@ -236,7 +237,7 @@ function AcademiaLinkList({ deck, entries }: { deck: BuyerDeck; entries: Dossier
           >
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm text-zinc-600">
-                {item.letter} · {item.item.label}
+                {item.letter} · <KeepHyphens text={item.item.label} />
               </span>
               <span className="font-title text-base font-bold text-brand-deep">
                 {t.livingHereLink}

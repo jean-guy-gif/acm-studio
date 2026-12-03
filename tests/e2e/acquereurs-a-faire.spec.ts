@@ -51,7 +51,11 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
         ),
       })),
     );
-    const total = blocks.reduce((sum, block) => sum + block.tasks, 0);
+    // Lot F (Jean-Guy, 03/12) — la prospection compte pour une seule tâche.
+    const total = blocks.reduce(
+      (sum, block) => sum + (block.key === 'prospecting' ? (block.tasks > 0 ? 1 : 0) : block.tasks),
+      0,
+    );
     expect(total, 'La démo a des tâches aujourd’hui').toBeGreaterThan(1);
     await expect(page.getByTestId('today-summary')).toHaveText(
       `${total} choses à faire, la plus urgente en premier.`,
@@ -116,11 +120,12 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
     await expectOneFilled(page, 'Acquéreurs, à faire aujourd’hui (ordinateur)');
     await expectNoHorizontalScroll(page, 'Acquéreurs, à faire aujourd’hui (1440 × 900)');
 
-    // Une visite demandée sur un mandat et un bien à proposer font une carte par ACQUÉREUR : la
-    // tâche du mandat porte ses acquéreurs, et dit le bien.
+    // Une visite sur un mandat et un bien à proposer font une carte par ACQUÉREUR : la tâche du
+    // mandat porte ses acquéreurs, et dit le bien. Lot F — la visite confirmée des Moreau chez les
+    // Garnier (vendus) porte la mention du mandat : les prévenir.
     const moreau = rows.filter({ hasText: 'Famille Moreau' });
     await expect(moreau.getByTestId('person-task')).toHaveText(
-      /^Visite demandée\s: la maison de \p{Lu}/u,
+      /^Visite confirmée\s: la maison de \p{Lu}.+ · Vendu par l’agence$/u,
     );
     const proposed = rows.getByTestId('person-task').filter({ hasText: /^Un bien à proposer/ });
     expect(await proposed.count()).toBeGreaterThanOrEqual(2);
@@ -184,7 +189,8 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
     for (const other of await others.all()) {
       await expect(other.locator('a, button').first()).toBeVisible();
     }
-    expect(await filledShown(page)).toEqual(['Organiser la visite']);
+    // Lot F — leur visite confirmée chez les Garnier (vendus) : les prévenir, « Voir la visite ».
+    expect(await filledShown(page)).toEqual(['Voir la visite']);
     await lambert.click();
     await expect(detail.getByTestId('buyers-today-name')).toHaveText('M. et Mme Lambert');
     // « Ouvrir sa fiche » y mène ; la fiche ramène à « Acquéreurs ».

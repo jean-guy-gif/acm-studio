@@ -43,6 +43,11 @@ export function closingQuestion(hasAgreedPrice: boolean, language: TextLanguage 
 // Mission 116 — le prix de commercialisation en couleur face à l'analyse du conseiller : titre et
 // montant colorés, le libellé toujours à côté du titre (jamais la couleur seule). Sans analyse
 // du conseiller (M109), aucune couleur ni libellé.
+// La seconde question de l'écran (« Alors, on lance la vente ? », « Qu'est-ce qui vous manquerait
+// pour être à 10 ? ») : la taille de « Sur quel prix partons-nous ? ».
+const subQuestion =
+  'font-title text-2xl leading-tight font-bold text-brand-deep sm:text-3xl stage:text-white';
+
 export function LivePageClosing({
   agreedPrice,
   hasAgreedPrice,
@@ -66,7 +71,9 @@ export function LivePageClosing({
   const { language, texts } = useLiveTexts();
   const t = texts.live.closing;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 sm:gap-8">
+    // Lot F (Jean-Guy, 03/12) — l'écran tient sans défiler à 1512 × 771 : moins d'air entre les
+    // blocs, la seconde question à la taille de celle de la Conclusion, un champ de deux lignes.
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 sm:gap-6">
       <div className="flex flex-col gap-3">
         <h2 className={question}>
           {/* « à ce prix » seulement s'il y a un prix : sinon la phrase ne désigne rien. */}
@@ -99,16 +106,16 @@ export function LivePageClosing({
 
       {score === MAX_LAUNCH_READINESS ? (
         <div className={`${panel} live-enter flex flex-col gap-2`}>
-          <h3 className={question}>{t.launch}</h3>
+          <h3 className={subQuestion}>{t.launch}</h3>
         </div>
       ) : score != null ? (
-        <div className={`${panel} live-enter flex flex-col gap-4`}>
-          <h3 className={question}>{t.missing}</h3>
+        <div className={`${panel} live-enter flex flex-col gap-3`}>
+          <h3 className={subQuestion}>{t.missing}</h3>
           <label className="flex flex-col gap-2">
             <span className={fieldLabel}>{t.answerOptional}</span>
             <textarea
               name="seller_launch_readiness_missing"
-              rows={3}
+              rows={2}
               maxLength={MAX_LIVE_COMMENT_LENGTH}
               value={missing}
               onChange={(event) => onMissingChange(event.currentTarget.value)}

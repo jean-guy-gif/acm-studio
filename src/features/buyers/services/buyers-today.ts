@@ -120,6 +120,8 @@ export function buyerTaskWhat(task: SuiviTask, today: string): string {
         .join(' · ');
     case 'visit': {
       const where = taskProperty(task);
+      // Lot F — une visite déjà confirmée sur un mandat clos porte la mention (« Sous compromis »).
+      if (task.closedStage) return `Visite confirmée\u00a0: ${where} · ${task.closedStage}`;
       return (task.count ?? 1) > 1
         ? `${task.count} visites demandées\u00a0: ${where}`
         : `Visite demandée\u00a0: ${where}`;
@@ -175,6 +177,8 @@ export function buyerTaskTone(task: SuiviTask, lateDays: number): Tone {
   if (task.kind === 'offer_answer') return task.decision === 'accepted' ? 'good' : 'watch';
   if (task.kind === 'offer_expiry' || task.kind === 'buyer_recontact') return 'watch';
   if (lateDays > 0) return 'watch';
+  // Lot F — une visite confirmée sur un mandat clos : à regarder avant d'agir (le prévenir).
+  if (task.kind === 'visit' && task.closedStage) return 'watch';
   if (task.kind === 'visit') return 'good';
   return 'plain';
 }

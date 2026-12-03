@@ -125,6 +125,19 @@ describe('son suivi : un bien, une ligne', () => {
     expect(one(rows, 'project:p1').visited).toBe(false);
   });
 
+  it('une visite confirmée : « Visite confirmée », plus « à organiser » (lot F)', () => {
+    const rows = {
+      ...base,
+      visits: [{ ...base.visits[1]!, scheduledAt: '2026-12-04T09:00:00Z' }],
+    };
+    const entry = one(rows, 'project:p1');
+    expect(entry.group).toBe('to_visit');
+    expect(entry.confirmed).toBe(true);
+    expect(followUpPill(entry)).toEqual({ text: 'Visite confirmée', tone: 'ok' });
+    expect(followUpSummary(buyerFollowUp(rows), 0, 1)).toContain('1 visite confirmée');
+    expect(followUpSummary(buyerFollowUp(rows), 0, 1)).not.toContain('à organiser');
+  });
+
   it('envoyé sans réponse, ou « Peut-être » : en attente', () => {
     expect(followUpPill(one(base, 'project:p2'))).toEqual({ text: 'Peut-être', tone: 'plain' });
     expect(followUpPill(one(base, 'project:p4'))).toEqual({ text: 'Sans réponse', tone: 'wait' });

@@ -392,14 +392,35 @@ describe('un mandat clos', () => {
     expect(task?.buyerName).toBe('Famille Keller');
   });
 
-  it('un mandat clos : une visite déjà confirmée reste telle quelle', () => {
+  it('un mandat clos : une visite déjà confirmée garde sa ligne, avec la mention (lot F)', () => {
     const confirmed = { ...visit, buyerName: 'La famille Moreau', buyerId: 'b2', confirmed: true };
     const tasks = dossierTasks(
-      input({ mandateClosed: true, visits: [visit, confirmed], readyCount: 2 }),
+      input({
+        mandateClosed: true,
+        stage: 'under_compromise',
+        visits: [visit, confirmed],
+        readyCount: 2,
+      }),
     );
-    const task = tasks.find((entry) => entry.kind === 'visit')!;
-    expect(task.count).toBe(1);
-    expect(task.buyerName).toBe('La famille Moreau');
+    const visitTasks = tasks.filter((entry) => entry.kind === 'visit');
+    expect(visitTasks).toHaveLength(1);
+    expect(visitTasks[0]!.count).toBe(1);
+    expect(visitTasks[0]!.buyerName).toBe('La famille Moreau');
+    expect(visitTasks[0]!.closedStage).toBe('Sous compromis');
     expect(tasks.map((entry) => entry.kind)).not.toContain('prospect');
+  });
+
+  it('une visite confirmée n’est plus « à organiser » ; les autres le restent (lot F)', () => {
+    const confirmed = { ...visit, buyerName: 'La famille Moreau', buyerId: 'b2', confirmed: true };
+    const only = dossierTasks(input({ visits: [confirmed] })).filter(
+      (entry) => entry.kind === 'visit',
+    );
+    expect(only).toEqual([]);
+    const both = dossierTasks(input({ visits: [visit, confirmed] })).filter(
+      (entry) => entry.kind === 'visit',
+    );
+    expect(both).toHaveLength(1);
+    expect(both[0]!.count).toBe(1);
+    expect(both[0]!.closedStage).toBeUndefined();
   });
 });

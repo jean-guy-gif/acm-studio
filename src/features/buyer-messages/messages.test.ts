@@ -173,6 +173,16 @@ describe('le retour au vendeur', () => {
     expect(message).not.toMatch(/Keller|offre|budget/i);
   });
 
+  it('le nom tel que tapé prend sa majuscule : « Bonjour Deborah, » (lot F)', () => {
+    const message = visitSellerMessage({
+      sellerName: 'deborah',
+      visitedAt: VISITED_AT,
+      report: KELLER,
+      advisorFirstName: null,
+    });
+    expect(message.split('\n')[0]).toBe('Bonjour Deborah,');
+  });
+
   it('chaque avis se dit en une proposition juste', () => {
     const line = (opinion: VisitReport['opinion']) =>
       visitSellerMessage({
