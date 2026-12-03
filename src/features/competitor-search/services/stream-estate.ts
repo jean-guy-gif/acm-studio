@@ -174,6 +174,9 @@ const propertySchema = z.object({
   location: z.object({ lat: nullableNumber, lon: nullableNumber }).nullable().optional(),
   floor: nullableNumber,
   elevator: z.boolean().nullable().optional(),
+  // Lot G — la V2 dit elle-même le neuf (`constructionStatus` : « NEW », « UNDER_CONSTRUCTION ») ;
+  // absent en V1.
+  constructionStatus: nullableString.catch(null),
   adverts: z.array(advertSchema),
 });
 
@@ -346,6 +349,13 @@ export function priceDrops(adverts: StreamEstateAdvert[]): number[] {
 // L'éditeur ne distingue pas : « SL », type pro, contact « Agence professionnelle » pour 16 annonces
 // neuves comme pour 64 de l'ancien. La description n'est JAMAIS lue.
 export function isStreamEstateNewBuild(property: StreamEstateProperty, now: Date): boolean {
+  // Lot G — la V2 le dit : le neuf reste « en complément » (05/10).
+  if (
+    property.constructionStatus === 'NEW' ||
+    property.constructionStatus === 'UNDER_CONSTRUCTION'
+  ) {
+    return true;
+  }
   if (isGeneratedNewBuildTitle(property.title)) return true;
   const year = now.getFullYear();
   return property.adverts.some(

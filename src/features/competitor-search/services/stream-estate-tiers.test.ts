@@ -19,6 +19,7 @@ import {
   type TieredSearchInput,
 } from '@/features/competitor-search/services/stream-estate-tiers';
 import type { CompetitorSearchCriteria, GeoPoint } from '@/features/competitor-search/types';
+import { v2RequestBody } from '@/features/competitor-search/services/stream-estate-v2';
 
 // Mission 71 — la recherche par crans, rejouée sur une API SIMULÉE qui applique les mêmes filtres
 // que Stream Estate (mesures du 06/10 : rayon en km, exclusion de communes, tranches de surface,
@@ -794,6 +795,23 @@ describe('les plus récents d’abord', () => {
     for (const call of api.calls) {
       expect(call.params.getAll('order[updatedAt]')).toEqual(['desc']);
       expect(call.params.has('order[createdAt]')).toBe(false);
+    }
+  });
+});
+
+// Lot G — chaque requête que construisent les élargissements (cercles, communes voisines, pièces
+// libres, prix à ±5 %, la veille triée par création) se traduit en V2 : aucun paramètre ne reste
+// sans équivalent, aucune recherche ne part élargie en silence.
+describe('lot G — chaque requête des élargissements se traduit en V2', () => {
+  it('toutes les pages de tous les crans, puis la veille', async () => {
+    for (const overrides of [{}, { newestFirst: true }]) {
+      const { api, run } = search([], overrides);
+      await run;
+      expect(api.calls.length).toBeGreaterThan(3);
+      for (const call of api.calls) {
+        const translated = v2RequestBody(call.params);
+        expect(translated, call.params.toString()).toMatchObject({ ok: true });
+      }
     }
   });
 });
