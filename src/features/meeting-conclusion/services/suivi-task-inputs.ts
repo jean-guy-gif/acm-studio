@@ -180,6 +180,7 @@ export function suiviTaskInputs(input: {
       buyerName: visit.buyerName,
       buyerId: visit.buyerId,
       confirmed: visit.scheduledAt != null,
+      ofSaleBuyer: visit.buyerId != null && visit.buyerId === conclusion?.life?.compromiseBuyerId,
     })),
   }));
 }

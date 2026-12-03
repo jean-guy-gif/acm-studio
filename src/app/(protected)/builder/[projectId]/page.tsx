@@ -392,7 +392,16 @@ export default async function ProjectPage({ params, searchParams }: ProjectPageP
         ) : null}
 
         {prospectingRows ? (
-          <ProspectingSection projectId={projectId} rows={prospectingRows} />
+          <ProspectingSection
+            projectId={projectId}
+            rows={prospectingRows}
+            mandateClosed={
+              mandateView?.readable === true &&
+              (mandateView.stage === 'under_compromise' ||
+                mandateView.stage === 'sold' ||
+                mandateView.stage === 'ended')
+            }
+          />
         ) : (
           <CompetitorLocatorWatcher projectId={projectId} enabled={watchLocator} />
         )}
