@@ -119,7 +119,10 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
   const buyerDeclined = buyerOpen.filter((card) => card.row.status === 'declined');
   const anything = sellers.length > 0 || buyerProspecting.cards.length > 0;
   // « Préparer tous les courriers » : pour UN bien vendeur, dès qu'un dossier est prêt.
-  const lettersReady = sellerId != null && board.some((card) => card.row.status === 'ready');
+  // Lot D — jamais pour un mandat sous compromis, vendu ou terminé : ses courriers ne partent plus.
+  const filteredClosed = sellers.some((seller) => seller.projectId === sellerId && seller.closed);
+  const lettersReady =
+    sellerId != null && !filteredClosed && board.some((card) => card.row.status === 'ready');
   // La veille du Localisateur (M75) tourne pour chaque mandat affiché ; l'avis discret
   // (Localisateur absent, partage éteint) ne se dit qu'une fois.
   const watched = sellers.filter((seller) => sellerId == null || seller.projectId === sellerId);

@@ -138,12 +138,15 @@ export function groupProspecting(entries: ProspectingEntry[]): ProspectingCard[]
 
 // La copie d'une carte qui appartient à ce bien vendeur (le courrier compare NOTRE bien au
 // sien) ; sans filtre, la copie de référence.
+// Lot D — jamais la copie d'un mandat sous compromis, vendu ou terminé : la référence, qui préfère
+// un mandat qui vit.
 export function cardCopy(card: ProspectingCard, sellerId: string | null): ProspectingEntry {
   const reference = { row: card.row, seller: card.seller };
   if (sellerId == null || card.seller.projectId === sellerId) {
     return reference;
   }
-  return card.copies.find((copy) => copy.seller.projectId === sellerId) ?? reference;
+  const copy = card.copies.find((entry) => entry.seller.projectId === sellerId);
+  return copy && copy.seller.closed !== true ? copy : reference;
 }
 
 // « Martin · Vence ; Dupont · Vence »
