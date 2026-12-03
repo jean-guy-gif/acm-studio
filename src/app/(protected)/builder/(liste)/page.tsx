@@ -6,6 +6,7 @@ import {
   badgeNeutral,
   badgeSelected,
   btnPrimary,
+  btnSecondary,
   card,
   emptyState,
   kickerLabel,
@@ -99,7 +100,8 @@ export default async function BuilderPage({ searchParams }: BuilderPageProps) {
                 Aucun dossier en cours.
               </p>
               <p>Créez un dossier pour préparer un rendez-vous vendeur.</p>
-              <Link href="/builder/new" className={`${btnPrimary} mt-3`}>
+              {/* Lot F — un seul bouton plein : « Nouveau dossier vendeur », en tête (M146). */}
+              <Link href="/builder/new" className={`${btnSecondary} mt-3`}>
                 Créer un dossier
               </Link>
             </>

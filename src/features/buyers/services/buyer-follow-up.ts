@@ -73,6 +73,9 @@ export type FollowUpRows = {
     visitedAt: string | null;
     opinion: string | null;
     outcome: string;
+    // Lot F — le jour et l'heure posés (« Confirmer la visite », M142) : elle n'est plus « à
+    // organiser ».
+    scheduledAt?: string | null;
   }[];
   competitorUrls: ReadonlyMap<string, string | null>;
 };
@@ -113,6 +116,8 @@ export type FollowUpEntry = {
   // Il l'a vu en présentation, avec le conseiller : la date de cette présentation (la plus
   // ancienne), même si le lien lui a été partagé avant. Absent : jamais présenté.
   presentedAt?: string | null;
+  // Lot F — ses visites à venir sont toutes confirmées : « Visite confirmée », plus « à organiser ».
+  confirmed?: boolean;
 };
 
 type Draft = {
@@ -297,6 +302,7 @@ export function buyerFollowUp(rows: FollowUpRows): FollowUpEntry[] {
       again: false,
       lastAt: dates.sort().at(-1) ?? '',
       presentedAt: known.presentedAt,
+      confirmed: pending.length > 0 && pending.every((visit) => visit.scheduledAt != null),
     };
     // Visité, et une autre visite à organiser : elle a sa ligne sous « Visites à organiser ».
     if (group === 'visited' && pending.length > 0) {
@@ -365,7 +371,11 @@ export function followUpPill(entry: FollowUpEntry): { text: string; tone: Follow
   if (entry.group === 'dismissed') return { text: 'Écarté pour lui', tone: 'off' };
   if (entry.group === 'refused') return { text: 'Refusé', tone: 'no' };
   if (entry.group === 'visited') return { text: 'Visité', tone: 'ok' };
-  if (entry.group === 'to_visit') return { text: 'À organiser', tone: 'now' };
+  if (entry.group === 'to_visit') {
+    return entry.confirmed
+      ? { text: 'Visite confirmée', tone: 'ok' }
+      : { text: 'À organiser', tone: 'now' };
+  }
   const last = entry.answers.at(-1)?.answer;
   if (last === 'visit') return { text: 'Veut le visiter', tone: 'ok' };
   if (last === 'maybe') return { text: 'Peut-être', tone: 'plain' };
@@ -373,8 +383,12 @@ export function followUpPill(entry: FollowUpEntry): { text: string; tone: Follow
 }
 
 // La ligne du haut : les nombres, sans les zéros ; un bien compte une fois, même sur deux lignes.
-// `pendingVisits` : ses visites à organiser.
-export function followUpSummary(entries: FollowUpEntry[], pendingVisits: number): string | null {
+// `pendingVisits` : ses visites à organiser ; `confirmedVisits` (lot F) : ses visites confirmées.
+export function followUpSummary(
+  entries: FollowUpEntry[],
+  pendingVisits: number,
+  confirmedVisits = 0,
+): string | null {
   const biens = entries.filter((entry) => !entry.again);
   if (biens.length === 0) return null;
   const count = (group: FollowUpGroup) => biens.filter((entry) => entry.group === group).length;
@@ -387,6 +401,9 @@ export function followUpSummary(entries: FollowUpEntry[], pendingVisits: number)
     sent > 0 ? `${sent} bien${s(sent)} envoyé${s(sent)}` : null,
     visited > 0 ? `${visited} visité${s(visited)}` : null,
     pendingVisits > 0 ? `${pendingVisits} visite${s(pendingVisits)} à organiser` : null,
+    confirmedVisits > 0
+      ? `${confirmedVisits} visite${s(confirmedVisits)} confirmée${s(confirmedVisits)}`
+      : null,
     refused > 0 ? `${refused} refusé${s(refused)}` : null,
     dismissed > 0 ? `${dismissed} écarté${s(dismissed)} pour lui` : null,
   ]
@@ -485,7 +502,8 @@ function seenMention(
     return last ? `Visité ${formatRelativeDay(last, now)}` : 'Visité';
   }
   const sent = sentMention(entry, now);
-  return entry.group === 'to_visit' ? `${sent} · visite à organiser` : sent;
+  if (entry.group !== 'to_visit') return sent;
+  return `${sent} · ${entry.confirmed ? 'visite confirmée' : 'visite à organiser'}`;
 }
 
 export function seenWithHim(

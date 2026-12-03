@@ -18,6 +18,7 @@ import { Photo } from '@/features/seller-synthesis/components/seller-synthesis-d
 import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 import { formatEuro } from '@/lib/format';
 import { displayPhotoUrl } from '@/lib/photo-url';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 163 A — l'« Étude de marché » en fil conducteur (maquette M163-fil-conducteur, validée par
 // Jean-Guy le 20/11) : une idée par page, la conclusion en titre. Couverture, ce que l'étude apprend,
@@ -159,7 +160,7 @@ function CompetitorCard({
       <div className="flex min-w-0 flex-1 flex-col px-4 py-3">
         <span className={kicker}>{card.kicker}</span>
         <h3 className="mt-0.5 font-title text-lg leading-tight font-bold text-brand-deep">
-          {card.label}
+          <KeepHyphens text={card.label} />
         </h3>
         <div className="mt-2 grid grid-cols-2 gap-3 border-b border-zinc-200 pb-2">
           <div>

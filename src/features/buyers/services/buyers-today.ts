@@ -120,6 +120,8 @@ export function buyerTaskWhat(task: SuiviTask, today: string): string {
         .join(' · ');
     case 'visit': {
       const where = taskProperty(task);
+      // Lot F — une visite déjà confirmée sur un mandat clos porte la mention (« Sous compromis »).
+      if (task.closedStage) return `Visite confirmée\u00a0: ${where} · ${task.closedStage}`;
       return (task.count ?? 1) > 1
         ? `${task.count} visites demandées\u00a0: ${where}`
         : `Visite demandée\u00a0: ${where}`;

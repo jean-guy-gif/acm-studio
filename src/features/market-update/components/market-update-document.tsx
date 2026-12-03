@@ -28,6 +28,7 @@ import { formatDay, formatEuro, formatEuroPerSquareMeter, formatPercent } from '
 
 type UpdateTexts = ClientTexts['documents']['marketUpdate'];
 import { displayPhotoUrl } from '@/lib/photo-url';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 127 — le « Point marché » : ce qui a bougé depuis le rendez-vous, à la forme de la
 // synthèse (M113) — couverture en pleine photo, titres numérotés, une fiche par concurrent qui ne
@@ -298,7 +299,7 @@ function CompetitorPage({
             {!item.newcomer && !item.shownAtMeeting ? t.notShown : ''}
           </div>
           <h3 className="font-title text-lg leading-snug font-bold text-brand-darker">
-            {item.label}
+            <KeepHyphens text={item.label} />
           </h3>
         </div>
         {photos.length > 0 ? (

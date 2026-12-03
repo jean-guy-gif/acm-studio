@@ -263,6 +263,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
           visitedAt: line.visitedAt,
           opinion: line.report?.opinion ?? null,
           outcome: line.outcome,
+          scheduledAt: line.scheduledAt ?? null,
         })),
       })
     : [];
@@ -1047,7 +1048,11 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
           leur nombre ; le détail d'une visite n'apparaît qu'une fois sa ligne ouverte. */}
       <BuyerFollowUp
         entries={followUp}
-        summary={followUpSummary(followUp, visits.length)}
+        summary={followUpSummary(
+          followUp,
+          visits.filter((line) => !line.scheduledAt).length,
+          visits.filter((line) => line.scheduledAt).length,
+        )}
         unread={suiviUnread}
         lastVisit={lastVisit}
         messagesGroup={messagesGroup}

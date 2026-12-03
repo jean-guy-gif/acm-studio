@@ -201,7 +201,13 @@ export function VisitActions({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5" data-testid="visit-links">
+      {/* Lot F (Jean-Guy, 03/12) — sur téléphone, une seule action par visite, celle de son
+          étape : les autres gestes apparaissent quand leur étape arrive (tablette et ordinateur
+          les gardent en liens). */}
+      <div
+        className="hidden flex-wrap items-baseline gap-x-4 gap-y-1.5 md:flex"
+        data-testid="visit-links"
+      >
         {next.links.confirm ? (
           <button
             type="button"

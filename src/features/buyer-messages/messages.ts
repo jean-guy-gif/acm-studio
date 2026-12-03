@@ -63,6 +63,13 @@ export function visitDay(iso: string, locale: string): string {
   }).format(new Date(iso));
 }
 
+// Lot F (Jean-Guy, 03/12) — le nom tel que tapé, sa première lettre en capitale : « Bonjour
+// Deborah, », jamais « Bonjour deborah, ». Rien d'autre ne change (« M. et Mme Lopez » reste tel quel).
+export function greetingName(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.charAt(0).toLocaleUpperCase('fr') + trimmed.slice(1);
+}
+
 export type VisitReport = {
   opinion: VisitOpinion;
   liked: readonly string[];
@@ -85,7 +92,7 @@ export function visitBuyerMessage(input: {
   const disliked = spokenTags(input.report.disliked).map((tag) => t.visit.tags[tag].disliked);
   return signed(
     [
-      t.greeting(input.buyerName),
+      t.greeting(greetingName(input.buyerName)),
       t.visit.thanks(
         t.property(input.property.kind, input.property.city),
         visitDay(input.visitedAt, t.locale),
@@ -116,7 +123,7 @@ export function visitSellerMessage(input: {
   const disliked = spokenTags(input.report.disliked).map((tag) => t.visit.tags[tag].disliked);
   return signed(
     [
-      s.hello(input.sellerName),
+      s.hello(greetingName(input.sellerName)),
       s.line(visitDay(input.visitedAt, t.locale), s.opinions[input.report.opinion]),
       liked.length > 0 ? s.liked(listOf(liked, t.locale)) : '',
       disliked.length > 0 ? s.disliked(listOf(disliked, t.locale)) : '',
@@ -187,7 +194,7 @@ export function weeklyReportMessage(input: {
     body = `${t.weekly.lead}${parts.join(', ')}.`;
   }
   return signed(
-    [t.greeting(input.buyerName), t.weekly.intro, body, t.weekly.closing],
+    [t.greeting(greetingName(input.buyerName)), t.weekly.intro, body, t.weekly.closing],
     input.advisorFirstName,
   );
 }
@@ -198,5 +205,8 @@ export function meetingProposalMessage(input: {
   advisorFirstName: string | null;
 }): string {
   const t = TEMPLATES[input.language];
-  return signed([t.greeting(input.buyerName), t.meeting.body], input.advisorFirstName);
+  return signed(
+    [t.greeting(greetingName(input.buyerName)), t.meeting.body],
+    input.advisorFirstName,
+  );
 }
