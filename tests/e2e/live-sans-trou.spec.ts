@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './test';
+import { expect, test, type Locator, type Page } from './test';
 
 import { demoCredentials, login, resetDemoByScreen } from './support';
 
@@ -91,6 +91,41 @@ async function freshDemo(page: Page): Promise<string> {
   return id!;
 }
 
+// Un champ lu UNE fois, sous une limite courte (aléa du 10/11 au 03/12) : la spec le vérifiait en
+// quatre temps (présent, visible, modifiable, vide) ; réseau et processeur ralentis, l'écran changeait
+// entre deux temps (la durée révélée remplace le champ, M95) et la lecture attendait 20 s un champ
+// qui n'existait plus. Absent ou caché, il n'y a rien à saisir : le bouton « Valider » le dit.
+const SHORT_MS = 2_000;
+async function fillIfEmpty(field: Locator, value: string): Promise<boolean> {
+  // L'écran sans ce champ : rien à attendre (`count` ne lit que l'instant).
+  if ((await field.count()) === 0) return false;
+  const current = await field.inputValue({ timeout: SHORT_MS }).catch(() => null);
+  if (current !== '') return false;
+  // Saisir peut être lent (processeur ralenti ×4, champ grisé pendant un enregistrement) : la
+  // limite courte ne vaut que pour la lecture.
+  return field
+    .fill(value, { timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+}
+
+// Une seconde sans changement du libellé du bouton ni de la présence du champ (cinq au plus).
+async function settle(button: Locator, field: Locator): Promise<void> {
+  let last = '';
+  let since = Date.now();
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const state = `${(await button.textContent().catch(() => '')) ?? ''}|${await field.count()}`;
+    if (state !== last) {
+      last = state;
+      since = Date.now();
+    } else if (Date.now() - since >= 1_000) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 const frames = (page: Page) =>
   page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames.slice());
 
@@ -161,7 +196,12 @@ for (const [name, network] of Object.entries(PROFILES)) {
               }
               return still;
             },
-            { timeout: 60_000, intervals: [100] },
+            {
+              timeout: 60_000,
+              intervals: [100],
+              // L'étape et l'écran d'avant : un échec dit où il s'est arrêté.
+              message: `L’écran n’a pas changé après « ${label} » (écran ${before.type}, bouton « ${before.btn} »)`,
+            },
           )
           .toBeGreaterThanOrEqual(400);
         const after = (await frames(page)).filter((f) => f.t >= clicked);
@@ -205,33 +245,32 @@ for (const [name, network] of Object.entries(PROFILES)) {
         await radio('seller_serious_competitor', 'yes');
         await radio('seller_most_dangerous_comparable_id');
         const price = main.locator('input[data-price-for]').first();
+        const field =
+          (await price.count()) > 0
+            ? await price.getAttribute('data-price-for', { timeout: SHORT_MS }).catch(() => null)
+            : null;
         if (
-          (await price.count()) > 0 &&
-          (await price.isVisible()) &&
-          (await price.inputValue()) === ''
+          field != null &&
+          (await fillIfEmpty(price, field === 'commercialization_price' ? '760000' : '745000'))
         ) {
-          const field = await price.getAttribute('data-price-for');
-          await price.fill(field === 'commercialization_price' ? '760000' : '745000');
           if (field === 'commercialization_price') {
             await page.getByRole('button', { name: 'Enregistrer le prix' }).click();
             await expect(page.getByText('Prix de commercialisation enregistré.')).toBeVisible();
           }
         }
         const days = main.locator('input[name="seller_estimated_days_on_market"]').first();
-        if (
-          (await days.count()) > 0 &&
-          (await days.isVisible()) &&
-          (await days.isEditable()) &&
-          (await days.inputValue()) === ''
-        ) {
-          await days.fill('60');
-        }
+        await fillIfEmpty(days, '60');
         const byId = page.getByTestId('live-validate');
         const button =
           (await byId.count()) > 0
             ? byId
             : page.getByRole('button', { name: /Valider et continuer/ }).last();
         await expect(button).toBeEnabled({ timeout: 30_000 });
+        // L'écran peut encore changer après une stabilité apparente : au rythme accéléré, la
+        // devinette de durée paraît sous le prix révélé, parfois plus d'une seconde après (aléa du
+        // 03/12, étape 22). Une seconde sans changement du bouton ni du champ, puis ce qui manque.
+        await settle(button, days);
+        if (await fillIfEmpty(days, '60')) await expect(button).toBeEnabled({ timeout: 30_000 });
         await measure(`${step + 1}. ${(await button.textContent())?.trim()}`, () => button.click());
       }
       await expect(main).toContainText(/échelle de 1 à 10/i);

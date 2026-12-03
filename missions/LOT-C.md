@@ -107,3 +107,12 @@ Le chef avance avec ces réponses ; Jean-Guy corrige après.
 - La production, comptée avant en lecture seule : 38 conclusions dont 29 signées, empreinte
   `9cb12d1b…`. Son application est le geste de Jean-Guy (sauvegarde vérifiée, simulation, `db push
   --remote`) ; le chef relit ensuite en lecture seule.
+
+## La migration en production (03/12)
+
+Appliquée par Jean-Guy le 03/12 après la sauvegarde `2026-12-03_1155`, vérifiée. Relue par le chef en
+lecture seule ensuite, exactement la prédiction : 112 migrations, 54 tables toutes avec la RLS,
+59 politiques, 71 fonctions, 40 déclencheurs, 176 index, droits 645 / 27 / 117, 18 fonctions
+ouvertes à tous ; les conclusions 44 colonnes et 40 contraintes, les 38 lignes inchangées (29
+signées, empreinte `9cb12d1b…`) ; aucun avenant ; sur les deux tables, le navigateur en lecture
+seule, le serveur tout. Le code du lot C attend le « oui » de Jean-Guy et l'accord de la juriste.

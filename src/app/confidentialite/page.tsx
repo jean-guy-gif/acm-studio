@@ -161,6 +161,16 @@ export default function ConfidentialitePage() {
               puis la conclusion notée par le conseiller.
             </li>
             <li>
+              La vie du mandat&nbsp;: pour un mandat signé, le conseiller note sa date de fin et
+              s’il se reconduit tacitement, les avenants de baisse de prix (leur date et le nouveau
+              prix), le compromis (sa date, la date prévue de l’acte et l’acquéreur — une fiche
+              acquéreur de l’agence, ou «&nbsp;venu d’ailleurs&nbsp;», sans autre donnée sur lui),
+              puis l’acte (sa date et le prix de vente), ou la fin du mandat sans vente. Ces
+              renseignements sont visibles par les seuls membres de l’agence&#x202f;; ils servent au
+              conseiller à suivre le mandat jusqu’à la vente, et au manager de l’agence à suivre les
+              ventes&#x202f;; ils ne sont jamais montrés à un autre client ni à une autre agence.
+            </li>
+            <li>
               L’historique des relances&nbsp;: quand un vendeur est «&nbsp;à relancer&nbsp;», le
               conseiller note le motif de la relance, puis chaque relance qu’il fait. ACM Studio
               conserve la date de la relance, la note d’une ligne que le conseiller peut y joindre
