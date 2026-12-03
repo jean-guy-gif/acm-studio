@@ -195,10 +195,8 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   « Offre d'achat » reste proposée dès la première visite, et le rangement des réponses par
   sélection (`answers-by-selection`) n'a toujours plus d'usage : à retirer.
 - 25/11 · Lancement 11 · Vu pendant le parcours sur le compte de Jean-Guy, pas corrigé :
-  - Live : la révélation d'un prix a mis 5 à 8 secondes à s'afficher (réseau du poste ce matin-là ?
-    à remesurer) ; le dernier écran (« Qu'est-ce qui vous manquerait ? ») défile en lui-même à
-    1512 × 771 ; sur « Merci », le logo n'est pas centré ; sur « Conclusion », « Enregistrer le
-    prix » et « Valider et continuer » ont le même poids (deux boutons blancs).
+  - Live : sur « Merci », le logo n'est pas centré (les deux autres remarques du Live passent au
+    lot de finitions, entrée du 03/12 ; la révélation du prix est mesurée et close le 03/12).
   - Import d'une annonce : le message d'attente dit « aspirés pour vous » ; une photo entièrement
     noire publiée par l'annonce (5 Ko) est gardée telle quelle et se voit dans la présentation.
   - Biens idéaux : dans « Sélection actuelle », un concurrent à prospecter porte « Dans l'agence »
@@ -484,3 +482,12 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
     le tableau vide ne dit pas « Aucun bien pour ce filtre » ;
   - vu en mesurant la révélation : « Lancer le Live », au-delà de 6 concurrents, écrit
     « 10concurrents retenus » (l'espace manque).
+- 03/12 · Lot de finitions (Jean-Guy, 03/12) · Trois points du Live, pour un même lot :
+  - le dernier écran (« Qu'est-ce qui vous manquerait ? ») défile en lui-même à 1512 × 771 ;
+  - sur « Conclusion », « Enregistrer le prix » et « Valider et continuer » ont le même poids (deux
+    boutons blancs) ;
+  - noter au journal d'erreurs toute révélation d'un prix qui dépasse 2 secondes, avec sa durée
+    (mesurée le 03/12 : médiane 0,52 s, pire 0,65 s en production).
+- 03/12 · Lot D (Jean-Guy, 03/12) · Une visite déjà confirmée avec un autre acquéreur, sur un mandat
+  passé sous compromis (ou vendu, ou terminé), ne porte aucune mention « Sous compromis », ni dans
+  « Aujourd'hui » ni sur Visites : le conseiller doit penser à prévenir cet acquéreur.
