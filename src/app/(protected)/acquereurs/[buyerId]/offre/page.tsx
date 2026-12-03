@@ -78,8 +78,8 @@ export default async function OfferPage({ params, searchParams }: Props) {
             {NOTE_OUTSIDE_OFFER_LABEL}
           </Link>
           <p className="text-sm text-zinc-600 stage:text-white/70">
-            Une fois l’offre faite avec votre modèle, notez-la ici&nbsp;: sa fiche passe «&nbsp;Sous
-            offre&nbsp;» et le dossier du vendeur avance.
+            Une fois l’offre faite avec votre modèle, notez-la sur sa fiche&nbsp;: ACM suit la
+            réponse du vendeur, puis la vente.
           </p>
         </div>
       ) : context.agency == null ? (

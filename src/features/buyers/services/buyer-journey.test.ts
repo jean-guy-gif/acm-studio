@@ -443,6 +443,16 @@ describe('une offre déjà faite (lot E)', () => {
     expect(next.noteOffer).toBeUndefined();
   });
 
+  it('« Avec prêt » lu dans les notes, encore « À vérifier » : la question d’abord, sur la page de l’offre (lot B)', () => {
+    const next = buyerNextAction(
+      { ...buyer, financingMode: 'loan', fieldsToVerify: ['financing_mode'] },
+      considered,
+      NOW,
+    );
+    expect(next.primary.href).toBe('/acquereurs/b1/offre');
+    expect(next.noteOffer?.label).toBe('Noter une offre déjà faite');
+  });
+
   it('« Comptant » ou pas encore dit : « Préparer l’offre » reste, le geste en lien discret', () => {
     for (const financingMode of ['cash', 'not_said', undefined]) {
       const next = buyerNextAction({ ...buyer, financingMode }, considered, NOW);

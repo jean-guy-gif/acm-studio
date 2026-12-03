@@ -198,7 +198,7 @@ export function mandateSheet(input: MandateSheetInput): MandateSheet {
         .join(' · '),
       {
         // Lot E — une offre déjà faite, sans document : la petite ligne le dit (retouche 2).
-        history: offer.documentId ? null : OUTSIDE_OFFER_NOTE,
+        history: offer.outside ? OUTSIDE_OFFER_NOTE : null,
         actions:
           offer.buyerId && offer.documentId
             ? [

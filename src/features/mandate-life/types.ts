@@ -58,4 +58,6 @@ export type MandateOffer = {
   price: number | null;
   // L'offre signée, pour « Voir l'offre » (`/acquereurs/<fiche>/offre/<document>`).
   documentId?: string | null;
+  // Lot E — une offre déjà faite, avec le modèle de l'agence : aucune offre signée dans ACM.
+  outside?: boolean;
 };

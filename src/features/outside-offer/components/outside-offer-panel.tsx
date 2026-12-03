@@ -145,6 +145,7 @@ export function OutsideOfferPanel({
   idealHref,
   open,
   answering = false,
+  candidatesFailed = false,
 }: {
   buyerId: string;
   candidates: readonly OutsideOfferCandidate[];
@@ -155,6 +156,8 @@ export function OutsideOfferPanel({
   open: boolean;
   // « Noter la réponse du vendeur » (`?reponse-offre=1`) : la réponse porte le bouton plein.
   answering?: boolean;
+  // « Son suivi » n'a pas pu être lu : la liste n'est pas « aucun bien » (M98).
+  candidatesFailed?: boolean;
 }) {
   const router = useRouter();
   const [itemId, setItemId] = useState<string | null>(
@@ -215,7 +218,16 @@ export function OutsideOfferPanel({
           <fieldset className="flex flex-col gap-2">
             <legend className={`${fieldLabel} mb-1`}>Le bien</legend>
             <input type="hidden" name="itemId" value={itemId ?? ''} />
-            {candidates.length === 0 ? (
+            {candidatesFailed ? (
+              <p
+                role="alert"
+                className="text-sm font-semibold text-red-700 stage:text-red-300"
+                data-testid="outside-offer-candidates-failed"
+              >
+                Les biens de son suivi n’ont pas pu être lus&nbsp;: rechargez la page.
+              </p>
+            ) : null}
+            {candidates.length === 0 && !candidatesFailed ? (
               <p className={hintText} data-testid="outside-offer-no-candidate">
                 Aucun bien dans sa sélection.
               </p>

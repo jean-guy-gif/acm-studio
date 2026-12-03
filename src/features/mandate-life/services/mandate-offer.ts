@@ -9,6 +9,7 @@ export type MandateOfferAnswer = OfferHold & {
   price?: number | null;
   // Lot E — nul pour une offre déjà faite (avec le modèle de l'agence) : aucune offre à ouvrir.
   documentId?: string | null;
+  outside?: boolean;
 };
 
 export function mandateOfferOf(
@@ -24,6 +25,7 @@ export function mandateOfferOf(
         buyerName: held.buyerName,
         price: held.price ?? null,
         documentId: held.documentId ?? null,
+        outside: held.outside === true,
       }
     : null;
 }
