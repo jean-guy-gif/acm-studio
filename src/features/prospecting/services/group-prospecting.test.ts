@@ -234,6 +234,15 @@ describe('la copie de référence préfère un mandat qui vit', () => {
     expect(card.sellers.map((seller) => seller.projectId)).toEqual(['garnier', 'lopez']);
   });
 
+  it('filtré sur le mandat vendu, le courrier part de la copie du mandat qui vit', () => {
+    const [card] = groupProspecting([
+      closed('garnier', addressed('a', ADDRESS, { listingKey: 'seloger:9' })),
+      entry('lopez', addressed('b', ADDRESS, { listingKey: 'seloger:9' })),
+    ]);
+    expect(cardCopy(card, 'garnier').seller.projectId).toBe('lopez');
+    expect(cardCopy(card, 'lopez').seller.projectId).toBe('lopez');
+  });
+
   it('tous les mandats clos : la règle d’avant (adresse confirmée, sinon la première)', () => {
     const [card] = groupProspecting([
       closed('garnier', row('a', { listingKey: 'seloger:8' })),

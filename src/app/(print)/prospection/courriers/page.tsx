@@ -19,6 +19,7 @@ import {
   prospectionHref,
 } from '@/features/prospecting/services/filter-prospecting';
 import { cardCopy } from '@/features/prospecting/services/group-prospecting';
+import { MANDATE_CLOSED_MESSAGE } from '@/features/prospecting-file/services/file-access';
 
 // Le titre de la page est le nom que le navigateur propose au fichier PDF.
 export const metadata: Metadata = { title: 'Courriers de prospection' };
@@ -54,6 +55,20 @@ export default async function LettersPage({ searchParams }: LettersPageProps) {
           Choisissez d’abord un bien vendeur dans Prospection&nbsp;: les courriers se préparent pour
           un mandat à la fois.
         </p>
+      </main>
+    );
+  }
+
+  // Lot D (Jean-Guy, 03/12) — notre mandat sous compromis, vendu ou terminé : plus de courrier qui
+  // présente notre bien ; la page le dit, sans rien préparer.
+  if (seller.closed) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-4 bg-white px-6 py-10 text-zinc-900">
+        <Link href="/prospection" className={backLink}>
+          ← Retour à Prospection
+        </Link>
+        <h1 className={sectionTitle}>Courriers de prospection</h1>
+        <p className={hintText}>{MANDATE_CLOSED_MESSAGE}</p>
       </main>
     );
   }
