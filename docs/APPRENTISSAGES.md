@@ -1002,6 +1002,16 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - 27/11 · Lot A · L'essai s'est figé de 16 h 30 à 16 h 52 : la remise à zéro de la démo restée à
   « 12 dossiers » sans erreur, la recherche simulée des nouveaux venus muette ; aucun journal
   (base d'essai, Vercel) ne l'a vu ; vert au second passage, sur le même code.
+- (03/12, lot B) Une page ouverte avant un déploiement garde l'ancienne version chez Vercel, écran et
+  serveur, tant qu'elle n'est pas rechargée : mesuré sur l'essai le 28/11 (une offre signée sans la
+  question nouvelle). Un changement de règle au serveur ne protège donc pas une page déjà ouverte :
+  on déploie le soir, quand personne n'est connecté (`npm run base:qui`).
+- (03/12) Le scratchpad de la session peut être vidé pendant une pause (redémarrage) : les outils de
+  l'essai (le worktree, l'attente du déploiement, les tranches de specs, les comptes) se recréent ;
+  `git worktree prune` d'abord.
+- (03/12) Une migration appliquée aux bases avant que son code soit dans `main` casse le nettoyage de
+  l'agence de test des autres branches (`nettoyer-test.mjs` refuse une table qu'il ne classe pas) :
+  la même ligne de classement va dans chaque branche qui joue les specs.
 
 ## La base
 
