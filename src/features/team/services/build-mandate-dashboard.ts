@@ -26,6 +26,12 @@ export type DashboardConclusion = {
   // Mission 130 — les deux prix du chemin, pour l'écart moyen venu du Suivi.
   sellerPerceivedPrice?: number | null;
   commercializationPrice?: number | null;
+  // Lot C — la vie du mandat : le compromis, la vente, et le prix du mandat le jour de la vente
+  // (le dernier avenant compris, question 20).
+  compromiseSignedOn?: string | null;
+  deedSignedOn?: string | null;
+  salePrice?: number | null;
+  mandatePrice?: number | null;
 };
 export type DashboardAdvisor = { id: string; name: string };
 // Mission 115 — une collaboration obtenue avec un confrère (un concurrent retenu d'un mandat).
@@ -49,6 +55,12 @@ export type MandateFigures = {
   // Mission 130 — l'écart moyen entre le prix du vendeur et le prix de commercialisation des
   // mandats signés, en % (il a quitté le Suivi) ; null sans mandat dont les deux prix sont connus.
   averagePriceGap: number | null;
+  // Lot C — les mandats vendus par l'agence ; le délai médian du mandat au compromis, sur tous les
+  // compromis notés, en jours entiers ; l'écart moyen entre le prix du mandat (dernier avenant
+  // compris) et le prix de vente, en % (question 20). null sans donnée.
+  sold: number;
+  medianDaysToCompromise: number | null;
+  averageSaleGap: number | null;
 };
 
 export type MandateDashboard = {
@@ -102,6 +114,32 @@ function figures(rows: DashboardConclusion[], collaborations = 0): MandateFigure
         commercializationPrice: c.commercializationPrice ?? null,
       })),
     ),
+    ...saleFigures(signed),
+  };
+}
+
+// Lot C — sur les mandats signés : vendus (l'acte et son prix notés), le délai du mandat au
+// compromis, l'écart entre le prix du mandat et le prix de vente.
+function saleFigures(
+  signed: DashboardConclusion[],
+): Pick<MandateFigures, 'sold' | 'medianDaysToCompromise' | 'averageSaleGap'> {
+  const sold = signed.filter((c) => c.deedSignedOn && c.salePrice != null);
+  const delays = signed
+    .map((c) => {
+      const from = c.signedAt ?? c.concludedAt;
+      return c.compromiseSignedOn && from
+        ? (Date.parse(`${c.compromiseSignedOn}T12:00:00Z`) - Date.parse(from)) / DAY_MS
+        : Number.NaN;
+    })
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  const gaps = sold
+    .filter((c) => c.mandatePrice != null && c.mandatePrice > 0)
+    .map((c) => ((c.salePrice! - c.mandatePrice!) / c.mandatePrice!) * 100);
+  const days = median(delays);
+  return {
+    sold: sold.length,
+    medianDaysToCompromise: days == null ? null : Math.round(days),
+    averageSaleGap: gaps.length > 0 ? gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length : null,
   };
 }
 

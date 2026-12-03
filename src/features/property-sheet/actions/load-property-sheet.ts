@@ -20,6 +20,7 @@ import { SHEET_NOT_FOUND, SHEET_UNREADABLE } from '@/features/property-sheet/she
 import { getProfile } from '@/lib/auth/get-profile';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
 import { createClient } from '@/lib/supabase/server';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 // Mission 152 (partie B) — la fiche complète d'un bien, à l'ouverture, pour le conseiller SEUL
 // (Jean-Guy, 11/11) : un concurrent, un mandat de l'agence, ou un bien d'une sélection. Tout est
@@ -104,13 +105,17 @@ async function mandateFacts(client: Client, agencyId: string, projectId: string)
     return { error: SHEET_UNREADABLE };
   }
   if (!property.data) return { error: SHEET_NOT_FOUND };
+  // Lot C (question 15) — le prix du mandat après ses avenants.
+  const amended = await getAmendedPrices(client, agencyId, [projectId]);
+  if (!amended) return { error: SHEET_UNREADABLE };
   const paths = readPhotoPaths(property.data.photo_urls ?? null);
   const photos = (await signPropertyPhotos(client, paths, PHOTO_TTL_SECONDS))
     .map((photo) => photo.url)
     .filter((url): url is string => url != null);
-  const price = conclusion.data?.commercialization_price;
+  const signed = conclusion.data?.commercialization_price;
+  const price = amendedPrice(signed != null ? Number(signed) : null, projectId, amended);
   return {
-    facts: sheetFactsFromMandate(property.data, photos, price != null ? Number(price) : null),
+    facts: sheetFactsFromMandate(property.data, photos, price),
   };
 }
 

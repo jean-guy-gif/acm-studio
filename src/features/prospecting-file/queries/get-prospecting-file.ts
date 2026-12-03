@@ -48,6 +48,7 @@ import { getAgency } from '@/lib/auth/get-agency';
 import { getProfile } from '@/lib/auth/get-profile';
 import { siteUrl } from '@/lib/site-url';
 import { createClient } from '@/lib/supabase/server';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 // Mission 84 — tout ce qu'il faut pour afficher ou enregistrer le dossier d'un concurrent.
 // Cadré sur l'agence de l'appelant ; ouvert seulement pour un dossier conclu « mandat signé »
@@ -249,6 +250,9 @@ export async function getProspectingFile(
   const theirSigned = savedTheirPhoto.path
     ? await signPropertyPhotos(supabase, [savedTheirPhoto.path], PHOTO_URL_TTL_SECONDS)
     : [];
+  // Une lecture des avenants en échec ne laisse jamais partir un prix faux (M98).
+  const amended = await getAmendedPrices(supabase, agencyId, [projectId]);
+  if (!amended) throw new Error('Les avenants du mandat n’ont pas pu être lus.');
   return {
     status: 'ready',
     version,
@@ -256,7 +260,8 @@ export async function getProspectingFile(
     profileId: profile.id,
     facts: buildProspectingFacts({
       ours: property,
-      ourPrice: conclusion?.commercialization_price ?? null,
+      // Lot C (question 15) — notre prix, celui du mandat après ses avenants.
+      ourPrice: amendedPrice(conclusion?.commercialization_price ?? null, projectId, amended),
       theirs: competitor,
       theirAddress: confirmedAddress,
       theirAddressSource: competitor.locator_source,

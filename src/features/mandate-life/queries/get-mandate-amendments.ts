@@ -21,7 +21,7 @@ export async function getMandateAmendments(
     .eq('agency_id', agencyId)
     .in('project_id', projectIds);
   if (error) return null;
-  for (const row of data ?? []) {
+  for (const row of Array.isArray(data) ? data : []) {
     const price = toAmount(row.price);
     if (price == null) continue;
     const list = byProject.get(row.project_id) ?? [];

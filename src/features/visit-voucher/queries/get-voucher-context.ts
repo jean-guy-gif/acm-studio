@@ -21,6 +21,7 @@ import {
 import type { VisitorPiece, VoucherAgency } from '@/features/visit-voucher/services/voucher-text';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 // Mission 137 — ce que l'écran du bon de visite sait déjà d'un acquéreur : ses visites (non
 // annulées) et, pour chacune, si elle peut porter un bon (§ 9 : un bien de l'agence en mandat
@@ -160,7 +161,7 @@ export async function getVoucherContext(
         .filter((key): key is string => key != null),
     ),
   ];
-  const [conclusions, subjects, competitors, previous, prospects] = await Promise.all([
+  const [conclusions, subjects, competitors, previous, prospects, amended] = await Promise.all([
     projectIds.length > 0
       ? supabase
           .from('project_meeting_conclusions')
@@ -197,6 +198,8 @@ export async function getVoucherContext(
           .eq('agency_id', agencyId)
           .in('listing_key', listingKeys)
       : Promise.resolve({ data: [], error: null }),
+    // Lot C (question 15) — le prix du mandat après ses avenants.
+    getAmendedPrices(supabase, agencyId, projectIds),
   ]);
   if (
     conclusions.error ||
@@ -204,7 +207,8 @@ export async function getVoucherContext(
     competitors.error ||
     previous.error ||
     prospects.error ||
-    buyerDocuments.error
+    buyerDocuments.error ||
+    amended == null
   ) {
     return {
       ok: false,
@@ -262,7 +266,15 @@ export async function getVoucherContext(
       eligible = conclusion?.outcome === 'signed';
       note = eligible ? 'Mandat signé' : VOUCHER_NOT_AGENCY;
       // `numeric` arrive en texte de l'API (M134).
-      const agreed = Number(conclusion?.commercialization_price ?? Number.NaN);
+      const agreed = Number(
+        amendedPrice(
+          conclusion?.commercialization_price == null
+            ? null
+            : Number(conclusion.commercialization_price),
+          line.itemReference,
+          amended,
+        ) ?? Number.NaN,
+      );
       price = Number.isFinite(agreed) && agreed > 0 ? agreed : price;
       const subject = subjectOf.get(line.itemReference);
       address =

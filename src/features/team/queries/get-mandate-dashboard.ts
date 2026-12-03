@@ -10,6 +10,9 @@ import {
   type BuyerSearchFigures,
 } from '@/features/team/services/build-buyer-search-figures';
 import { listingIdentityKey } from '@/features/comparable-import/utils/extract-listing-key';
+import { getMandateAmendments } from '@/features/mandate-life/queries/get-mandate-amendments';
+import { mandatePrice } from '@/features/mandate-life/services/mandate-price';
+import { toAmount } from '@/features/mandate-life/services/mandate-row';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 
@@ -33,7 +36,7 @@ export async function getMandateDashboard(): Promise<
     supabase
       .from('project_meeting_conclusions')
       .select(
-        'project_id, outcome, mandate_type, concluded_at, signed_at, first_outcome, objections, frozen_seller_perceived_price, commercialization_price',
+        'project_id, outcome, mandate_type, concluded_at, signed_at, first_outcome, objections, frozen_seller_perceived_price, commercialization_price, compromise_signed_on, deed_signed_on, sale_price',
       )
       .eq('agency_id', profile.agency_id),
     supabase
@@ -51,6 +54,13 @@ export async function getMandateDashboard(): Promise<
   if (projects.error || conclusions.error || profiles.error || collaborations.error) {
     return null;
   }
+  // Lot C (question 20) — le prix du mandat le jour de la vente : le dernier avenant compris ; une
+  // lecture en échec ne montre pas le tableau (jamais un écart faux).
+  const signedIds = (conclusions.data ?? [])
+    .filter((row) => row.outcome === 'signed')
+    .map((row) => row.project_id);
+  const amendments = await getMandateAmendments(supabase, profile.agency_id, signedIds);
+  if (!amendments) return null;
   const advisors = (profiles.data ?? []).map((row) => ({
     id: row.id,
     name: [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || 'Conseiller',
@@ -71,6 +81,13 @@ export async function getMandateDashboard(): Promise<
       objections: row.objections,
       sellerPerceivedPrice: row.frozen_seller_perceived_price,
       commercializationPrice: row.commercialization_price,
+      compromiseSignedOn: row.compromise_signed_on,
+      deedSignedOn: row.deed_signed_on,
+      salePrice: toAmount(row.sale_price),
+      mandatePrice: mandatePrice(
+        toAmount(row.commercialization_price),
+        amendments.get(row.project_id) ?? [],
+      ).current,
     })),
     advisors,
     collaborations: (collaborations.data ?? []).map((row) => ({ projectId: row.project_id })),
