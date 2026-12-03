@@ -318,6 +318,26 @@ describe('la page « Aujourd’hui »', () => {
     expect(board.taskCount).toBe(6);
   });
 
+  it('la prospection compte pour une seule tâche dans la pastille (lot F)', () => {
+    const board = todayBoard(
+      [
+        task({ kind: 'prospect', projectId: 'p7', count: 3 }),
+        task({ kind: 'prospect', projectId: 'p8', count: 2 }),
+        task({
+          kind: 'prospect_buyers',
+          projectId: 'p9',
+          prospectCard: undefined,
+          propertyKey: 'k',
+        }),
+        task({ projectId: 'p1' }),
+      ],
+      TODAY,
+    );
+    // Trois tâches de prospection, comptées une fois, plus la relance.
+    expect(board.taskCount).toBe(2);
+    expect(todayBoard([task({ projectId: 'p1' })], TODAY).taskCount).toBe(1);
+  });
+
   it('une relance qui porte l’argument a sa ligne, en tête des Vendeurs', () => {
     const board = todayBoard(
       [

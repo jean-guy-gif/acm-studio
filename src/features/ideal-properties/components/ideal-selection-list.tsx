@@ -51,7 +51,9 @@ export function IdealSelectionList({ selection }: { selection: IdealSelection })
                   >
                     {item.position}. {item.label}
                   </PropertySheetButton>
-                  {item.category ? (
+                  {/* Lot F — « Dans l'agence » seulement pour un mandat : un concurrent dit
+                      « Concurrent à prospecter » (le badge de sa source, à côté). */}
+                  {item.category && !(item.category === 'agency' && item.source !== 'project') ? (
                     <span className={badgeBrand}>{SELECTION_CATEGORY_LABELS[item.category]}</span>
                   ) : null}
                   <span className={badgeNeutral}>{SELECTION_SOURCE_LABELS[item.source]}</span>

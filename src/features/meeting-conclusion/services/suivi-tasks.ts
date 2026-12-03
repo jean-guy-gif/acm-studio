@@ -10,7 +10,11 @@ import {
   RENEWAL_NOTICE_DAYS,
 } from '@/features/mandate-life/services/mandate-dates';
 import { marketUpdateRuns } from '@/features/mandate-life/services/mandate-stage';
-import type { MandateLife, MandateStage } from '@/features/mandate-life/types';
+import {
+  MANDATE_STAGE_LABELS,
+  type MandateLife,
+  type MandateStage,
+} from '@/features/mandate-life/types';
 
 // Mission 130 — « Une seule prochaine étape » : ce que le Suivi demande au conseiller, daté. Une
 // tâche est DUE le jour de son échéance et après (en retard) ; la liste « À faire aujourd'hui »
@@ -147,6 +151,9 @@ export type SuiviTask = {
   weekStart?: string;
   // Lancement, mission 7 — le compte rendu à saisir : le jour et l'heure confirmés de la visite.
   scheduledAt?: string;
+  // Lot F — une visite déjà confirmée sur un mandat clos : son étape (« Sous compromis »…), la
+  // mention qui dit au conseiller de prévenir l'acquéreur.
+  closedStage?: string;
   // Mission 145 — relance d'un vendeur à relancer : les acquéreurs prêts qui correspondent à son
   // bien (l'argument), et le jour de la relance prévue (« Relancer plus tôt ? »).
   readyBuyers?: number;
@@ -302,27 +309,44 @@ export function dossierTasks(input: SuiviTaskInput): SuiviTask[] {
       });
     }
     tasks.push(...mandateLifeTasks(input, base));
-    // Lot D — un mandat clos n'organise plus la visite d'un nouvel acquéreur : restent ses visites
-    // déjà confirmées, telles quelles, et celles de l'acquéreur du compromis ; les autres demandes
-    // restent sur Visites.
-    const visits = input.visits
-      .filter(
-        (visit) => !input.mandateClosed || visit.confirmed === true || visit.ofSaleBuyer === true,
-      )
-      .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-    const first = visits[0];
-    const firstDay = dayOf(first?.requestedAt);
-    if (first && firstDay) {
-      tasks.push({
+    // Lot D — un mandat clos n'organise plus la visite d'un nouvel acquéreur : restent celles de
+    // l'acquéreur du compromis ; les autres demandes restent sur Visites. Lot F (Jean-Guy, 03/12) —
+    // une visite confirmée n'est plus « à organiser » : elle l'est déjà.
+    const toOrganize = input.visits
+      .filter((visit) => visit.confirmed !== true)
+      .filter((visit) => !input.mandateClosed || visit.ofSaleBuyer === true);
+    const visitTask = (
+      visits: SuiviTaskInput['visits'],
+      closedStage?: string,
+    ): SuiviTask | null => {
+      const sorted = [...visits].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+      const first = sorted[0];
+      const firstDay = dayOf(first?.requestedAt);
+      if (!first || !firstDay) return null;
+      return {
         ...base,
         kind: 'visit',
         dueOn: firstDay,
-        count: visits.length,
+        count: sorted.length,
         buyerName: first.buyerName,
-        visitBuyers: visits.flatMap((visit) =>
+        visitBuyers: sorted.flatMap((visit) =>
           visit.buyerId ? [{ id: visit.buyerId, name: visit.buyerName ?? '' }] : [],
         ),
-      });
+        ...(closedStage ? { closedStage } : {}),
+      };
+    };
+    const organize = visitTask(toOrganize);
+    if (organize) tasks.push(organize);
+    // Lot F (Jean-Guy, 03/12) — sur un mandat sous compromis, vendu ou terminé, une visite déjà
+    // confirmée d'un autre acquéreur garde sa ligne, avec la mention : le conseiller le prévient.
+    if (input.mandateClosed) {
+      const warn = visitTask(
+        input.visits.filter((visit) => visit.confirmed === true && visit.ofSaleBuyer !== true),
+        input.stage && input.stage !== 'unknown' && input.stage in MANDATE_STAGE_LABELS
+          ? MANDATE_STAGE_LABELS[input.stage]
+          : 'Sous compromis, vendu ou terminé',
+      );
+      if (warn) tasks.push(warn);
     }
   }
   return sortTasks(tasks);

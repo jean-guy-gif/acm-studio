@@ -6,6 +6,7 @@ import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 import { buyerDateIn } from '@/features/buyers/services/buyer-criteria';
 import { displayPhotoUrl } from '@/lib/photo-url';
 import { withFrenchSpacing } from '@/lib/typography/french-spacing';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 122 (partie B) — le PDF du dossier qui fait agir : la même logique sur papier. Couverture
 // (sa phrase, la photo du bien A, « Votre sélection du [date] »), la grille en page 2, un bien par
@@ -46,7 +47,9 @@ function ItemPage({ entry, language }: { entry: DeckItem; language: TextLanguage
         <span className={kicker}>
           {t.kickerItem(entry.letter, criteriaCountLabel(entry, language))}
         </span>
-        <h2 className="font-title text-2xl font-bold text-brand-darker">{item.label}</h2>
+        <h2 className="font-title text-2xl font-bold text-brand-darker">
+          <KeepHyphens text={item.label} />
+        </h2>
         {where ? <p className="text-sm text-zinc-600">{where}</p> : null}
       </div>
       {entry.photos.length > 0 ? (

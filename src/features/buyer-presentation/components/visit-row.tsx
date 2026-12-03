@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { pillGreen, pillNeutral, socleCardBordered } from '@/components/ui/styles';
+import { pillGreen, pillNeutral, pillOrange, socleCardBordered } from '@/components/ui/styles';
 import type { VisitVoucher } from '@/features/visit-voucher/queries/get-visit-vouchers';
 import { OfferAnswerBadge } from '@/features/purchase-offer/components/offer-answer-badge';
 import {
@@ -22,9 +22,11 @@ import {
 } from '@/features/buyer-presentation/types';
 import type { VisitLetter } from '@/features/buyer-prospecting/queries/get-visit-letters';
 import { buyerDateLabel } from '@/features/buyers/services/buyer-criteria';
+import { buyerInSentence } from '@/features/meeting-conclusion/services/suivi-step-labels';
 import { SELECTION_SOURCE_LABELS } from '@/features/ideal-properties/types';
 import { HORS_MANDAT_OUVERT } from '@/features/visit-voucher/services/outside-mandate';
 import { formatEuro, formatRelativeMoment } from '@/lib/format';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 119 — une visite demandée ou faite. Mission 120 — une visite demandée porte le courrier
 // qui convient à l'origine du bien et l'état de ce courrier, relu sur sa carte de Prospection.
@@ -37,6 +39,7 @@ export function VisitRow({
   offerAnswer = null,
   openMessages = false,
   openDone = false,
+  closedStage = null,
 }: {
   line: VisitLine;
   letter?: VisitLetter | null;
@@ -48,6 +51,8 @@ export function VisitRow({
   openMessages?: boolean;
   // Lancement, mission 7 — depuis « Aujourd'hui » : son compte rendu, ouvert.
   openDone?: boolean;
+  // Lot F — le mandat est sous compromis, vendu ou terminé : la mention, pour prévenir l'acquéreur.
+  closedStage?: string | null;
 }) {
   const done = line.visitedAt != null;
   const next = visitNextStep({
@@ -77,7 +82,7 @@ export function VisitRow({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[17px] font-bold text-brand-darker stage:text-white">
-          {line.itemLabel}
+          <KeepHyphens text={line.itemLabel} />
         </span>
         {line.itemPrice != null ? (
           <span className="text-[15px] text-[#5B6380] stage:text-white/70">
@@ -99,7 +104,17 @@ export function VisitRow({
         {offerAnswer ? (
           <OfferAnswerBadge decision={offerAnswer.decision} decidedAt={offerAnswer.decidedAt} />
         ) : null}
+        {closedStage ? (
+          <span className={pillOrange} data-testid="visit-closed-stage">
+            {closedStage}
+          </span>
+        ) : null}
       </div>
+      {closedStage && line.scheduledAt ? (
+        <p className="text-sm font-semibold text-orange-800 stage:text-orange-300">
+          Prévenez {buyerInSentence(line.buyerName)} avant la visite.
+        </p>
+      ) : null}
       <p className="text-sm text-[#5B6380] stage:text-white/60">
         Demandée le {buyerDateLabel(line.requestedAt)}{' '}
         {VISIT_REQUEST_DURING_LABELS[line.requestedDuring]}

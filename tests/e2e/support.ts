@@ -1244,3 +1244,53 @@ export async function expectStudyPrintedWell(page: Page): Promise<PrintedFrame[]
   }
   return printed;
 }
+
+// Lot F — le message au vendeur après une visite reprend le nom du dossier tel que tapé : pour le
+// montrer, le vendeur d'un dossier de l'agence de démonstration du compte de démo prend un nom en
+// minuscules, sur la base des tests seulement (la démo remise à zéro le rend). Rend le nombre de
+// dossiers renommés.
+export function renameDemoSeller(from: string, to: string): number {
+  const email = requireEnv('E2E_DEMO_EMAIL').replace(/'/g, "''");
+  const quote = (text: string) => text.replace(/'/g, "''");
+  const sql = `with renamed as (
+      update public.projects p set seller_name = '${quote(to)}'
+      from public.agencies a
+      where a.id = p.agency_id and a.is_demo
+        and p.agency_id = (select agency_id from public.profiles where lower(email) = lower('${email}'))
+        and p.seller_name = '${quote(from)}'
+      returning p.id)
+    select count(*)::int as renommes from renamed`;
+  let output: string;
+  try {
+    output = execFileSync('npx', supabaseQueryArgs(sql, { write: true }), {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error(
+      'Le vendeur de démonstration n’a pas pu être renommé : `supabase db query` a échoué.',
+    );
+  }
+  return Number(/"renommes":\s*(\d+)/.exec(output)?.[1] ?? 0);
+}
+
+// Lot F — les révélations lentes notées au journal depuis `since`, par le compte de démo (lues EN
+// BASE : un message à l'écran ne prouve pas une ligne écrite, M103) ; lecture seule.
+export function readSlowRevealNotes(since: Date): string[] {
+  const email = requireEnv('E2E_DEMO_EMAIL').replace(/'/g, "''");
+  const sql = `select e.message from public.app_errors e
+    where e.source = 'live' and e.message like '%Révélation lente%'
+      and e.created_at >= '${since.toISOString()}'
+      and e.user_id = (select id from public.profiles where lower(email) = lower('${email}'))
+    order by e.created_at`;
+  let output: string;
+  try {
+    output = execFileSync('npx', supabaseQueryArgs(sql, { write: false }), {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error('Le journal n’a pas pu être lu : `supabase db query` a échoué.');
+  }
+  return [...output.matchAll(/"message":\s*"([^"]*)"/g)].map((match) => match[1]!);
+}

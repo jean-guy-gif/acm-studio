@@ -7,7 +7,7 @@ import { liveErrorMessage } from '@/features/live-seller/services/live-error-mes
 import {
   bigInputCompact,
   bigInputUnit,
-  ctaPrimary,
+  ctaOutline,
   errorText,
   okText,
   panel,
@@ -111,7 +111,7 @@ export function LiveCommercializationPrice({
           />
           <span className={bigInputUnit}>€</span>
         </div>
-        <button type="submit" className={ctaPrimary} disabled={pending}>
+        <button type="submit" className={ctaOutline} disabled={pending}>
           {pending ? t.saving : t.save}
         </button>
       </div>

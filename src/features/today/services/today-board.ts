@@ -109,7 +109,14 @@ export function todayBoard(dues: SuiviTask[], today: string): TodayBoard {
     if (lines.length > 0) blocks.push({ key: block, lines });
   }
   const lineCount = blocks.reduce((sum, block) => sum + block.lines.length, 0);
-  return { blocks, lineCount, taskCount: dues.length };
+  // Lot F (Jean-Guy, 03/12) — la prospection compte pour une seule tâche, quel que soit le nombre
+  // de mandats à démarcher : la pastille reste lisible (son bloc dit « courriers et passages »).
+  const prospecting = dues.filter((task) => BLOCK_OF[task.kind] === 'prospecting').length;
+  return {
+    blocks,
+    lineCount,
+    taskCount: dues.length - prospecting + (prospecting > 0 ? 1 : 0),
+  };
 }
 
 // --- « Mes tâches » ----------------------------------------------------------------------------

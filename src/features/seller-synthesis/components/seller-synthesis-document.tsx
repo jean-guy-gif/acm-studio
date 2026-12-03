@@ -24,6 +24,7 @@ import {
 } from '@/lib/format';
 import { displayPhotoUrl } from '@/lib/photo-url';
 import { withFrenchSpacing } from '@/lib/typography/french-spacing';
+import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 110, refondue par la mission 113 — la synthèse laissée au vendeur : le rendez-vous,
 // raconté dans l'ordre du Live, à la forme du dossier « Villa Biot » (couverture en pleine photo,
@@ -209,7 +210,7 @@ function CompetitorCard({
             {texts.live.competitorReview.competitor(competitor.position)}
           </div>
           <h3 className="font-title text-base leading-snug font-bold text-brand-darker">
-            {competitor.label}
+            <KeepHyphens text={competitor.label} />
           </h3>
         </div>
         <Grid competitor={competitor} language={language} />

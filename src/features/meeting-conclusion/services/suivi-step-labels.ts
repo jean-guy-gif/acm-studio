@@ -286,6 +286,19 @@ export function taskLine(task: SuiviTask, context: TaskContext, today: string): 
     }
     case 'visit': {
       const count = task.count ?? 0;
+      // Lot F — une visite déjà confirmée sur un mandat clos : « Sous compromis », la prévenir.
+      if (task.closedStage) {
+        return {
+          title:
+            count > 1
+              ? `${count} visites confirmées chez ${task.sellerName}`
+              : `Visite confirmée de ${buyerInSentence(task.buyerName)} chez ${task.sellerName}`,
+          detail: `${task.closedStage}\u00a0: prévenez ${count > 1 ? 'les acquéreurs' : buyerInSentence(task.buyerName)} avant la visite`,
+          late: null,
+          button: 'Voir la visite',
+          href,
+        };
+      }
       const title =
         count > 1
           ? `Organiser ${count} visites chez ${task.sellerName}`
@@ -662,6 +675,20 @@ export function cardStep(
     }
     case 'visit': {
       const count = task.count ?? 0;
+      // Lot F — une visite déjà confirmée sur un mandat clos : la mention, et la prévenir.
+      if (task.closedStage) {
+        return {
+          when: 'aujourd’hui',
+          whenLate: false,
+          title: count > 1 ? `${count} visites confirmées` : 'Visite confirmée',
+          phrase: `${task.closedStage}\u00a0: prévenez ${count > 1 ? 'les acquéreurs' : buyerInSentence(task.buyerName)} avant la visite`,
+          button: {
+            label: 'Voir la visite',
+            action: { kind: 'link', href: '/visites' },
+            primary,
+          },
+        };
+      }
       return {
         when: 'aujourd’hui',
         whenLate: false,

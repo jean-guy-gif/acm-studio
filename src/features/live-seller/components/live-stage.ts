@@ -117,6 +117,11 @@ export const fieldLabel = 'text-sm font-medium text-zinc-600 stage:text-white/70
 export const ctaPrimary =
   'inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-deep px-7 py-2.5 font-title text-lg font-semibold text-white shadow-lg shadow-brand/30 transition-all hover:bg-brand-darker focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 aria-busy:scale-[0.97] aria-busy:cursor-wait aria-busy:bg-brand-darker aria-busy:shadow-none stage:bg-white stage:text-brand-deep stage:shadow-black/20 stage:hover:bg-brand-soft stage:aria-busy:bg-brand-soft';
 
+// Lot F (Jean-Guy, 03/12) — le même bouton, en contour : un seul bouton plein par écran (M146),
+// « Valider et continuer » de la barre ; « Enregistrer le prix » de la Conclusion passe en contour.
+export const ctaOutline =
+  'inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-brand-deep bg-transparent px-7 py-2.5 font-title text-lg font-semibold text-brand-deep transition-colors hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 stage:border-white/80 stage:text-white stage:hover:bg-white/10';
+
 // Bouton de navigation (Précédent / Suivant / chrome).
 export const navBtn =
   'inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-5 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 stage:border-white/20 stage:bg-white/5 stage:text-white/90 stage:hover:bg-white/15';
