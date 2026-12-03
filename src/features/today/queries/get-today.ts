@@ -44,6 +44,7 @@ import {
   withTaskProperty,
   type FollowUpAlert,
 } from '@/features/today/services/mandate-alerts';
+import { prospectingStopped } from '@/features/prospecting/services/prospecting-stopped';
 import { prospectingAlerts } from '@/features/today/services/prospecting-alerts';
 import {
   mineOnly,
@@ -220,8 +221,9 @@ export const getToday = cache(async (scopeAsked: TodayScope = 'mine'): Promise<T
   }
 
   // Les biens en prospection que veulent des acquéreurs prêts : concurrents et biens démarchés.
+  // Lot D — un concurrent dont tous les mandats sont clos ne fait plus naître de démarchage.
   const { cards: alertCards, alerts: cardAlerts } = prospectingAlerts(
-    prospecting.cards,
+    prospecting.cards.filter((card) => !prospectingStopped(card)),
     buyerProspecting?.cards ?? [],
     agency,
     dismissals,

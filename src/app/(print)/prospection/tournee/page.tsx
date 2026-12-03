@@ -29,6 +29,7 @@ import type { BuyerOriginLabel } from '@/features/buyer-prospecting/types';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 import { formatDay } from '@/lib/format';
+import { prospectingStopped } from '@/features/prospecting/services/prospecting-stopped';
 
 export const metadata: Metadata = { title: 'Ma tournée — ACM Studio' };
 
@@ -54,7 +55,13 @@ export default async function TourneePage({ searchParams }: TourneePageProps) {
   const sellerId = parseSellerFilter(bien, sellers);
   const target = parseProspectingTarget(cible);
   const scope = parseTourScope(qui);
-  const filtered = filterProspecting(cards, sellerId, target);
+  // Lot D — un concurrent des seuls mandats sous compromis, vendus ou terminés, pas encore remis,
+  // ne se démarche plus : hors de la tournée.
+  const filtered = filterProspecting(
+    cards.filter((card) => !prospectingStopped(card)),
+    sellerId,
+    target,
+  );
   // Mission 120 B — les biens démarchés depuis une recherche acquéreur entrent dans la tournée
   // (hors filtre par bien vendeur) ; « Mes dossiers » : les fiches dont je suis le conseiller.
   const buyerOrigins = new Map<string, BuyerOriginLabel[]>();

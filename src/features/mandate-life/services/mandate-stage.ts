@@ -24,3 +24,16 @@ export function mandateStage(input: {
 export function marketUpdateRuns(stage: MandateStage | 'unknown' | null): boolean {
   return stage === 'signed';
 }
+
+// Lot D (Jean-Guy, 03/12) — un mandat sous compromis, vendu ou terminé sans vente ne reçoit plus
+// de visite à organiser pour un nouvel acquéreur, ni de nouvelle prospection, ni de nouveau
+// courrier qui présente notre bien. Lu dans ses seuls faits, sans les offres : la même règle que
+// `getMandatesBeyondSigned`. Le compromis tombé, la fin annulée, le mandat revit. Pur.
+export function mandateClosed(
+  life: Pick<MandateLife, 'compromiseSignedOn' | 'deedSignedOn' | 'endedOn'> | null | undefined,
+): boolean {
+  return (
+    life != null &&
+    (life.compromiseSignedOn != null || life.deedSignedOn != null || life.endedOn != null)
+  );
+}

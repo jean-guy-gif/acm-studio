@@ -37,6 +37,7 @@ import { readRuledOut } from '@/features/buyers/queries/read-seen-properties';
 import { loadAgencyBuyers } from '@/features/buyers/queries/get-property-buyers';
 import type { ProspectingRow } from '@/features/competitor-locator/services/build-prospecting-rows';
 import type { CardAlert } from '@/features/today/services/mandate-alerts';
+import { prospectingStopped } from '@/features/prospecting/services/prospecting-stopped';
 import { prospectingAlerts } from '@/features/today/services/prospecting-alerts';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
@@ -73,7 +74,7 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
   const readyBuyers = new Map<ProspectingRow, CardAlert>();
   if (agencyBuyers) {
     const { alerts } = prospectingAlerts(
-      cards,
+      cards.filter((card) => !prospectingStopped(card)),
       buyerProspecting.cards,
       agencyBuyers,
       dismissals,
@@ -98,7 +99,19 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
           (card) => buyerProspecting.cards.find((entry) => entry.row === card.row)!,
         );
   const opposed = shown.filter((card) => card.row.opposedOn != null);
-  const open = shown.filter((card) => card.row.opposedOn == null);
+  // Lot D (Jean-Guy, 03/12) — les concurrents des seuls mandats sous compromis, vendus ou terminés,
+  // pas encore remis : hors du tableau et des compteurs, plus de courrier, listés à part. Une carte
+  // visée aussi par une recherche acquéreur reste au tableau (son courrier n'est pas « notre bien »).
+  const stopped = shown.filter(
+    (card) =>
+      card.row.opposedOn == null &&
+      prospectingStopped(card) &&
+      buyerOriginsOf(card, byComparable).length === 0,
+  );
+  const open = shown.filter((card) => card.row.opposedOn == null && !stopped.includes(card));
+  const stoppedSellerCount = new Set(
+    stopped.flatMap((card) => card.sellers.map((seller) => seller.projectId)),
+  ).size;
   const buyerOpposed = buyerShown.filter((card) => card.row.opposedOn != null);
   const buyerOpen = buyerShown.filter((card) => card.row.opposedOn == null);
   const counters = prospectingCounters([...open, ...buyerOpen].map((card) => card.row.status));
@@ -108,7 +121,10 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
   const buyerDeclined = buyerOpen.filter((card) => card.row.status === 'declined');
   const anything = sellers.length > 0 || buyerProspecting.cards.length > 0;
   // « Préparer tous les courriers » : pour UN bien vendeur, dès qu'un dossier est prêt.
-  const lettersReady = sellerId != null && board.some((card) => card.row.status === 'ready');
+  // Lot D — jamais pour un mandat sous compromis, vendu ou terminé : ses courriers ne partent plus.
+  const filteredClosed = sellers.some((seller) => seller.projectId === sellerId && seller.closed);
+  const lettersReady =
+    sellerId != null && !filteredClosed && board.some((card) => card.row.status === 'ready');
   // La veille du Localisateur (M75) tourne pour chaque mandat affiché ; l'avis discret
   // (Localisateur absent, partage éteint) ne se dit qu'une fois.
   const watched = sellers.filter((seller) => sellerId == null || seller.projectId === sellerId);
@@ -246,6 +262,28 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
                     buyerOrigins={card.origins}
                     buyerProspectId={card.prospectId}
                   />
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          {stopped.length > 0 ? (
+            <details
+              className="rounded-2xl border border-zinc-200 bg-white p-4 stage:border-white/10 stage:bg-white/5"
+              data-testid="prospecting-stopped"
+            >
+              <summary className="cursor-pointer text-sm font-semibold text-zinc-700 stage:text-white/80">
+                Mandat sous compromis, vendu ou terminé ({stopped.length})
+              </summary>
+              <p className="mt-2 text-sm text-zinc-500 stage:text-white/60">
+                Plus de démarchage ni de nouveau courrier pour ces concurrents&nbsp;:{' '}
+                {stoppedSellerCount > 1
+                  ? 'les mandats qui les ont retenus ne se vendent plus.'
+                  : 'le mandat qui les a retenus ne se vend plus.'}
+              </p>
+              <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                {stopped.map((card) => (
+                  <ProspectingCard key={card.row.id} card={card} sellerId={sellerId} stopped />
                 ))}
               </ul>
             </details>

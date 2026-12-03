@@ -129,3 +129,11 @@ export function boardGridClass(columns: number): string {
       return 'grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-4';
   }
 }
+
+// Lot D (Jean-Guy, 03/12) — la carte d'un concurrent dont tous les mandats sont sous compromis,
+// vendus ou terminés : plus d'étape ni de courrier (ni « Préparer le dossier », ni « Marquer
+// remis », ni les deux versions du dossier) ; « … » garde l'adresse, « Pas intéressé » et
+// « Ne plus solliciter… », proposé sur toute carte de Prospection (M107). Pur.
+export function stoppedCardStep(plan: CardStep): CardStep {
+  return { main: null, link: null, menu: { ...plan.menu, prepareVersions: false } };
+}

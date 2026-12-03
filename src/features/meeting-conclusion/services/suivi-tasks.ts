@@ -189,13 +189,24 @@ export type SuiviTaskInput = {
   // La plus ancienne adresse prête (ISO) ; sinon le démarchage date de la signature.
   readySince?: string | null;
   // Les demandes de visite vivantes (ni annulées ni faites, acquéreur non archivé) sur ce mandat.
-  visits: { requestedAt: string; buyerName: string | null; buyerId?: string }[];
+  // Lot D — `confirmed` : le jour et l'heure sont posés (« Confirmer la visite », M142) ;
+  // `ofSaleBuyer` : l'acquéreur du compromis (une deuxième visite avant l'acte).
+  visits: {
+    requestedAt: string;
+    buyerName: string | null;
+    buyerId?: string;
+    confirmed?: boolean;
+    ofSaleBuyer?: boolean;
+  }[];
   // Lot C — l'étape du mandat (`mandateStage`) et ses faits ; sans étape (un appelant d'avant le
   // lot C), le Point marché suit la règle d'avant. Aujourd'hui (AAAA-MM-JJ, à Paris) : le jour de
   // l'acte, « Préparer l'acte » devient « Noter la vente ».
   stage?: MandateStage | 'unknown' | null;
   life?: MandateLife;
   today?: string;
+  // Lot D (Jean-Guy, 03/12) — le mandat est sous compromis, vendu ou terminé sans vente
+  // (`mandateClosed`) : ni démarchage de ses concurrents, ni visite à organiser.
+  mandateClosed?: boolean;
 };
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -279,7 +290,7 @@ export function dossierTasks(input: SuiviTaskInput): SuiviTask[] {
         });
       }
     }
-    if (input.readyCount > 0 && signedDay) {
+    if (input.readyCount > 0 && signedDay && !input.mandateClosed) {
       // Dû au plus tôt à la signature : une adresse trouvée avant ne range pas la tâche plus tôt.
       const readyOn = dayOf(input.readySince);
       tasks.push({
@@ -291,7 +302,14 @@ export function dossierTasks(input: SuiviTaskInput): SuiviTask[] {
       });
     }
     tasks.push(...mandateLifeTasks(input, base));
-    const visits = [...input.visits].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+    // Lot D — un mandat clos n'organise plus la visite d'un nouvel acquéreur : restent ses visites
+    // déjà confirmées, telles quelles, et celles de l'acquéreur du compromis ; les autres demandes
+    // restent sur Visites.
+    const visits = input.visits
+      .filter(
+        (visit) => !input.mandateClosed || visit.confirmed === true || visit.ofSaleBuyer === true,
+      )
+      .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
     const first = visits[0];
     const firstDay = dayOf(first?.requestedAt);
     if (first && firstDay) {

@@ -21,9 +21,13 @@ export function ProspectingList({
   filesProjectId = null,
   notes = {},
   start = 1,
+  filesClosed = false,
 }: {
   rows: ProspectingRow[];
   filesProjectId?: string | null;
+  // Lot D — notre mandat est sous compromis, vendu ou terminé : le dossier ne se prépare plus pour
+  // un concurrent pas encore remis (le serveur le refuse aussi) ; un courrier remis se relit.
+  filesClosed?: boolean;
   notes?: Record<string, string>;
   start?: number;
 }) {
@@ -72,7 +76,9 @@ export function ProspectingList({
                   confirmed={row.confirmed && row.address != null}
                 />
               ) : null}
-              {filesProjectId && row.opposedOn == null ? (
+              {filesProjectId &&
+              row.opposedOn == null &&
+              !(filesClosed && (row.status === 'to_confirm' || row.status === 'ready')) ? (
                 <PrepareFileLinks
                   projectId={filesProjectId}
                   competitorId={row.id}

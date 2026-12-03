@@ -64,6 +64,20 @@ describe('ce qui retient un dossier', () => {
     );
   });
 
+  // Lot D (Jean-Guy, 03/12) — notre mandat sous compromis, vendu ou terminé : plus de nouveau
+  // courrier, pour le propriétaire comme pour le confrère ; l'opposition reste dite d'abord.
+  it('aucun nouveau courrier quand notre mandat est sous compromis, vendu ou terminé', () => {
+    expect(fileBlocker({ ...ready, mandateClosed: true })).toBe('mandate_closed');
+    expect(fileBlocker({ ...ready, version: 'colleague', mandateClosed: true })).toBe(
+      'mandate_closed',
+    );
+    expect(fileBlocker({ ...ready, opposed: true, mandateClosed: true })).toBe('opposed');
+    expect(fileBlocker({ ...ready, mandateClosed: false })).toBeNull();
+    expect(FILE_BLOCKER_MESSAGES.mandate_closed).toBe(
+      'Notre mandat est sous compromis, vendu ou terminé : plus de nouveau courrier qui présente notre bien.',
+    );
+  });
+
   it('pas de dossier propriétaire sans adresse confirmée', () => {
     expect(fileBlocker({ ...ready, addressConfirmed: false })).toBe('address_unconfirmed');
   });

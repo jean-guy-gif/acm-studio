@@ -214,6 +214,44 @@ describe('cardCopy — le courrier compare NOTRE bien au sien', () => {
   });
 });
 
+// Lot D (Jean-Guy, 03/12) — la copie de référence d'un bien retenu par un mandat vendu et par un
+// mandat qui vit est celle du mandat qui vit : le courrier préparé depuis la carte présente un bien
+// encore à vendre.
+describe('la copie de référence préfère un mandat qui vit', () => {
+  const closed = (sellerId: string, competitor: ReturnType<typeof addressed>) => {
+    const copy = entry(sellerId, competitor);
+    return { ...copy, seller: { ...copy.seller, closed: true } };
+  };
+
+  it('le mandat vendu d’abord dans la liste : la référence est celle du mandat qui vit', () => {
+    const [card] = groupProspecting([
+      closed('garnier', addressed('a', ADDRESS, { listingKey: 'seloger:7' })),
+      entry('lopez', addressed('b', ADDRESS, { listingKey: 'seloger:7' })),
+    ]);
+    expect(card.row.id).toBe('b');
+    expect(card.seller.projectId).toBe('lopez');
+    expect(cardCopy(card, null).seller.projectId).toBe('lopez');
+    expect(card.sellers.map((seller) => seller.projectId)).toEqual(['garnier', 'lopez']);
+  });
+
+  it('filtré sur le mandat vendu, le courrier part de la copie du mandat qui vit', () => {
+    const [card] = groupProspecting([
+      closed('garnier', addressed('a', ADDRESS, { listingKey: 'seloger:9' })),
+      entry('lopez', addressed('b', ADDRESS, { listingKey: 'seloger:9' })),
+    ]);
+    expect(cardCopy(card, 'garnier').seller.projectId).toBe('lopez');
+    expect(cardCopy(card, 'lopez').seller.projectId).toBe('lopez');
+  });
+
+  it('tous les mandats clos : la règle d’avant (adresse confirmée, sinon la première)', () => {
+    const [card] = groupProspecting([
+      closed('garnier', row('a', { listingKey: 'seloger:8' })),
+      closed('perrin', addressed('b', ADDRESS, { listingKey: 'seloger:8' })),
+    ]);
+    expect(card.row.id).toBe('b');
+  });
+});
+
 // Mission 115 — la collaboration avec le confrère se lit sur la carte entière.
 describe('collaboration sur une carte (mission 115)', () => {
   it('une collaboration obtenue sur une copie clôt la carte ; un refus la remet en propriétaire', () => {

@@ -361,3 +361,45 @@ describe('la vie du mandat', () => {
     ]);
   });
 });
+
+// Lot D (Jean-Guy, 03/12) — sous compromis, vendu ou terminé sans vente : ni « Organiser la visite »
+// pour un nouvel acquéreur, ni démarchage de ses concurrents ; le mandat qui vit garde les deux.
+describe('un mandat clos', () => {
+  const visit = { requestedAt: '2026-12-01T10:00:00Z', buyerName: 'Famille Keller', buyerId: 'b1' };
+  const kinds = (over: Partial<SuiviTaskInput>) =>
+    dossierTasks(input({ readyCount: 2, visits: [visit], ...over })).map((task) => task.kind);
+
+  it('un mandat qui vit : la visite et le démarchage', () => {
+    expect(kinds({})).toEqual(expect.arrayContaining(['visit', 'prospect']));
+  });
+
+  it('un mandat clos : ni visite d’un nouvel acquéreur à organiser, ni démarchage', () => {
+    const tasks = kinds({ mandateClosed: true });
+    expect(tasks).not.toContain('visit');
+    expect(tasks).not.toContain('prospect');
+  });
+
+  it('un mandat clos : la visite de l’acquéreur du compromis reste à organiser', () => {
+    const saleBuyer = {
+      ...visit,
+      buyerName: 'Famille Keller',
+      buyerId: 'keller',
+      ofSaleBuyer: true,
+    };
+    const task = dossierTasks(input({ mandateClosed: true, visits: [saleBuyer] })).find(
+      (entry) => entry.kind === 'visit',
+    );
+    expect(task?.buyerName).toBe('Famille Keller');
+  });
+
+  it('un mandat clos : une visite déjà confirmée reste telle quelle', () => {
+    const confirmed = { ...visit, buyerName: 'La famille Moreau', buyerId: 'b2', confirmed: true };
+    const tasks = dossierTasks(
+      input({ mandateClosed: true, visits: [visit, confirmed], readyCount: 2 }),
+    );
+    const task = tasks.find((entry) => entry.kind === 'visit')!;
+    expect(task.count).toBe(1);
+    expect(task.buyerName).toBe('La famille Moreau');
+    expect(tasks.map((entry) => entry.kind)).not.toContain('prospect');
+  });
+});

@@ -24,11 +24,6 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   proposé (2 lectures sur 2, `missions/LB4-mesure.md`) : noté, pas corrigé. La ligne montrée pour
   le mode garde parfois l'origine des fonds (« cash (vente Stockholm), pas de prêt ») : montrée
   seulement, jamais gardée, tolérée comme en M151.
-- 28/11 · Lot B (architecte), pour le lot C · `proposable.ts` et `buyer-journey.ts` attendent le
-  statut `'purchased'`, alors que la base et `buyers/types.ts` écrivent `'bought'` (« A acheté ») :
-  un acquéreur « A acheté » ne tient plus le mandat de son offre acceptée (M145 A), qui redevient
-  proposable, et l'étape « Compromis : signé » ne se coche jamais. Aucune fiche « A acheté » en
-  production le 28/11 (15 en recherche, 7 en visite, 2 sous offre).
 - 28/11 · Lot B (architecte, question 11, réponse par défaut), pour le lot C · Avec un prêt,
   l'offre se fait sur le modèle de l'agence, hors d'ACM : la fiche acquéreur ne passe jamais
   « Sous offre », et le dossier vendeur ne verra pas l'offre acceptée du lot C. Il faudra un geste
@@ -43,9 +38,6 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
 - 27/11 · Refonte (Jean-Guy) · Préparation, Live et Suivi filtrés sur « Mes dossiers » : tant
   qu'ils montrent toute l'agence (M59), le lien de Vendeurs dit « Tous les vendeurs de l'agence »
   et compte l'agence.
-- 27/11 · Lot A (vérifié en production) · Les textes tapés par le conseiller (la justification de
-  sa décision de prix, « Le point à retenir » de la synthèse) gardent ses espaces : la règle ne
-  réécrit pas ce qu'il écrit ; les mettre en forme à l'affichage serait une décision de Jean-Guy.
 - 27/11 · Lot A (Jean-Guy) · Sur téléphone, les noms de commune à trait d'union se coupent en fin
   de ligne (« Juan-les- » puis « Pins », synthèse, concurrent 1) : un trait d'union insécable
   (U+2011) suffira.
@@ -203,10 +195,8 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   « Offre d'achat » reste proposée dès la première visite, et le rangement des réponses par
   sélection (`answers-by-selection`) n'a toujours plus d'usage : à retirer.
 - 25/11 · Lancement 11 · Vu pendant le parcours sur le compte de Jean-Guy, pas corrigé :
-  - Live : la révélation d'un prix a mis 5 à 8 secondes à s'afficher (réseau du poste ce matin-là ?
-    à remesurer) ; le dernier écran (« Qu'est-ce qui vous manquerait ? ») défile en lui-même à
-    1512 × 771 ; sur « Merci », le logo n'est pas centré ; sur « Conclusion », « Enregistrer le
-    prix » et « Valider et continuer » ont le même poids (deux boutons blancs).
+  - Live : sur « Merci », le logo n'est pas centré (les deux autres remarques du Live passent au
+    lot de finitions, entrée du 03/12 ; la révélation du prix est mesurée et close le 03/12).
   - Import d'une annonce : le message d'attente dit « aspirés pour vous » ; une photo entièrement
     noire publiée par l'annonce (5 Ko) est gardée telle quelle et se voit dans la présentation.
   - Biens idéaux : dans « Sélection actuelle », un concurrent à prospecter porte « Dans l'agence »
@@ -256,8 +246,6 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
     bien vendeur n'a pas d'adresse » et « 2 biens neufs non proposés » : deux bandeaux jaunes l'un
     sous l'autre, avant le premier concurrent.
 - 25/11 · Lancement 13 · Notés en préparant la livraison :
-  - le guide de prise en main n'est pas ouvert depuis l'outil : un lien depuis « Aide » le
-    donnerait à chaque conseiller sans envoi (à décider par Jean-Guy) ;
   - seule la ligne des portails et le message du forfait du guide sont gardés par un test ; garder
     aussi les mots des boutons qu'il cite ferait échouer la CI à chaque libellé changé : une règle
     nouvelle, à décider par Jean-Guy ;
@@ -302,8 +290,6 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
     oublié) ne sont pas réglés : aucune spec n'envoie d'e-mail ;
   - le compte de Jean-Guy n'existe pas dans la base d'essai : à créer le jour où une mission
     Sensible lui demande d'essayer lui-même sur l'essai (`missions/BASE_JEUDI_MATIN.md`) ;
-  - `CLAUDE.md` dit encore « La base Supabase est partagée entre la production, l'essai et les
-    prévisualisations » : la phrase est à Jean-Guy, à lui proposer une fois la séparation faite.
 - 25/11 · Supabase, deux échéances lues dans sa documentation (relecture de la base d'essai) :
   - **les clés** : les anciennes clés (« anon », « service_role ») fonctionnent jusqu'à la fin de
     2026, puis laissent la place aux nouvelles (« Publishable », « Secret »). Si les variables de
@@ -480,3 +466,28 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   (le délai médian ne compte que les compromis notés), et un avenant retiré est supprimé pour de
   bon (CLAUDE.md : suppression douce quand c'est possible) ; un refus de la base sur l'issue d'un
   mandat vendu dit le message du compromis (une écriture entre-temps seulement).
+- 03/12 · Lot D (en route), notés sans les corriger :
+  - sur la fiche d'un acquéreur, la prochaine étape « Organiser la visite » compte encore une visite
+    demandée sur un mandat sous compromis, vendu ou terminé ; seules les tâches du mandat (Aujourd'hui,
+    Suivi) s'arrêtent : dire à l'acquéreur que le bien n'est plus à vendre reste au conseiller ;
+  - un concurrent arrêté qui est aussi visé par une recherche acquéreur reste au tableau de
+    Prospection (son courrier acquéreur ne présente pas notre bien) ; son courrier vendeur, lui, est
+    refusé ; mais il sort de la tournée et perd son alerte « acquéreurs prêts » (relecteur) ;
+  - Visites propose encore « Confirmer la visite » et « Proposer une visite au vendeur » pour un
+    nouvel acquéreur sur un mandat clos, sans dire que le mandat est clos (relecteur) : comme la fiche
+    acquéreur, à trancher ;
+  - cas rares du relecteur : après « Collaboration refusée », la date de remise reste et le courrier
+    au propriétaire d'un mandat clos s'ouvre encore ; une copie close à adresse confirmée l'emporte
+    sur une copie vivante sans adresse confirmée ; filtré sur un mandat clos dont tout est arrêté,
+    le tableau vide ne dit pas « Aucun bien pour ce filtre » ;
+  - vu en mesurant la révélation : « Lancer le Live », au-delà de 6 concurrents, écrit
+    « 10concurrents retenus » (l'espace manque).
+- 03/12 · Lot de finitions (Jean-Guy, 03/12) · Trois points du Live, pour un même lot :
+  - le dernier écran (« Qu'est-ce qui vous manquerait ? ») défile en lui-même à 1512 × 771 ;
+  - sur « Conclusion », « Enregistrer le prix » et « Valider et continuer » ont le même poids (deux
+    boutons blancs) ;
+  - noter au journal d'erreurs toute révélation d'un prix qui dépasse 2 secondes, avec sa durée
+    (mesurée le 03/12 : médiane 0,52 s, pire 0,65 s en production).
+- 03/12 · Lot D (Jean-Guy, 03/12) · Une visite déjà confirmée avec un autre acquéreur, sur un mandat
+  passé sous compromis (ou vendu, ou terminé), ne porte aucune mention « Sous compromis », ni dans
+  « Aujourd'hui » ni sur Visites : le conseiller doit penser à prévenir cet acquéreur.

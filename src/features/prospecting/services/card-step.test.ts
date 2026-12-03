@@ -3,7 +3,11 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { boardGridClass, prospectingCardStep } from '@/features/prospecting/services/card-step';
+import {
+  boardGridClass,
+  prospectingCardStep,
+  stoppedCardStep,
+} from '@/features/prospecting/services/card-step';
 
 // Mission 146 (partie B, C9) — une carte de Prospection : une étape, au plus un lien, « … ».
 const card = (input: Partial<Parameters<typeof prospectingCardStep>[0]>) =>
@@ -123,5 +127,27 @@ describe('la carte de Prospection', () => {
       expect(code, file).not.toMatch(/btnPrimary/);
       expect(code, file).not.toMatch(/tel:/);
     }
+  });
+});
+
+// Lot D (Jean-Guy, 03/12) — une carte arrêtée (mandats sous compromis, vendus ou terminés) : plus
+// d'étape ni de courrier ; « Ne plus solliciter… » reste proposé (M107).
+describe('la carte d’un concurrent dont le démarchage s’arrête', () => {
+  it('ni étape, ni lien, ni versions du dossier ; l’adresse, « Pas intéressé » et l’opposition restent', () => {
+    const ready = prospectingCardStep({
+      status: 'ready',
+      step: 'check',
+      opposed: false,
+      addressConfirmed: true,
+      refusedCollaboration: false,
+    });
+    const stopped = stoppedCardStep(ready);
+    expect(stopped.main).toBeNull();
+    expect(stopped.link).toBeNull();
+    expect(stopped.menu.prepareVersions).toBe(false);
+    expect(stopped.menu.oppose).toBe(ready.menu.oppose);
+    expect(stopped.menu.oppose).toBe(true);
+    expect(stopped.menu.address).toBe(ready.menu.address);
+    expect(stopped.menu.decline).toBe(ready.menu.decline);
   });
 });
