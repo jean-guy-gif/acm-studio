@@ -2,6 +2,7 @@ import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 import { formatDay } from '@/lib/format';
 import { parisDay } from '@/features/meeting-conclusion/services/follow-up-contacts';
 import type { SuiviTask } from '@/features/meeting-conclusion/services/suivi-tasks';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
 
 // Mission 138 — l'offre acceptée (ou refusée) : la réponse du vendeur fait naître sa tâche dans « À
 // faire aujourd'hui », en tête, jusqu'au « Fait » du conseiller ; ses messages prêts, à l'acquéreur
@@ -90,7 +91,7 @@ export function offerAnswerBuyerMessage(input: {
       ? decidedDayLabel(input.decidedAt)
       : formatDay(input.decidedAt, language, 'dayMonth');
   const lines = [
-    t.hello(input.buyerName),
+    t.hello(greetingName(input.buyerName)),
     ...(input.decision === 'accepted'
       ? t.offer.accepted(input.property, day, input.url)
       : t.offer.refused(input.property)),

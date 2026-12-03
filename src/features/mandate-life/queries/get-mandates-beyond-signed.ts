@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { MANDATE_STAGE_LABELS } from '@/features/mandate-life/types';
 import type { Database } from '@/lib/supabase/database.types';
 
 // Lot C — les mandats signés de l'agence qui ne se proposent plus à un acquéreur : sous compromis,
@@ -50,11 +51,11 @@ export async function getClosedMandates(
   const closed = new Map<string, ClosedMandate>();
   for (const row of data) {
     const label = row.deed_signed_on
-      ? 'Vendu par l’agence'
+      ? MANDATE_STAGE_LABELS.sold
       : row.mandate_ended_on
-        ? 'Mandat terminé'
+        ? MANDATE_STAGE_LABELS.ended
         : row.compromise_signed_on
-          ? 'Sous compromis'
+          ? MANDATE_STAGE_LABELS.under_compromise
           : null;
     if (label) {
       closed.set(row.project_id, { label, compromiseBuyerId: row.compromise_buyer_id ?? null });

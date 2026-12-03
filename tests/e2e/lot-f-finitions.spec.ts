@@ -239,7 +239,21 @@ test('les finitions du lot F, sur la démo', async ({ page }) => {
       if (type === 'conclusion' && !conclusionSeen) {
         conclusionSeen = true;
         await capture(page, 'F4-conclusion');
-        if (CHECK) await expectOneFilled(page, 'Live — Conclusion');
+        if (CHECK) {
+          // Le bouton plein du Live (`ctaPrimary`, fond de la marque) : « Valider et continuer »
+          // seul ; « Enregistrer le prix » est en contour (`ctaOutline`).
+          const filled = await page
+            .locator('button[class*="bg-brand-deep"]')
+            .evaluateAll((elements) =>
+              elements
+                .filter((element) => element.checkVisibility())
+                .map((element) => (element.textContent ?? '').trim()),
+            );
+          expect(filled, 'Live — Conclusion : un seul bouton plein').toHaveLength(1);
+          await expect(page.getByRole('button', { name: 'Enregistrer le prix' })).not.toHaveClass(
+            /bg-brand-deep/,
+          );
+        }
       }
       const days = main.locator('input[name="seller_estimated_days_on_market"]').first();
       if (

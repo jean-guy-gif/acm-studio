@@ -38,6 +38,7 @@ export function VisitActions({
   colleague,
   openMessages = false,
   openDone = false,
+  stepOnlyOnPhone = false,
   changeNext = null,
 }: {
   visitId: string;
@@ -51,6 +52,9 @@ export function VisitActions({
   openMessages?: boolean;
   // Lancement, mission 7 — depuis « Aujourd'hui » : le compte rendu de cette visite, ouvert.
   openDone?: boolean;
+  // Lot F — sur la page Visites, au téléphone : une seule action, celle de l'étape (les autres
+  // gestes paraissent quand leur étape arrive) ; la fiche acquéreur les garde.
+  stepOnlyOnPhone?: boolean;
   // Correctif du 13/11 — une visite faite : sa suite se change (l'acquéreur a changé d'avis).
   changeNext?: { current: ReportNextStep | null; offerAllowed: boolean } | null;
 }) {
@@ -201,11 +205,11 @@ export function VisitActions({
         </div>
       ) : null}
 
-      {/* Lot F (Jean-Guy, 03/12) — sur téléphone, une seule action par visite, celle de son
-          étape : les autres gestes apparaissent quand leur étape arrive (tablette et ordinateur
-          les gardent en liens). */}
+      {/* Lot F (Jean-Guy, 03/12) — sur la page Visites, au téléphone, une seule action par visite,
+          celle de son étape : les autres gestes apparaissent quand leur étape arrive (tablette et
+          ordinateur, et la fiche acquéreur, les gardent en liens). */}
       <div
-        className="hidden flex-wrap items-baseline gap-x-4 gap-y-1.5 md:flex"
+        className={`${stepOnlyOnPhone ? 'hidden md:flex' : 'flex'} flex-wrap items-baseline gap-x-4 gap-y-1.5`}
         data-testid="visit-links"
       >
         {next.links.confirm ? (

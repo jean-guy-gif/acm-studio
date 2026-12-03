@@ -504,3 +504,16 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
 - 03/12 · Lot E (relecteur) · La spec `offre-deja-faite` arrive à la saisie par la page de l'offre :
   le bouton plein « Noter une offre déjà faite » de la fiche (« Avec prêt », visite « Offre
   envisagée ») n'est prouvé que par un test unitaire, la démo n'ayant pas d'acquéreur dans cet état.
+- 03/12 · Lot F (relecteur) · Sur la fiche acquéreur, la prochaine étape dit encore « Organiser la
+  visite » quand ses seules visites à venir sont confirmées (`get-buyers-progress.ts` compte les
+  visites confirmées) : « Son suivi » et « Aujourd'hui » ne les comptent plus « à organiser ». Sur
+  Visites, au téléphone, « Changer la date », « Changer la suite » et « Proposer une visite au
+  vendeur », qui ne deviennent jamais une étape, ne paraissent plus (la règle de Jean-Guy, une seule
+  action par visite) ; la fiche acquéreur les garde. Sur la maison des Garnier (vendue), la visite
+  confirmée des Moreau propose encore « Signer le bon de visite » comme étape.
+- 03/12 · Lot F (relecteur) · Une révélation lente est notée en source `live` : elle compte dans la
+  pastille « N erreurs depuis hier » des opérateurs (M101 avait fait d'`import` une origine à part
+  pour ce qui n'est pas une panne) ; une révélation qui échoue après 2 s est notée deux fois (sa
+  lenteur et son erreur). La présentation directe n'est pas mesurée. La spec du lot F renomme un
+  vendeur de la démo en base (`renameDemoSeller`), une exception de plus à « tout passe par
+  l'écran », limitée à l'agence de démonstration de la base d'essai.

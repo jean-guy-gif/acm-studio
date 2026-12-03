@@ -224,6 +224,8 @@ describe('la teinte suit la tâche', () => {
     expect(buyerTaskTone(task({ kind: 'offer_expiry' }), 0)).toBe('watch');
     expect(buyerTaskTone(recontact, 3)).toBe('watch');
     expect(buyerTaskTone(task({ kind: 'visit' }), 0)).toBe('good');
+    // Lot F — une visite confirmée sur un mandat clos : le prévenir, à regarder avant d'agir.
+    expect(buyerTaskTone(task({ kind: 'visit', closedStage: 'Sous compromis' }), 0)).toBe('watch');
     expect(buyerTaskTone(watch, 0)).toBe('plain');
     expect(buyerTaskTone(task({ kind: 'buyer_relaunch' }), 0)).toBe('plain');
     // Un retard se regarde, quelle que soit la tâche.

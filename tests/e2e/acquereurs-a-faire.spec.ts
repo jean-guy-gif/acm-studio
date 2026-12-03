@@ -51,7 +51,11 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
         ),
       })),
     );
-    const total = blocks.reduce((sum, block) => sum + block.tasks, 0);
+    // Lot F (Jean-Guy, 03/12) — la prospection compte pour une seule tâche.
+    const total = blocks.reduce(
+      (sum, block) => sum + (block.key === 'prospecting' ? (block.tasks > 0 ? 1 : 0) : block.tasks),
+      0,
+    );
     expect(total, 'La démo a des tâches aujourd’hui').toBeGreaterThan(1);
     await expect(page.getByTestId('today-summary')).toHaveText(
       `${total} choses à faire, la plus urgente en premier.`,
@@ -184,7 +188,8 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
     for (const other of await others.all()) {
       await expect(other.locator('a, button').first()).toBeVisible();
     }
-    expect(await filledShown(page)).toEqual(['Organiser la visite']);
+    // Lot F — leur visite confirmée chez les Garnier (vendus) : les prévenir, « Voir la visite ».
+    expect(await filledShown(page)).toEqual(['Voir la visite']);
     await lambert.click();
     await expect(detail.getByTestId('buyers-today-name')).toHaveText('M. et Mme Lambert');
     // « Ouvrir sa fiche » y mène ; la fiche ramène à « Acquéreurs ».
