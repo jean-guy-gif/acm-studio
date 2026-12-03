@@ -50,9 +50,15 @@ export const AGENCY_ADDRESS_MISSING_MESSAGE =
 export const PROFESSIONAL_CARD_MISSING_MESSAGE =
   'Renseignez la carte professionnelle de l’agence (Administration → Identité)';
 
+// Lot D (Jean-Guy, 03/12) — notre mandat sous compromis, vendu ou terminé : plus de nouveau
+// courrier qui présente notre bien ; un courrier déjà remis reste lisible tel quel.
+export const MANDATE_CLOSED_MESSAGE =
+  'Notre mandat est sous compromis, vendu ou terminé\u00a0: plus de nouveau courrier qui présente notre bien.';
+
 // Mission 98 — une adresse de la liste « Ne plus solliciter » ne reçoit plus de courrier.
 export type FileBlocker =
   | 'opposed'
+  | 'mandate_closed'
   | 'address_unconfirmed'
   | 'phone_missing'
   | 'agency_address_missing'
@@ -60,6 +66,7 @@ export type FileBlocker =
 
 export const FILE_BLOCKER_MESSAGES: Record<FileBlocker, string> = {
   opposed: OPPOSED_MESSAGE,
+  mandate_closed: MANDATE_CLOSED_MESSAGE,
   address_unconfirmed: ADDRESS_TO_CONFIRM_MESSAGE,
   phone_missing: PHONE_MISSING_MESSAGE,
   agency_address_missing: AGENCY_ADDRESS_MISSING_MESSAGE,
@@ -77,6 +84,9 @@ export function fileBlocker(input: {
   version: ProspectingFileVersion;
   // L'adresse du bien est sur la liste « Ne plus solliciter » de l'agence.
   opposed: boolean;
+  // Lot D — notre mandat est sous compromis, vendu ou terminé, et ce courrier n'est pas encore
+  // remis : il ne se prépare plus. Facultatif : absent, rien ne change.
+  mandateClosed?: boolean;
   addressConfirmed: boolean;
   advisorPhone: string | null;
   // L'adresse postale de l'agence (Administration → Identité).
@@ -89,6 +99,9 @@ export function fileBlocker(input: {
   // propriétaire ni au confrère (décision de Laurent, 19/10).
   if (input.opposed) {
     return 'opposed';
+  }
+  if (input.mandateClosed) {
+    return 'mandate_closed';
   }
   if (input.version === 'owner') {
     if (!input.addressConfirmed) {

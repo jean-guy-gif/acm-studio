@@ -49,6 +49,7 @@ import { getProfile } from '@/lib/auth/get-profile';
 import { siteUrl } from '@/lib/site-url';
 import { createClient } from '@/lib/supabase/server';
 import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
+import { mandateClosed } from '@/features/mandate-life/services/mandate-stage';
 
 // Mission 84 — tout ce qu'il faut pour afficher ou enregistrer le dossier d'un concurrent.
 // Cadré sur l'agence de l'appelant ; ouvert seulement pour un dossier conclu « mandat signé »
@@ -113,14 +114,16 @@ export async function getProspectingFile(
         .maybeSingle(),
       supabase
         .from('project_meeting_conclusions')
-        .select('outcome, commercialization_price')
+        .select(
+          'outcome, commercialization_price, compromise_signed_on, deed_signed_on, mandate_ended_on',
+        )
         .eq('project_id', projectId)
         .eq('agency_id', agencyId)
         .maybeSingle(),
       supabase
         .from('comparables')
         .select(
-          `id, is_selected, sold_by, exclusivity, listing_url, locator_address, locator_confirmed, locator_source, locator_latitude, locator_longitude, photo_urls, prospecting_collaboration_declined_at, ${THEIR_LISTING_SELECT}`,
+          `id, is_selected, sold_by, exclusivity, listing_url, locator_address, locator_confirmed, locator_source, locator_latitude, locator_longitude, photo_urls, prospecting_handed_at, prospecting_collaboration_declined_at, ${THEIR_LISTING_SELECT}`,
         )
         .eq('id', competitorId)
         .eq('project_id', projectId)
@@ -164,10 +167,21 @@ export async function getProspectingFile(
 
   const confirmedAddress =
     competitor.locator_confirmed === true ? competitor.locator_address?.trim() || null : null;
+  // Lot D (Jean-Guy, 03/12) — notre mandat sous compromis, vendu ou terminé : plus de nouveau
+  // courrier ; celui déjà remis (ou le confrère déjà contacté) se relit tel quel.
+  const mandateIsClosed =
+    conclusion?.outcome === 'signed' &&
+    mandateClosed({
+      compromiseSignedOn: conclusion.compromise_signed_on,
+      deedSignedOn: conclusion.deed_signed_on,
+      endedOn: conclusion.mandate_ended_on,
+    }) &&
+    competitor.prospecting_handed_at == null;
   const blockerFor = (version: ProspectingFileVersion): FileBlocker | null =>
     fileBlocker({
       version,
       opposed,
+      mandateClosed: mandateIsClosed,
       addressConfirmed: confirmedAddress != null,
       advisorPhone: profile.phone,
       agencyAddress: branding?.postalAddress ?? null,

@@ -7,7 +7,7 @@ import {
   mandateOfferOf,
   type MandateOfferAnswer,
 } from '@/features/mandate-life/services/mandate-offer';
-import { mandateStage } from '@/features/mandate-life/services/mandate-stage';
+import { mandateClosed, mandateStage } from '@/features/mandate-life/services/mandate-stage';
 import { NO_MANDATE_LIFE } from '@/features/mandate-life/types';
 import type { SuiviTaskInput } from '@/features/meeting-conclusion/services/suivi-tasks';
 import type { ProspectingStatus } from '@/features/prospecting/services/prospecting-status';
@@ -163,6 +163,8 @@ export function suiviTaskInputs(input: {
     projectId: project.id,
     sellerName: project.seller_name ?? 'Dossier vendeur',
     outcome: conclusion?.outcome ?? null,
+    // Lot D — lu dans les seuls faits du mandat, même quand les offres manquent.
+    mandateClosed: conclusion?.outcome === 'signed' && mandateClosed(conclusion.life),
     isExample: project.is_example === true,
     concludedAt: conclusion?.concludedAt ?? null,
     signedAt: conclusion?.signedAt ?? null,
