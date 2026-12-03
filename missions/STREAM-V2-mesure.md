@@ -51,7 +51,7 @@ biens idéaux d'un acquéreur, veille des acquéreurs, nouveaux venus du Point m
 | *(rien : la V1 rend le neuf)* | **`property.constructionStatus: { inOrMissing: ["OLD", "NEW", "UNDER_CONSTRUCTION"] }`** | **la V2 cache le neuf par défaut** : sans ce filtre, « le neuf en complément » (05/10) disparaîtrait |
 
 L'étage, l'extérieur, le terrain et la piscine ne partent pas vers l'API (ils trient les biens reçus,
-M110) : rien à traduire. La V2 sait les filtrer (`unit.floor`, `unit.features`, `areas.land`,
+M110) : rien à traduire. La V2 sait les filtrer (`unit.floor`, les booléens de `unit` — `balcony`, `terrace`, `garden` —, `areas.land`,
 `amenities.features: ["SWIMMING_POOL"]`), une possibilité pour plus tard, pas pour ce lot.
 
 ## Les champs qu'ACM lit
@@ -82,7 +82,7 @@ de ce qui est gardé ne change de forme.
 | `adverts[].expired` | `listings[].expiredAt` non nul | |
 | `adverts[].lastCrawledAt` | `listings[].lastSeenAt` | |
 | `adverts[].energy.category` (le DPE est porté par l'annonce, M80) | **au niveau du bien** : `property.unit.diagnostic.scores.ENERGY_CONSUMPTION.rating` | proposition : la classe du bien pour toutes ses annonces |
-| `adverts[].floor`, `elevator`, `constructionYear`, `features` | au niveau du bien : `unit.floor`, `amenities.elevator`, `building.constructionYear`, `unit.features` (`BALCONY`, `TERRACE`, `GARDEN`…) et `amenities` (`swimmingPool`, `parking`) | les étiquettes lues par `stream-estate-features.ts` (balcon, terrasse, jardin, garage, exposition, état) se recomposent depuis ces champs |
+| `adverts[].floor`, `elevator`, `constructionYear`, `features` | au niveau du bien : `unit.floor`, `amenities.elevator`, `building.constructionYear`, les booléens de `unit` (`balcony`, `terrace`, `garden`, `quiet`, `crossing`, `fireplace`, `cellar`…, pas de `unit.features` dans les vraies réponses) et `amenities` (`swimmingPool`, `parking`) | les étiquettes lues par `stream-estate-features.ts` (balcon, terrasse, jardin, garage, exposition, état) se recomposent depuis ces champs |
 | `adverts[].events[]` (les baisses : `fieldName`, `fieldOldValue`, `fieldNewValue`, `percentVariation`, `createdAt`) | `property.changes[]` : `attribute: "DISPLAYED_PRICE"`, `numericOld`, `numericNew`, `variationPercent`, `occurredAt`, `listingId` | chaque changement retrouve son annonce par `listingId` |
 | `hydra:totalItems` | `meta.totalItems` (plafonné à 10 000) | |
 

@@ -5,10 +5,12 @@ import slv from '@/features/competitor-search/__fixtures__/stream-estate-v2-sain
 import {
   billedAdverts,
   isStreamEstateNewBuild,
+  priceChanges,
   parseStreamEstateResponse,
   type StreamEstateProperty,
 } from '@/features/competitor-search/services/stream-estate';
 import {
+  parisDate,
   STREAM_ESTATE_V2_ENDPOINT,
   v1ShapeFromV2,
   v2FeatureLabels,
@@ -23,7 +25,7 @@ vi.mock('@/lib/app-errors/report-server-error', () => ({
 // Lot G (Jean-Guy, 03/12) — Stream Estate V2 derrière l'interrupteur : la requête d'ACM traduite, la
 // réponse remise dans la forme qu'ACM lit. Les fixtures sont deux réponses réelles du 03/12
 // (Saint-Laurent-du-Var et Nice « proximité », `missions/STREAM-V2-mesure.md`), sans les éditeurs
-// ni leurs coordonnées, les textes raccourcis.
+// ni leurs coordonnées, et sans le texte des annonces (il nommait des agents et des adresses).
 
 const NOW = new Date('2026-12-03T19:00:00Z');
 
@@ -67,7 +69,7 @@ describe('la requête d’ACM, en V2', () => {
             areas: { displayed: { gte: 97, lte: 118 } },
             pricing: { displayed: { gte: 500000, lte: 650000 } },
           },
-          dates: { updatedAt: { from: '2026-11-03T19:00:00.000Z' } },
+          dates: { updatedAt: { from: '2026-11-03T18:00:00.000Z' } },
         },
         sort: { field: 'UPDATED_AT', direction: 'DESC' },
         size: 20,
@@ -143,7 +145,22 @@ describe('la réponse V2, lue comme une réponse V1', () => {
     const parsed = parseStreamEstateResponse(v1, NOW)!;
     expect(parsed.billed).toBe(20);
     expect(parsed.candidates.length).toBeGreaterThan(0);
-    expect(parsed.outsideWhitelist).toBeGreaterThan(0);
+    // Un bien dont les annonces n'ont ni source ni lien n'est pas « illisible » : il se compte avec
+    // ceux qui n'ont pas d'annonce sur un site que l'extension relit (relecteur, 03/12).
+    const unlinkedOnly = slv.data.filter((resource) =>
+      resource.relationships.listings.data.every(
+        (ref) =>
+          !(slv.included as { id: string; attributes: { url?: string } }[]).find(
+            (item) => item.id === ref.id,
+          )?.attributes.url,
+      ),
+    ).length;
+    expect(unlinkedOnly).toBe(4);
+    expect(parsed.outsideWhitelist).toBeGreaterThanOrEqual(unlinkedOnly);
+    expect(parsed.unreadable).toBe(0);
+    expect(
+      parsed.candidates.length + parsed.outsideWhitelist + parsed.expiredOrigin + parsed.unreadable,
+    ).toBe(20);
     for (const candidate of parsed.candidates) {
       expect(candidate.city).toBe('Saint-Laurent-du-Var');
       expect(candidate.price).toBeGreaterThan(0);
@@ -180,7 +197,7 @@ describe('la réponse V2, lue comme une réponse V1', () => {
     }
   });
 
-  it('les baisses de prix : rattachées à leur annonce, dans la forme des événements V1', () => {
+  it('les baisses de prix : toutes celles du bien, même portées par une annonce sans adresse', () => {
     const v1nice = v1ShapeFromV2(nice)!;
     const events = (v1nice['hydra:member'] as { adverts: { events: unknown[] }[] }[]).flatMap(
       (member) => member.adverts.flatMap((advert) => advert.events),
@@ -191,6 +208,40 @@ describe('la réponse V2, lue comme une réponse V1', () => {
       expect(event).toHaveProperty('fieldOldValue');
       expect(event).toHaveProperty('fieldNewValue');
     }
+    // Le bien 01a01f50 (Saint-Laurent-du-Var) : quatre baisses, toutes sur une annonce sans adresse.
+    const resource = slv.data.find((x) => x.id.startsWith('01a01f50'))!;
+    const drops = (resource.attributes.changes as { attribute: string; numericNew: number }[])
+      .filter((change) => change.attribute === 'DISPLAYED_PRICE')
+      .map((change) => change.numericNew);
+    expect(drops.length).toBeGreaterThanOrEqual(4);
+    const member = members.find((m) => m.uuid === resource.id)!;
+    const property = member as unknown as StreamEstateProperty;
+    expect(property.adverts.length).toBeGreaterThan(0);
+    expect(priceChanges(property.adverts).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('les dates à l’heure de Paris, comme la V1 : le jour lu par ACM est le jour de Paris', () => {
+    expect(parisDate('2026-11-26T23:30:00+00:00')).toBe('2026-11-27T00:30:00+01:00');
+    expect(parisDate('2026-07-03T22:15:00+00:00')).toBe('2026-07-04T00:15:00+02:00');
+    expect(parisDate('pas une date')).toBeNull();
+    // La requête : l'heure de Paris que construit ACM, avec le vrai décalage, été comme hiver.
+    const winter = v2RequestBody(acmParams([['fromUpdatedAt', '2026-11-03T19:55:35']]));
+    const summer = v2RequestBody(acmParams([['fromUpdatedAt', '2026-07-03T10:00:00']]));
+    expect(winter.ok && winter.body.criteria.dates).toEqual({
+      updatedAt: { from: '2026-11-03T18:55:35.000Z' },
+    });
+    expect(summer.ok && summer.body.criteria.dates).toEqual({
+      updatedAt: { from: '2026-07-03T08:00:00.000Z' },
+    });
+  });
+
+  it('un bien sans identifiant reste dans la page : facturé, compté illisible (M100)', () => {
+    const broken = { ...slv, data: [...slv.data.slice(0, 19), { type: 'Property' }] };
+    const v1broken = v1ShapeFromV2(broken)!;
+    expect(billedAdverts(v1broken)).toBe(20);
+    const parsed = parseStreamEstateResponse(v1broken, NOW)!;
+    expect(parsed.billed).toBe(20);
+    expect(parsed.unreadable).toBe(1);
   });
 
   it('les équipements du bien, en étiquettes de la V1 ; la classe énergie à chaque annonce', () => {
@@ -202,6 +253,11 @@ describe('la réponse V2, lue comme une réponse V1', () => {
           parking: { total: 2, spots: [{ type: 'GARAGE', box: true }] },
           condition: 'TO_RENOVATE',
           orientation: ['SOUTH'],
+          quiet: true,
+          crossing: true,
+          fireplace: true,
+          airConditioning: true,
+          cellar: false,
         },
         amenities: { swimmingPool: true, elevator: true },
       }),
@@ -211,6 +267,11 @@ describe('la réponse V2, lue comme une réponse V1', () => {
       '2 parkings: Box',
       'Etat\u00a0: à rénover',
       'Exposition sud',
+      'Calme',
+      'Traversant',
+      'Cheminée',
+      'Climatisation',
+      'Pas de cave',
       'Piscine',
       'Ascenseur',
     ]);
@@ -279,5 +340,29 @@ describe('l’appel, derrière l’interrupteur', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       'https://api.stream.estate/documents/properties?page=2',
     );
+  });
+
+  it('v2 : un refus (401) se dit refus ; un plafond (429) est un échec dit, jamais « aucun bien »', async () => {
+    const { liveStreamEstatePage } =
+      await import('@/features/competitor-search/services/stream-estate-fetch');
+    const params = acmParams([['propertyTypes[]', '0']]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"errors":[{"status":"401"}]}', { status: 401 })),
+    );
+    expect(await liveStreamEstatePage('k', () => {}, 'test', 'v2')(params)).toEqual({
+      ok: false,
+      refused: true,
+    });
+    const billed: number[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"errors":[{"code":"TOO_MANY"}]}', { status: 429 })),
+    );
+    expect(await liveStreamEstatePage('k', (n) => billed.push(n), 'test', 'v2')(params)).toEqual({
+      ok: false,
+      refused: false,
+    });
+    expect(billed).toEqual([]);
   });
 });

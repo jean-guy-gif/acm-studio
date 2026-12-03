@@ -3,7 +3,8 @@
 Préparer et conduire un rendez-vous vendeur interactif. Règles et contexte : `CLAUDE.md`.
 
 - **Installer** : `npm install`, puis copier `.env.example` en `.env.local` et le remplir.
-  Facultatif : `STREAM_ESTATE_API_KEY` (recherche Stream Estate, en essai).
+  Facultatif : `STREAM_ESTATE_API_KEY` (recherche Stream Estate, V1) ; `STREAM_ESTATE_VERSION=v2`
+  et `STREAM_ESTATE_V2_API_KEY` pour passer à la V2 (lot G ; sans elles, la V1).
 - **Lancer** : `npm run dev`, puis `http://localhost:3000`.
 - **Extension Chrome** : `chrome://extensions` → mode développeur → « Charger l'extension non
   empaquetée » → dossier `extension/`.

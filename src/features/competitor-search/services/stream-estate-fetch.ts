@@ -63,10 +63,17 @@ export function liveStreamEstatePage(
         await reportServerError(reporter, new Error(`refus de l’API (${response.status})`));
         return { ok: false, refused: true };
       }
-      if (!response.ok) throw new Error(`Stream Estate ${v2 ? 'V2 ' : ''}${response.status}`);
+      if (!response.ok) {
+        // En V2, l'erreur que l'API explique (son code et son titre JSON:API) va au journal.
+        const detail = v2 ? (await response.text().catch(() => '')).slice(0, 200) : '';
+        throw new Error(
+          `Stream Estate ${v2 ? 'V2 ' : ''}${response.status}${detail ? ` ${detail}` : ''}`,
+        );
+      }
       const raw: unknown = await response.json();
       const json = v2 ? v1ShapeFromV2(raw) : raw;
-      if (json == null) throw new Error('Stream Estate V2\u00a0: réponse illisible');
+      // En V2 seulement : la V1 garde exactement son chemin d'avant le lot G.
+      if (v2 && json == null) throw new Error('Stream Estate V2\u00a0: réponse illisible');
       onBilled(billedAdverts(json));
       return { ok: true, json };
     } catch (error) {

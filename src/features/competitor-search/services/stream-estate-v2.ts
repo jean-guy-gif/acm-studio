@@ -26,11 +26,43 @@ export type V2RequestBody = {
   paginationType: 'PAGE';
 };
 
-// « 2026-11-03T19:55:35 » (l'heure de Paris, sans fuseau, que construit ACM) → ISO 8601. Une heure
-// d'écart au plus sur une fenêtre de 30 jours : sans effet sur la recherche.
+// Le décalage de Paris (en minutes) à un instant donné : +60 l'hiver, +120 l'été.
+function parisOffsetMinutes(at: Date): number {
+  const name =
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Paris', timeZoneName: 'longOffset' })
+      .formatToParts(at)
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
+  const match = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
+  if (!match) return 0;
+  const minutes = Number(match[2]) * 60 + Number(match[3] ?? 0);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+// « 2026-11-03T19:55:35 » (l'heure de Paris, sans fuseau, que construit ACM) → ISO 8601, avec le
+// décalage de Paris de ce jour-là. Une date qui porte déjà son fuseau est gardée telle quelle.
 function isoDate(value: string): string | null {
-  const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  if (/[zZ]|[+-]\d\d:?\d\d$/.test(value)) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  const asUtc = new Date(`${value}Z`);
+  if (Number.isNaN(asUtc.getTime())) return null;
+  return new Date(asUtc.getTime() - parisOffsetMinutes(asUtc) * 60_000).toISOString();
+}
+
+// Une date de la V2 (en UTC, « +00:00 ») → l'heure de Paris avec son décalage, la forme de la V1
+// (« 2026-11-24T03:14:25+01:00 ») : le jour lu par ACM (`slice(0, 10)`) reste le jour de Paris.
+export function parisDate(value: unknown): string | null {
+  if (typeof value !== 'string' || value === '') return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const offset = parisOffsetMinutes(date);
+  const local = new Date(date.getTime() + offset * 60_000).toISOString().slice(0, 19);
+  const sign = offset < 0 ? '-' : '+';
+  const abs = Math.abs(offset);
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const mm = String(abs % 60).padStart(2, '0');
+  return `${local}${sign}${hh}:${mm}`;
 }
 
 const toNumber = (value: string): number | null => {
@@ -253,6 +285,12 @@ export function v2FeatureLabels(attributes: Json): string[] {
   if (orientations.length === 1 && ORIENTATIONS[orientations[0]!]) {
     labels.push(`Exposition ${ORIENTATIONS[orientations[0]!]}`);
   }
+  if (unit.quiet === true) labels.push('Calme');
+  if (unit.crossing === true) labels.push('Traversant');
+  if (unit.fireplace === true) labels.push('Cheminée');
+  if (unit.airConditioning === true) labels.push('Climatisation');
+  if (unit.cellar === true) labels.push('Cave');
+  if (unit.cellar === false) labels.push('Pas de cave');
   if (amenities.swimmingPool === true) labels.push('Piscine');
   if (amenities.swimmingPool === false) labels.push('Pas de piscine');
   if (amenities.elevator === true) labels.push('Ascenseur');
@@ -265,18 +303,15 @@ function energyRating(attributes: Json): string | null {
   return rating && /^[A-G]$/.test(rating) ? rating : null;
 }
 
-// Une baisse ou une hausse du prix affiché, rattachée à son annonce (la forme des événements V1).
-function priceEvents(attributes: Json, listingId: string, onlyListing: boolean) {
+// Les baisses et hausses du prix affiché du bien, quelle que soit l'annonce qui les porte (une
+// annonce sans adresse compte aussi : M101, M94), dans la forme des événements V1. Elles sont
+// posées sur chaque annonce gardée : ACM ne compte qu'une fois une même baisse vue sur deux annonces.
+function priceEvents(attributes: Json) {
   return arr(attributes.changes)
     .map(obj)
-    .filter(
-      (change): change is Json =>
-        change != null &&
-        change.attribute === 'DISPLAYED_PRICE' &&
-        (change.listingId === listingId || (onlyListing && change.listingId == null)),
-    )
+    .filter((change): change is Json => change != null && change.attribute === 'DISPLAYED_PRICE')
     .map((change) => ({
-      createdAt: str(change.occurredAt),
+      createdAt: parisDate(change.occurredAt),
       fieldName: 'price',
       percentVariation: num(change.variationPercent),
       fieldOldValue: num(change.numericOld),
@@ -293,17 +328,30 @@ function landSurface(attributes: Json): number | null {
 
 // Un bien de la V2 (une ressource « Property » et ses annonces dans `included`) → la forme V1 que lit
 // `parseStreamEstateResponse`. Une annonce sans adresse (la V2 en rend sans source ni lien, mesure
-// du 03/12) n'est pas une annonce pour ACM : elle ne se relit ni ne s'importe.
-function v1Property(resource: Json, included: Map<string, Json>): Json | null {
+// du 03/12) n'est pas une annonce pour ACM : elle ne se relit ni ne s'importe ; un bien qui n'a que
+// celles-là se compte avec les biens « sans annonce sur un site que l'extension relit », jamais
+// comme illisible. Un bien sans identifiant ou sans attributs reste dans la liste, vide : il est
+// facturé, compte comme illisible, et la page garde sa longueur (M100).
+function v1Property(resource: Json, included: Map<string, Json>): Json {
   const id = str(resource.id);
   const attributes = obj(resource.attributes);
-  if (!id || !attributes) return null;
+  if (!id || !attributes) return {};
   const listings = arr(obj(obj(resource.relationships)?.listings)?.data)
     .map((ref) => obj(ref))
     .map((ref) => (ref ? included.get(`${ref.type}:${ref.id}`) : undefined))
     .filter((listing): listing is Json => listing != null);
   const withUrl = listings.filter((listing) => str(obj(listing.attributes)?.url) != null);
   const labels = v2FeatureLabels(attributes);
+  const events = priceEvents(attributes);
+  // Stream Estate a vu le bien dès sa première annonce, même sans adresse (M129).
+  const firstSeen = [attributes.createdAt, ...listings.map((l) => obj(l.attributes)?.createdAt)]
+    .map(parisDate)
+    .filter((value): value is string => value != null)
+    .reduce<string | null>(
+      (earliest, value) =>
+        earliest == null || Date.parse(value) < Date.parse(earliest) ? value : earliest,
+      null,
+    );
   const unit = obj(attributes.unit) ?? {};
   const amenities = obj(attributes.amenities) ?? {};
   const building = obj(attributes.building) ?? {};
@@ -331,8 +379,8 @@ function v1Property(resource: Json, included: Map<string, Json>): Json | null {
     // Absent de la V2 : ACM le calcule, comme pour un portail.
     pricePerMeter:
       price != null && surface != null && surface > 0 ? Math.round(price / surface) : null,
-    createdAt: str(attributes.createdAt),
-    lastCrawledAt: str(attributes.updatedAt),
+    createdAt: firstSeen,
+    lastCrawledAt: parisDate(attributes.updatedAt),
     pictures,
     // Les photos de Stream Estate (650 px) dans la fiche complète (Jean-Guy, 03/12) : la V2 ne rend
     // pas celles du portail.
@@ -346,21 +394,22 @@ function v1Property(resource: Json, included: Map<string, Json>): Json | null {
     floor: num(unit.floor),
     elevator: typeof amenities.elevator === 'boolean' ? amenities.elevator : null,
     constructionStatus: str(attributes.constructionStatus),
+    ...(withUrl.length === 0 && listings.length > 0 ? { onlyUnlinkedListings: true } : {}),
     adverts: withUrl.map((listing) => {
       const read = obj(listing.attributes) ?? {};
       return {
         url: str(read.url)!,
         description: str(read.description),
-        createdAt: str(read.createdAt) ?? str(read.publishedAt),
+        createdAt: parisDate(read.createdAt) ?? parisDate(read.publishedAt),
         title: str(read.title),
         expired: read.expiredAt != null,
-        lastCrawledAt: str(read.lastSeenAt),
+        lastCrawledAt: parisDate(read.lastSeenAt),
         floor: num(unit.floor),
         elevator: typeof amenities.elevator === 'boolean' ? amenities.elevator : null,
         constructionYear: num(building.constructionYear),
         features: labels,
         energy: rating ? { category: rating } : null,
-        events: priceEvents(attributes, String(listing.id), listings.length === 1),
+        events,
       };
     }),
   };
@@ -378,12 +427,12 @@ export function v1ShapeFromV2(json: unknown): Json | null {
       included.set(`${read.type}:${read.id}`, read);
     }
   }
-  const members = root.data
-    .map((resource) => {
-      const read = obj(resource);
-      return read ? v1Property(read, included) : null;
-    })
-    .filter((member): member is Json => member != null);
+  // Un élément par bien reçu, lisible ou non : la facture et la pagination comptent la réponse
+  // brute (M100).
+  const members = root.data.map((resource) => {
+    const read = obj(resource);
+    return read ? v1Property(read, included) : {};
+  });
   const total = num(obj(root.meta)?.totalItems);
   return { ...(total != null ? { 'hydra:totalItems': total } : {}), 'hydra:member': members };
 }
