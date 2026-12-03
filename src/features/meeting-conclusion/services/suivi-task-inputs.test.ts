@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { NO_MANDATE_LIFE, type MandateLife } from '@/features/mandate-life/types';
 import type { SuiviDossier } from '@/features/meeting-conclusion/queries/get-suivi-dossiers';
 import {
   prospectingCounts,
@@ -104,6 +105,36 @@ describe('les visites à organiser d’un mandat, avec leurs acquéreurs', () =>
     expect(task.visitBuyers).toEqual([
       { id: 'keller', name: 'Famille Keller' },
       { id: 'rossi', name: 'M. et Mme Rossi' },
+    ]);
+  });
+  // Lot D — sous compromis, vendu ou terminé : lu dans les faits du mandat, offres absentes ou non.
+  it('un mandat sous compromis, vendu ou terminé est clos ; signé, il vit', () => {
+    const withLife = (id: string, life: Partial<MandateLife>): SuiviDossier => {
+      const base = dossier(id);
+      return {
+        ...base,
+        conclusion: { ...base.conclusion!, life: { ...NO_MANDATE_LIFE, ...life } },
+      } as SuiviDossier;
+    };
+    const closed = suiviTaskInputs({
+      dossiers: [
+        dossier('p-signe'),
+        withLife('p-compromis', { compromiseSignedOn: '2026-11-28', deedPlannedOn: '2026-12-15' }),
+        withLife('p-vendu', { compromiseSignedOn: '2026-09-01', deedSignedOn: '2026-11-30' }),
+        withLife('p-fin', { endsOn: '2026-12-27' }),
+        withLife('p-termine', { endedOn: '2026-12-01' }),
+      ],
+      contacts: new Map(),
+      lastPoints: new Map(),
+      cards: [],
+      visits: [],
+    }).map((entry) => [entry.projectId, entry.mandateClosed]);
+    expect(closed).toEqual([
+      ['p-signe', false],
+      ['p-compromis', true],
+      ['p-vendu', true],
+      ['p-fin', false],
+      ['p-termine', true],
     ]);
   });
 });

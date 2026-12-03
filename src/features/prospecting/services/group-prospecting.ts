@@ -69,8 +69,15 @@ export function cardDates(rows: ProspectingRow[]): ProspectingDates {
 function buildCard(copies: ProspectingEntry[]): ProspectingCard {
   const rows = copies.map((copy) => copy.row);
   const hasConfirmedAddress = (row: ProspectingRow) => row.confirmed && row.address != null;
-  // La copie de référence : celle dont l'adresse est confirmée, sinon la première.
-  const primary = copies.find((copy) => hasConfirmedAddress(copy.row)) ?? copies[0];
+  // La copie de référence : celle dont l'adresse est confirmée, sinon la première. Lot D — d'abord
+  // parmi les mandats qui vivent : le courrier préparé depuis la carte présente un bien encore à
+  // vendre, jamais celui d'un mandat sous compromis, vendu ou terminé.
+  const live = copies.filter((copy) => copy.seller.closed !== true);
+  const primary =
+    live.find((copy) => hasConfirmedAddress(copy.row)) ??
+    copies.find((copy) => hasConfirmedAddress(copy.row)) ??
+    live[0] ??
+    copies[0];
   const dates = cardDates(rows);
   const sellers: ProspectingSeller[] = [];
   for (const { seller } of copies) {

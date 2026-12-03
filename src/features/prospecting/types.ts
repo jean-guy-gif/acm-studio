@@ -8,6 +8,9 @@ export type ProspectingSeller = {
   label: string | null;
   // Mission 98 — le conseiller du dossier : la tournée s'ouvre sur « Mes dossiers ».
   advisorId: string | null;
+  // Lot D (Jean-Guy, 03/12) — le mandat est sous compromis, vendu ou terminé sans vente : plus de
+  // démarchage nouveau pour ses concurrents (`mandateClosed`).
+  closed?: boolean;
 };
 
 export type ProspectingEntry = {

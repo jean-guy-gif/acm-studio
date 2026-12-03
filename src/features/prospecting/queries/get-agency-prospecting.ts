@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getProspectingRows } from '@/features/competitor-locator/queries/get-prospecting-rows';
+import { mandateClosed } from '@/features/mandate-life/services/mandate-stage';
 import type { SuiviDossier } from '@/features/meeting-conclusion/queries/get-suivi-dossiers';
 import { groupProspecting } from '@/features/prospecting/services/group-prospecting';
 import type {
@@ -34,6 +35,7 @@ export async function getAgencyProspecting(dossiers: SuiviDossier[]): Promise<Ag
     name: dossier.project.seller_name ?? 'Dossier vendeur',
     label: propertyLabel(dossier.property),
     advisorId: dossier.project.advisor_id,
+    closed: mandateClosed(dossier.conclusion?.life),
   }));
   const rowsBySeller = await Promise.all(
     sellers.map((seller) => getProspectingRows(seller.projectId)),

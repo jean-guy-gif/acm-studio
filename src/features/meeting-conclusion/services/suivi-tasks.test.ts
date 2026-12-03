@@ -361,3 +361,21 @@ describe('la vie du mandat', () => {
     ]);
   });
 });
+
+// Lot D (Jean-Guy, 03/12) — sous compromis, vendu ou terminé sans vente : ni « Organiser la visite »
+// pour un nouvel acquéreur, ni démarchage de ses concurrents ; le mandat qui vit garde les deux.
+describe('un mandat clos', () => {
+  const visit = { requestedAt: '2026-12-01T10:00:00Z', buyerName: 'Famille Keller', buyerId: 'b1' };
+  const kinds = (over: Partial<SuiviTaskInput>) =>
+    dossierTasks(input({ readyCount: 2, visits: [visit], ...over })).map((task) => task.kind);
+
+  it('un mandat qui vit : la visite et le démarchage', () => {
+    expect(kinds({})).toEqual(expect.arrayContaining(['visit', 'prospect']));
+  });
+
+  it('un mandat clos : ni visite à organiser, ni démarchage', () => {
+    const tasks = kinds({ mandateClosed: true });
+    expect(tasks).not.toContain('visit');
+    expect(tasks).not.toContain('prospect');
+  });
+});

@@ -196,6 +196,9 @@ export type SuiviTaskInput = {
   stage?: MandateStage | 'unknown' | null;
   life?: MandateLife;
   today?: string;
+  // Lot D (Jean-Guy, 03/12) — le mandat est sous compromis, vendu ou terminé sans vente
+  // (`mandateClosed`) : ni démarchage de ses concurrents, ni visite à organiser.
+  mandateClosed?: boolean;
 };
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -279,7 +282,7 @@ export function dossierTasks(input: SuiviTaskInput): SuiviTask[] {
         });
       }
     }
-    if (input.readyCount > 0 && signedDay) {
+    if (input.readyCount > 0 && signedDay && !input.mandateClosed) {
       // Dû au plus tôt à la signature : une adresse trouvée avant ne range pas la tâche plus tôt.
       const readyOn = dayOf(input.readySince);
       tasks.push({
@@ -291,7 +294,10 @@ export function dossierTasks(input: SuiviTaskInput): SuiviTask[] {
       });
     }
     tasks.push(...mandateLifeTasks(input, base));
-    const visits = [...input.visits].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+    // Lot D — un mandat clos n'organise plus de visite : les demandes restent sur Visites.
+    const visits = input.mandateClosed
+      ? []
+      : [...input.visits].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
     const first = visits[0];
     const firstDay = dayOf(first?.requestedAt);
     if (first && firstDay) {
