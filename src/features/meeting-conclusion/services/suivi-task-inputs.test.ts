@@ -96,8 +96,18 @@ describe('les visites à organiser d’un mandat, avec leurs acquéreurs', () =>
       ],
     });
     expect(mougins!.visits).toEqual([
-      { requestedAt: '2026-11-03T09:00:00Z', buyerName: 'Famille Keller', buyerId: 'keller' },
-      { requestedAt: '2026-11-04T09:00:00Z', buyerName: 'M. et Mme Rossi', buyerId: 'rossi' },
+      {
+        requestedAt: '2026-11-03T09:00:00Z',
+        buyerName: 'Famille Keller',
+        buyerId: 'keller',
+        confirmed: false,
+      },
+      {
+        requestedAt: '2026-11-04T09:00:00Z',
+        buyerName: 'M. et Mme Rossi',
+        buyerId: 'rossi',
+        confirmed: false,
+      },
     ]);
     expect(vence!.visits).toEqual([]);
     // Jusqu'à la tâche : une entrée par demande, dans l'ordre.

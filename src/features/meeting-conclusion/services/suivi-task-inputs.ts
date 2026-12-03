@@ -179,6 +179,7 @@ export function suiviTaskInputs(input: {
       requestedAt: visit.requestedAt,
       buyerName: visit.buyerName,
       buyerId: visit.buyerId,
+      confirmed: visit.scheduledAt != null,
     })),
   }));
 }

@@ -373,9 +373,20 @@ describe('un mandat clos', () => {
     expect(kinds({})).toEqual(expect.arrayContaining(['visit', 'prospect']));
   });
 
-  it('un mandat clos : ni visite à organiser, ni démarchage', () => {
+  it('un mandat clos : ni visite d’un nouvel acquéreur à organiser, ni démarchage', () => {
     const tasks = kinds({ mandateClosed: true });
     expect(tasks).not.toContain('visit');
     expect(tasks).not.toContain('prospect');
+  });
+
+  it('un mandat clos : une visite déjà confirmée reste telle quelle', () => {
+    const confirmed = { ...visit, buyerName: 'La famille Moreau', buyerId: 'b2', confirmed: true };
+    const tasks = dossierTasks(
+      input({ mandateClosed: true, visits: [visit, confirmed], readyCount: 2 }),
+    );
+    const task = tasks.find((entry) => entry.kind === 'visit')!;
+    expect(task.count).toBe(1);
+    expect(task.buyerName).toBe('La famille Moreau');
+    expect(tasks.map((entry) => entry.kind)).not.toContain('prospect');
   });
 });
