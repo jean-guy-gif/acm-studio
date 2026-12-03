@@ -1,6 +1,6 @@
 # Lot C — La vie du mandat : la phrase pour `/confidentialite`
 
-Préparée, **non publiée** (question 21 du 28/11, réponse par défaut : le lot C garde de nouvelles
+**Acceptée par la juriste (Jean-Guy, 03/12) et publiée avec le code du lot C**, mot pour mot. Préparée, non publiée jusque-là (question 21 du 28/11, réponse par défaut : le lot C garde de nouvelles
 données — la fin du mandat, les avenants, les dates du compromis et de l'acte, le prix de vente,
 l'acquéreur relié — et la page doit le dire ; sa mise en production attend l'accord de la juriste,
 comme le lot B). Elle se publie avec le code du lot C, le jour de sa mise en production.
