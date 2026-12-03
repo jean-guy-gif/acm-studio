@@ -42,6 +42,8 @@ export function suiviSale(input: {
   sellerPrice: number | null;
   amendments: readonly MandateAmendment[];
   signedOn: string | null;
+  // Les avenants n'ont pas pu être lus : aucun écart au prix du mandat (M98).
+  amendmentsUnread?: boolean;
 }): SuiviSale | null {
   const { stage, life, offer } = input;
   if (stage !== 'offer_accepted' && stage !== 'under_compromise' && stage !== 'sold') {
@@ -145,7 +147,12 @@ export function suiviSale(input: {
       },
     ];
     const parts: string[] = [];
-    if (life.salePrice != null && price.current != null && price.current > 0) {
+    if (
+      !input.amendmentsUnread &&
+      life.salePrice != null &&
+      price.current != null &&
+      price.current > 0
+    ) {
       const gap = ((life.salePrice - price.current) / price.current) * 100;
       parts.push(`${formatPercent(gap, { maxDecimals: 1, signed: true })} sur le prix du mandat`);
     }

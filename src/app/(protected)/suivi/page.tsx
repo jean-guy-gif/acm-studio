@@ -25,7 +25,7 @@ import { parisDay, sortContacts } from '@/features/meeting-conclusion/services/f
 import {
   SUIVI_GROUPS,
   SUIVI_GROUP_LABELS,
-  dossierStages,
+  mandateStages,
   filterSuiviByGroup,
   filterSuiviByMotive,
   followUpMotiveCounts,
@@ -169,8 +169,11 @@ export default async function SuiviPage({ searchParams }: SuiviPageProps) {
         )
       : null,
   ]);
-  // Lot C — l'étape de chaque mandat signé : le groupe de la carte, sa frise, ses tâches.
-  const stages = dossierStages(allDossiers, offers);
+  // Lot C — l'étape de chaque mandat signé : le groupe de la carte, sa frise, ses tâches. Des
+  // offres ou des avenants illisibles le disent (M98) : jamais un prix ni une étape faux.
+  const stages = mandateStages(allDossiers, offers);
+  const offersUnread = profile != null && offers == null;
+  const amendmentsUnread = profile != null && signedIds.length > 0 && amendmentRead == null;
   const dismissals = profile
     ? await createClient().then((supabase) => readRuledOut(supabase, profile.agency_id))
     : null;
@@ -282,6 +285,14 @@ export default async function SuiviPage({ searchParams }: SuiviPageProps) {
           Aujourd’hui ›
         </Link>
       </p>
+
+      {offersUnread || amendmentsUnread ? (
+        <p role="alert" className="text-sm font-semibold text-red-700" data-testid="suivi-unread">
+          {offersUnread
+            ? 'Les offres n’ont pas pu être lues\u00a0: l’étape des mandats signés n’est pas sûre, rechargez la page.'
+            : 'Les avenants n’ont pas pu être lus\u00a0: le prix des mandats n’est pas sûr, rechargez la page.'}
+        </p>
+      ) : null}
 
       {allDossiers.length === 0 ? (
         <div className={emptyState}>
@@ -442,6 +453,7 @@ export default async function SuiviPage({ searchParams }: SuiviPageProps) {
                   signedPrice: dossier.conclusion?.commercializationPrice ?? null,
                   sellerPrice: dossier.conclusion?.sellerPerceivedPrice ?? null,
                   amendments: amendmentRead?.get(id) ?? [],
+                  amendmentsUnread,
                   signedOn:
                     (dossier.conclusion?.signedAt ?? dossier.conclusion?.concludedAt)
                       ? parisDay(

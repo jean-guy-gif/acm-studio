@@ -56,6 +56,13 @@ export default async function BuyerMatchingPage({ searchParams }: MatchingPagePr
           prospecter.
         </p>
       </div>
+      {/* Lot C — des avenants illisibles : les mandats signés n'ont pas de prix sûr (M98). */}
+      {counted.some((dossier) => dossier.conclusion?.mandatePriceUnread) ? (
+        <p role="alert" className="text-sm font-semibold text-red-700" data-testid="prices-unread">
+          Les avenants des mandats n’ont pas pu être lus&nbsp;: leurs prix ne sont pas montrés.
+          Rechargez la page.
+        </p>
+      ) : null}
       <BuyerSearchPanel
         dossiers={counted}
         entries={cards

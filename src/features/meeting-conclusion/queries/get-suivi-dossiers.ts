@@ -72,7 +72,7 @@ export async function getSuiviDossiers(): Promise<SuiviDossier[]> {
       .in('project_id', ids)
       .eq('agency_id', agencyId),
     // Lot C (question 15) — le prix du mandat après ses avenants (le rapprochement, les biens de
-    // l'agence d'une sélection) ; illisibles, le prix convenu reste celui lu.
+    // l'agence d'une sélection) ; illisibles, le prix n'est pas connu (M98).
     getAmendedPrices(supabase, agencyId, ids),
   ]);
   const revisedByProject = new Map(
@@ -124,6 +124,7 @@ export async function getSuiviDossiers(): Promise<SuiviDossier[]> {
         row.outcome === 'signed' && amended
           ? amendedPrice(row.commercialization_price, row.project_id, amended)
           : undefined,
+      mandatePriceUnread: row.outcome === 'signed' && amended == null,
     });
   }
 

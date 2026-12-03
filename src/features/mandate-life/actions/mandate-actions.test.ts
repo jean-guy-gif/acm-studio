@@ -161,6 +161,30 @@ describe('les gestes', () => {
     });
   });
 
+  it('un avenant daté avant le dernier : refusé, le prix ne remonte jamais', async () => {
+    const fake = world({
+      amendments: [
+        {
+          id: 'a-2',
+          project_id: PROJECT,
+          amended_on: '2026-11-20',
+          price: '1550000',
+          created_at: '2026-11-20T09:00:00Z',
+        },
+      ],
+    });
+    service.client = fake.client;
+    const refused = await addMandateAmendment(PROJECT, {
+      amendedOn: '2026-11-14',
+      price: 1_500_000,
+    });
+    expect(refused).toEqual({
+      ok: false,
+      error: 'Cet avenant est daté avant le dernier\u00a0: un avenant vient après le précédent.',
+    });
+    expect(fake.writes()).toEqual([]);
+  });
+
   it('retirer le dernier avenant : celui de la date la plus récente, lui seul', async () => {
     const fake = world({
       amendments: [

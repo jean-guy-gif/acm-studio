@@ -95,8 +95,10 @@ export async function loadIdealPanel(buyer: Buyer, profile: Profile) {
     getMandatesBeyondSigned(supabase, profile.agency_id),
   ]);
   // Une lecture des offres en échec ne propose aucun mandat (M98) : les concurrents restent.
+  // Lot C — des avenants illisibles non plus : le prix du mandat ne serait pas sûr.
+  const pricesUnread = dossiers.some((dossier) => dossier.conclusion?.mandatePriceUnread);
   const underOffer =
-    offers == null || beyond == null
+    offers == null || beyond == null || pricesUnread
       ? new Set(signedIds)
       : heldMandates(projectsUnderOffer(offers), beyond);
   const agency = reconcileBuyer(

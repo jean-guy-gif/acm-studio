@@ -137,6 +137,8 @@ export type MeetingConclusion = ConclusionAmounts & {
   // Lot C (question 15) — le prix du mandat aujourd'hui : son dernier avenant, sinon le prix
   // convenu ; absent hors d'un mandat signé, ou les avenants illisibles.
   mandatePrice?: number | null;
+  // Les avenants n'ont pas pu être lus : le prix du mandat n'est pas connu (M98).
+  mandatePriceUnread?: boolean;
   concludedAt: string | null; // la date du rendez-vous
   outcomeChangedAt: string | null; // la date du dernier changement d'issue
 };

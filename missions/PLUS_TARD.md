@@ -473,3 +473,10 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   - sur Visites, « À planifier » (et sa ligne) compte aussi les visites déjà confirmées, comme le
     groupe d'avant ; un long libellé (« Préparer le dossier de collaboration au confrère ») tient
     dans un bouton de 48 px à 390 px, à regarder sur un vrai téléphone.
+- (03/12, lot C, relecteur) Sous compromis, vendu ou terminé, les tâches « Organiser la visite » et
+  le démarchage des concurrents continuent, et le courrier de prospection présente toujours « notre
+  bien » ; un acquéreur de l'agence est accepté au compromis sans que le serveur vérifie qu'il a
+  visité (l'écran ne propose que ceux qui ont visité) ; un compromis tombé ne laisse pas de trace
+  (le délai médian ne compte que les compromis notés), et un avenant retiré est supprimé pour de
+  bon (CLAUDE.md : suppression douce quand c'est possible) ; un refus de la base sur l'issue d'un
+  mandat vendu dit le message du compromis (une écriture entre-temps seulement).
