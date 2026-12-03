@@ -1005,7 +1005,8 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - (03/12, lot B) Une page ouverte avant un déploiement garde l'ancienne version chez Vercel, écran et
   serveur, tant qu'elle n'est pas rechargée : mesuré sur l'essai le 28/11 (une offre signée sans la
   question nouvelle). Un changement de règle au serveur ne protège donc pas une page déjà ouverte :
-  on déploie le soir, quand personne n'est connecté (`npm run base:qui`).
+  on déploie quand personne n'est connecté (`npm run base:qui`), le soir une fois les agences
+  ouvertes (CLAUDE.md, 03/12).
 - (03/12) Le scratchpad de la session peut être vidé pendant une pause (redémarrage) : les outils de
   l'essai (le worktree, l'attente du déploiement, les tranches de specs, les comptes) se recréent ;
   `git worktree prune` d'abord.
