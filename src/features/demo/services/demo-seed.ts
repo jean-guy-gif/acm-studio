@@ -139,10 +139,81 @@ export const DEMO_MANDATES: Partial<
   signed_antibes: { seller: 'Mme Ferrand', daysAgo: 12, type: 'exclusive' },
   signed_juan: { seller: 'M. et Mme Delmas', daysAgo: 20, type: 'simple' },
   signed_villeneuve: { seller: 'Mme Perrin', daysAgo: 27, type: 'simple' },
-  signed_la_colle: { seller: 'M. et Mme Garnier', daysAgo: 6, type: 'exclusive' },
+  // Lot C (question 14) — signé il y a quatre mois, vendu par l'agence (`DEMO_MANDATE_LIFE`).
+  signed_la_colle: { seller: 'M. et Mme Garnier', daysAgo: 120, type: 'exclusive' },
   signed_saint_paul: { seller: 'Mme Navarro', daysAgo: 16, type: 'exclusive' },
   signed_valbonne: { seller: 'M. et Mme Castel', daysAgo: null, type: 'exclusive' },
 };
+
+// Lot C (question 14) — la vie du mandat dans la démo, sur des mandats sans parcours acquéreur
+// (Mougins garde l'offre acceptée des Keller, Valbonne le Point marché dû) : Mougins a sa fin et un
+// avenant de baisse ; Saint-Paul-de-Vence finit dans 24 jours (« Préparer le renouvellement ») ;
+// Villeneuve-Loubet est sous compromis, l'acte dans 12 jours (« Préparer l'acte ») ; La Colle-sur-
+// Loup est vendu par l'agence. Les acquéreurs venus d'ailleurs n'ont pas de fiche. Pur.
+export type DemoMandateLife = {
+  conclusion: {
+    mandate_ends_on?: string;
+    mandate_tacit_renewal?: boolean;
+    compromise_signed_on?: string;
+    deed_planned_on?: string;
+    sale_buyer_origin?: 'outside';
+    deed_signed_on?: string;
+    sale_price?: number;
+  };
+  amendment: { amended_on: string; price: number } | null;
+};
+
+const parisDayOf = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(date);
+const dayShift = (now: Date, days: number) =>
+  parisDayOf(new Date(now.getTime() + days * 86_400_000));
+
+export function demoMandateLife(
+  key: DemoSeedKey,
+  // Le jour de la signature, pour mémoire : chaque date de la démo part de « maintenant ».
+  _signedOn: string,
+  agreedPrice: number,
+  now: Date,
+): DemoMandateLife | null {
+  switch (key) {
+    case 'signed':
+      return {
+        // Dans 61 jours : une date qui bouge avec « maintenant » (M147 B).
+        conclusion: { mandate_ends_on: dayShift(now, 61) },
+        amendment: {
+          amended_on: dayShift(now, -14),
+          price: Math.round((agreedPrice * 0.976) / 1000) * 1000,
+        },
+      };
+    case 'signed_saint_paul':
+      return {
+        conclusion: { mandate_ends_on: dayShift(now, 24), mandate_tacit_renewal: false },
+        amendment: null,
+      };
+    case 'signed_villeneuve':
+      return {
+        conclusion: {
+          compromise_signed_on: dayShift(now, -5),
+          deed_planned_on: dayShift(now, 12),
+          sale_buyer_origin: 'outside',
+        },
+        amendment: null,
+      };
+    case 'signed_la_colle':
+      return {
+        conclusion: {
+          compromise_signed_on: dayShift(now, -85),
+          deed_planned_on: dayShift(now, -3),
+          sale_buyer_origin: 'outside',
+          deed_signed_on: dayShift(now, -3),
+          sale_price: Math.round((agreedPrice * 0.981) / 1000) * 1000,
+        },
+        amendment: null,
+      };
+    default:
+      return null;
+  }
+}
 
 // Mission 145 — le mandat signé de Vence : un autre foyer que Mme Garcia et les Bernard, signé
 // 3 jours avant « Préparer ma démo » (dates relatives).

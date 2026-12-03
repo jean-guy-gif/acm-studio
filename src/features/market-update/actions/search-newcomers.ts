@@ -53,6 +53,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { getAgencyOfferAnswers } from '@/features/purchase-offer/queries/get-offer-answers';
 import { mandateOfferOf } from '@/features/mandate-life/services/mandate-offer';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 export type SearchNewcomersResult =
   | {
@@ -80,7 +81,7 @@ const GENERIC_ERROR = 'La recherche des nouveaux venus a échoué. Réessayez.';
 const MARKET_STOPPED =
   'Le Point marché s’est arrêté à l’offre acceptée\u00a0: il reprend si l’offre ou le compromis tombe.';
 const OFFERS_UNREADABLE =
-  'Les offres de ce bien n’ont pas pu être lues\u00a0: rechargez la page, puis réessayez.';
+  'Les offres ou les avenants de ce bien n’ont pas pu être lus\u00a0: rechargez la page, puis réessayez.';
 const NOT_SIGNED =
   'La recherche des nouveaux venus se fait sur un mandat signé, avec un prix de commercialisation.';
 
@@ -135,7 +136,13 @@ export async function searchNewcomers(projectId: string): Promise<SearchNewcomer
   const offers = await getAgencyOfferAnswers(supabase, agencyId);
   if (offers == null) return { ok: false, error: OFFERS_UNREADABLE };
   if (mandateOfferOf(offers, projectId)) return { ok: false, error: MARKET_STOPPED };
-  const priceCeiling = Math.round(conclusion.commercialization_price);
+  // Lot C (question 15) — le prix du mandat après ses avenants.
+  const amended = await getAmendedPrices(supabase, agencyId, [projectId]);
+  if (!amended) return { ok: false, error: OFFERS_UNREADABLE };
+  const priceCeiling = Math.round(
+    amendedPrice(conclusion.commercialization_price, projectId, amended) ??
+      conclusion.commercialization_price,
+  );
   // Mission 129 — de −5 % du prix à ce prix, puis −10 % s'il y a moins de 3 biens.
   const ranges = newcomerPriceRanges(priceCeiling);
   // Une recherche par point, pas de « Chercher encore » (Jean-Guy, 29/10) : revalidé ici, un

@@ -16,6 +16,7 @@ import { isPointOfDay } from '@/features/market-update/services/point-day';
 import { parisDay as parisIsoDay } from '@/features/meeting-conclusion/services/follow-up-contacts';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
 import type { Database } from '@/lib/supabase/database.types';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 type Client = SupabaseClient<Database>;
 type SummaryJson = Database['public']['Tables']['project_market_updates']['Insert']['summary'];
@@ -81,6 +82,9 @@ export async function writeMarketUpdate(input: {
       .eq('agency_id', agencyId)
       .maybeSingle(),
   ]);
+  // Lot C (question 15) — le prix du mandat après ses avenants ; illisibles, pas de point (M98).
+  const amended = await getAmendedPrices(supabase, agencyId, [projectId]);
+  if (!amended) return null;
   const now = new Date();
   const rows = competitors.data ?? [];
   const readToday = await listingsReadToday(supabase, agencyId, rows, now);
@@ -156,7 +160,7 @@ export async function writeMarketUpdate(input: {
     }),
     dangerousCompetitorId: summary.data?.seller_most_dangerous_comparable_id ?? null,
     meetingDate: conclusion.data?.concluded_at ?? null,
-    agreedPrice: conclusion.data?.commercialization_price ?? null,
+    agreedPrice: amendedPrice(conclusion.data?.commercialization_price ?? null, projectId, amended),
     advisorAnalysis: conclusion.data?.frozen_advisor_analysis ?? null,
     madeAt: today ? new Date(today.made_at) : now,
     newcomersSearch,

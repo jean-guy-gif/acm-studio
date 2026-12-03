@@ -1,5 +1,6 @@
 import { parseObjections } from '@/features/meeting-conclusion/services/objections';
 import { toMandateLife } from '@/features/mandate-life/services/mandate-row';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 import { displayCommune } from '@/features/competitor-search/utils/arrondissements';
 import 'server-only';
 
@@ -51,7 +52,7 @@ export async function getSuiviDossiers(): Promise<SuiviDossier[]> {
   }
 
   const ids = list.map((p) => p.id);
-  const [propertiesRes, conclusionsRes, revisedRes] = await Promise.all([
+  const [propertiesRes, conclusionsRes, revisedRes, amended] = await Promise.all([
     supabase
       .from('subject_properties')
       .select('project_id, property_type, rooms_count, surface_area, city, postal_code')
@@ -70,6 +71,9 @@ export async function getSuiviDossiers(): Promise<SuiviDossier[]> {
       .select('project_id, seller_revised_property_price, buyers_shown_count')
       .in('project_id', ids)
       .eq('agency_id', agencyId),
+    // Lot C (question 15) — le prix du mandat après ses avenants (le rapprochement, les biens de
+    // l'agence d'une sélection) ; illisibles, le prix convenu reste celui lu.
+    getAmendedPrices(supabase, agencyId, ids),
   ]);
   const revisedByProject = new Map(
     (revisedRes.data ?? []).map((row) => [row.project_id, row.seller_revised_property_price]),
@@ -116,6 +120,10 @@ export async function getSuiviDossiers(): Promise<SuiviDossier[]> {
       outcomeChangedAt: row.outcome_changed_at,
       // Lot C — la vie du mandat, relue par liste d'autorisation.
       life: toMandateLife(row),
+      mandatePrice:
+        row.outcome === 'signed' && amended
+          ? amendedPrice(row.commercialization_price, row.project_id, amended)
+          : undefined,
     });
   }
 

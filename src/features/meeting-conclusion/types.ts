@@ -134,6 +134,9 @@ export type MeetingConclusion = ConclusionAmounts & {
   // Lot C — la vie du mandat (la fin, le compromis, la vente, la fin sans vente) ; absente d'une
   // conclusion construite ailleurs que par `getConclusion`.
   life?: MandateLife;
+  // Lot C (question 15) — le prix du mandat aujourd'hui : son dernier avenant, sinon le prix
+  // convenu ; absent hors d'un mandat signé, ou les avenants illisibles.
+  mandatePrice?: number | null;
   concludedAt: string | null; // la date du rendez-vous
   outcomeChangedAt: string | null; // la date du dernier changement d'issue
 };

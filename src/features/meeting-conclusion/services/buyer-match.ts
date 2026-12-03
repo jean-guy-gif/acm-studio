@@ -32,7 +32,8 @@ export type ReferencePrice = { kind: 'convenu' | 'conseille' | null; value: numb
 export function referencePrice(dossier: SuiviDossier): ReferencePrice {
   const conclusion = dossier.conclusion;
   if (conclusion?.commercializationPrice != null) {
-    return { kind: 'convenu', value: conclusion.commercializationPrice };
+    // Lot C (question 15) — un mandat baissé par avenant : le prix d'aujourd'hui.
+    return { kind: 'convenu', value: conclusion.mandatePrice ?? conclusion.commercializationPrice };
   }
   if (conclusion?.advisorPrice != null) {
     return { kind: 'conseille', value: conclusion.advisorPrice };

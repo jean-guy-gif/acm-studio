@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMandateDashboard } from '@/features/team/services/build-mandate-dashboard';
+import {
+  buildMandateDashboard,
+  type DashboardConclusion,
+} from '@/features/team/services/build-mandate-dashboard';
 
 // Mission 110 — le tableau de la prise de mandat, à l'intérieur de l'agence.
 const T0 = '2026-10-01T10:00:00.000Z';
@@ -225,5 +228,79 @@ describe('l’écart moyen des mandats signés (mission 130)', () => {
     expect(buildMandateDashboard({ projects, conclusions, advisors }).agency.averagePriceGap).toBe(
       null,
     );
+  });
+});
+
+// Lot C (question 20) — les mandats vendus, le délai du mandat au compromis (sur tous les
+// compromis notés), l'écart entre le dernier prix du mandat et le prix de vente.
+describe('la vie du mandat (lot C)', () => {
+  const sale = (
+    over: Partial<DashboardConclusion> & { projectId: string },
+  ): DashboardConclusion => ({
+    outcome: 'signed',
+    mandateType: 'exclusive',
+    concludedAt: '2026-09-01T10:00:00.000Z',
+    signedAt: '2026-09-01T10:00:00.000Z',
+    firstOutcome: 'signed',
+    objections: [],
+    ...over,
+  });
+  const dashboard = buildMandateDashboard({
+    projects: [
+      { id: 's1', advisorId: 'anne', isExample: false },
+      { id: 's2', advisorId: 'anne', isExample: false },
+      { id: 's3', advisorId: 'anne', isExample: false },
+      { id: 'ex', advisorId: 'anne', isExample: true },
+    ],
+    conclusions: [
+      // Vendu 1 560 000 € sur un mandat baissé à 1 590 000 € ; compromis 24 jours après.
+      sale({
+        projectId: 's1',
+        compromiseSignedOn: '2026-09-25',
+        deedSignedOn: '2026-11-20',
+        salePrice: 1_560_000,
+        mandatePrice: 1_590_000,
+      }),
+      // Sous compromis, 40 jours après : il compte dans le délai, pas dans les ventes.
+      sale({ projectId: 's2', compromiseSignedOn: '2026-10-11', mandatePrice: 700_000 }),
+      // Vendu au prix du mandat ; compromis 10 jours après.
+      sale({
+        projectId: 's3',
+        compromiseSignedOn: '2026-09-11',
+        deedSignedOn: '2026-11-01',
+        salePrice: 500_000,
+        mandatePrice: 500_000,
+      }),
+      // L'exemple ne compte jamais.
+      sale({
+        projectId: 'ex',
+        compromiseSignedOn: '2026-09-02',
+        deedSignedOn: '2026-10-01',
+        salePrice: 1,
+        mandatePrice: 2,
+      }),
+    ],
+    advisors: [{ id: 'anne', name: 'Anne' }],
+  });
+
+  it('vendus, délai médian au compromis, écart au prix du mandat', () => {
+    expect(dashboard.agency.sold).toBe(2);
+    expect(dashboard.agency.medianDaysToCompromise).toBe(24);
+    // (−1,887 % + 0 %) / 2.
+    expect(dashboard.agency.averageSaleGap).toBeCloseTo(-0.94, 2);
+    expect(dashboard.advisors[0]).toMatchObject({ sold: 2, medianDaysToCompromise: 24 });
+  });
+
+  it('sans vente ni compromis : rien à dire', () => {
+    const empty = buildMandateDashboard({
+      projects: [{ id: 'x', advisorId: 'anne', isExample: false }],
+      conclusions: [sale({ projectId: 'x' })],
+      advisors: [{ id: 'anne', name: 'Anne' }],
+    });
+    expect(empty.agency).toMatchObject({
+      sold: 0,
+      medianDaysToCompromise: null,
+      averageSaleGap: null,
+    });
   });
 });

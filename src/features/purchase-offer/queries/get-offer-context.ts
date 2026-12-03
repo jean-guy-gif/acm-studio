@@ -26,6 +26,7 @@ import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 import { getProjectOfferAnswers } from '@/features/purchase-offer/queries/get-offer-answers';
 import { parisDateLabel } from '@/features/visit-voucher/services/voucher-fields';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 // Mission 137 (partie B) — ce que l'écran de l'offre d'achat sait déjà : les visites de l'acquéreur
 // « Offre envisagée » (M119) sur un bien en MANDAT SIGNÉ de l'agence (« l'Agence titulaire d'un
@@ -235,13 +236,16 @@ export async function getOfferContext(
         .limit(20),
     ]);
   // Une lecture en échec n'est jamais lue comme « aucune offre acceptée » (M98).
+  // Lot C (question 15) — le prix du mandat après ses avenants.
+  const amended = await getAmendedPrices(supabase, agencyId, projectIds);
   if (
     conclusions.error ||
     subjects.error ||
     projects.error ||
     answers == null ||
     competitors.error ||
-    buyerDocuments.error
+    buyerDocuments.error ||
+    amended == null
   ) {
     return {
       ok: false,
@@ -362,7 +366,10 @@ export async function getOfferContext(
           ? notOfferYet(line)
           : OFFER_NOT_MANDATE,
       projectId,
-      price: number(conclusion?.commercialization_price) ?? line.itemPrice,
+      price:
+        (projectId
+          ? amendedPrice(number(conclusion?.commercialization_price), projectId, amended)
+          : number(conclusion?.commercialization_price)) ?? line.itemPrice,
       propertyAddress:
         [subject?.address, [subject?.postal_code, subject?.city].filter(Boolean).join(' ')]
           .filter((part) => part && part.trim())

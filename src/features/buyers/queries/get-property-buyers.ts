@@ -15,6 +15,7 @@ import { knownCondominium, type CondominiumEmbed } from '@/features/buyers/servi
 import type { Buyer } from '@/features/buyers/types';
 import { toNumber } from '@/lib/format/to-number';
 import { createClient } from '@/lib/supabase/server';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 // Mission 133 — les acquéreurs de l'agence et leurs faits, lus UNE fois par page, quel que soit le
 // nombre de biens à rapprocher (le Suivi en a plusieurs). Une lecture en échec le dit : jamais
@@ -95,7 +96,7 @@ export async function loadLoopProperties(
   const properties = new Map<string, { property: BuyerLoopProperty; price: number | null }>();
   if (projectIds.length === 0) return { properties, failed: false };
   const supabase = await createClient();
-  const [subjects, conclusions, positionings] = await Promise.all([
+  const [subjects, conclusions, positionings, amended] = await Promise.all([
     supabase
       .from('subject_properties')
       .select(LOOP_PROPERTY_COLUMNS)
@@ -111,8 +112,10 @@ export async function loadLoopProperties(
       .select('project_id, advisor_comparative_market_price')
       .eq('agency_id', agencyId)
       .in('project_id', projectIds),
+    // Lot C (question 15) — le prix du mandat après ses avenants.
+    getAmendedPrices(supabase, agencyId, projectIds),
   ]);
-  if (subjects.error || conclusions.error || positionings.error) {
+  if (subjects.error || conclusions.error || positionings.error || amended == null) {
     return { properties, failed: true };
   }
   const conclusionOf = new Map((conclusions.data ?? []).map((row) => [row.project_id, row]));
@@ -122,7 +125,11 @@ export async function loadLoopProperties(
     properties.set(row.project_id, {
       property: loopProperty(row),
       price: buyerReferencePrice({
-        commercializationPrice: toNumber(conclusion?.commercialization_price),
+        commercializationPrice: amendedPrice(
+          toNumber(conclusion?.commercialization_price),
+          row.project_id,
+          amended,
+        ),
         frozenAdvisorAnalysis: toNumber(conclusion?.frozen_advisor_analysis),
         advisorAnalysis: toNumber(
           positioningOf.get(row.project_id)?.advisor_comparative_market_price,
