@@ -109,14 +109,60 @@ de ce qui est gardé ne change de forme.
    la règle du 05/10.
 4. **L'identifiant du bien** : à vérifier sur les recherches rejouées.
 
-## Seconde partie, à faire : les recherches de référence rejouées
+## Seconde partie : les recherches de référence rejouées (03/12, 19 h 55)
 
-Elles demandent la clé V2 dans `.env.local` : elle est dans Vercel (production et prévisualisations,
-donc l'essai l'aura), mais pas sur le poste, et ACM ne lit jamais une valeur de Vercel.
+La même requête, le même jour, en V1 et en V2, première page de 20 biens, mis à jour depuis 30 jours,
+tri par mise à jour. Les fixtures d'octobre ne se rejouent pas telles quelles (le marché a changé) : ce
+sont leurs recherches qui sont rejouées. Script et réponses brutes hors du dépôt (`streamv2/`).
 
-Méthode, une fois la clé posée : pour chaque recherche de référence (Saint-Laurent-du-Var, Nice
-4 pièces, Nice 4 pièces « proximité », et un dossier réel de l'agence Start Academy), la même requête en
-V1 et en V2, première page de 20 : le nombre de biens, les biens communs (par l'adresse de leurs
-annonces, et par l'identifiant si la V2 garde celui de la V1), les biens importables (au moins une
-annonce sur un site que l'extension relit), le coût (le compte d'ACM, puis `/account/api-usage`).
-Coût prévu : 8 appels de 20 biens au plus, soit 1,60 € au plus (0,80 € en V1, 0,80 € en V2).
+| Recherche | V1 : total · page · importables | V2 : total · page · importables | Biens communs (par annonce) | Même identifiant |
+|---|---|---|---|---|
+| Saint-Laurent-du-Var, appartement 4 pièces | 153 · 20 · **18** | 116 · 20 · **8** | 2 | 0 |
+| Nice, appartement 4 pièces, 65 à 85 m² | 419 · 20 · **20** | 391 · 20 · **10** | 0 | 0 |
+| Nice, 4 pièces, à moins de 1 km du centre | 270 · 20 · **13** | 101 · 20 · **11** | 1 | 0 |
+| Dossier réel de Start Academy : maison 5 pièces, 97 à 118 m², Antibes, 500 000 à 650 000 € | 3 · 3 · **2** | 2 · 2 · **1** | 0 | 0 |
+
+« Importable » : au moins une annonce sur un site que l'extension relit (SeLoger, Bien'ici, Green Acres,
+Figaro Immobilier, Maisons & Appartements, M45, M50).
+
+### Ce que la V2 ne rend pas : SeLoger, Figaro Immobilier, Green Acres
+
+- **Aucune annonce SeLoger, Figaro Immobilier, Green Acres ni Logic-Immo** dans les quatre réponses V2,
+  alors que SeLoger porte le plus d'annonces en V1 (91 à Saint-Laurent-du-Var, 41 à Nice, 13 à Nice
+  « proximité »).
+- À leur place, des annonces **sans source et sans adresse** : 51 sur 137 à Saint-Laurent-du-Var, 140
+  sur 201 à Nice, 31 sur 99 à Nice « proximité », 1 sur 4 à Antibes. Elles portent le prix, la surface,
+  le titre, la description, mais ni le site ni le lien.
+- La liste des sources de la V2 (`GET /sources`, 6 850 sources) ne connaît ni « Seloger », ni
+  « Figaro », ni « Logic-immo », ni « Green-acres » ; « Bienici », « Paruvendu », « Leboncoin »,
+  « Vizzit », « Pap », « Maisonsetappartements » y sont.
+- Conséquence pour ACM : un bien n'est proposé que s'il a une annonce que l'extension relit (un
+  concurrent n'existe qu'en ligne, M46) ; une annonce sans adresse ne s'importe pas, ne se relit pas, ne
+  se vérifie pas. En V2, **à peu près la moitié des biens importables disparaissent** (18 → 8, 20 → 10),
+  et ce qui reste vient surtout de Bien'ici. Le reste du parcours ne change pas.
+- Ce que je propose : **demander par écrit à Stream Estate** si les annonces SeLoger / Figaro / Green
+  Acres sont rendues en V2 avec leur adresse (une option, un autre forfait, une date), avant d'arrêter
+  la V1. D'ici leur réponse, la V2 se branche telle quelle, derrière l'interrupteur ; les recherches par
+  l'extension (« Ouvrir mes recherches », M69) restent le chemin vers SeLoger.
+
+### L'identifiant, la facturation, le neuf, les positions
+
+- **Identifiant** : aucun bien de la V2 ne garde l'identifiant de la V1 (0 sur 62). Un bien vu en V1
+  avec un acquéreur se reconnaît encore par son annonce et par sa ressemblance (Lancement 3), plus par
+  son identifiant ; les résultats payés gardés sur un dossier (M105) restent lisibles, ils sont au format
+  d'ACM.
+- **Facturation** : `GET /account/api-usage` du jour : 4 appels, 62 résultats, **62 crédits** — un
+  crédit par bien renvoyé, comme la V1. Le compte d'ACM (`data.length`) est juste ; le plafond et la
+  réservation ne changent pas. Coût de la mesure : 62 crédits en V2 (0,62 €), 63 biens en V1 (0,63 €).
+- **Le neuf** : avec le filtre `constructionStatus`, la V2 rend le neuf (10 biens « NEW » sur 62) : la
+  règle « le neuf en complément » (05/10) tient. Sans lui, ils disparaîtraient.
+- **Positions** : `location.accuracy` vaut « PRECISE » pour 38 biens sur 62, « CITY » pour 21. Un point
+  « CITY » est le centre de la commune : ACM ne le prend pas pour la position du bien (il ne
+  l'a pas en V1 non plus, « remplissage », M71) ; seuls « PRECISE » et « STREET » donnent une position.
+- **Prix au m²** : absent des réponses V2 ; ACM le calcule (prix ÷ surface), comme pour un portail.
+- **Baisses de prix** : `changes[]` avec `attribute: "DISPLAYED_PRICE"`, `numericOld`, `numericNew`,
+  `variationPercent`, `occurredAt`, `listingId` (40 changements de prix dans les quatre réponses).
+- **Étiquettes** : `unit.condition` (`GOOD`, `NEW`, `TO_RENOVATE`), `unit.orientation` (`SOUTH`…),
+  `unit.parking` (`spots[].type: "GARAGE"`, `box`), `unit.balcony` / `terrace` / `garden`,
+  `amenities.swimmingPool`, `building.constructionYear`, `area.land.value` (m², sans unité dans ces
+  réponses) : ACM les relit comme les étiquettes de la V1.
