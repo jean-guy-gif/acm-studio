@@ -514,3 +514,17 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   lenteur et son erreur). La présentation directe n'est pas mesurée. La spec du lot F renomme un
   vendeur de la démo en base (`renameDemoSeller`), une exception de plus à « tout passe par
   l'écran », limitée à l'agence de démonstration de la base d'essai.
+- 03/12 · Lot G (Jean-Guy) · Si la V2 de Stream Estate reste sans SeLoger (ni Figaro Immobilier,
+  ni Green Acres : leurs annonces y sont anonymes, sans lien, `missions/STREAM-V2-mesure.md`), deux
+  pistes, rien de codé : l'extension comme chemin principal vers SeLoger (« Ouvrir mes recherches »
+  et « Lire mes recherches », M69, M150), ou des concurrents sans lien d'annonce (créés depuis les
+  champs de la recherche, comme « Importé depuis la recherche », M101, mais sans page à relire). La
+  production reste en v1 tant que Stream Estate n'a pas répondu.
+- 03/12 · Lot G (relecteur) · Avant de passer la production en V2 : jouer une fois contre la vraie
+  API le filtre DPE (`unit.diagnostic.scores`, s'il est ignoré sans rien dire, les biens sans DPE
+  reviennent, M110), l'exclusion des communes voisines (`locations.nin`) et une page 2 comparée à
+  la page 1 (`meta.hasNextPage` n'est pas lu) ; aucun identifiant de la V1 ne survit en V2 (0 sur
+  62) : un bien déjà envoyé à un acquéreur peut revenir dans « N nouveaux biens » de la veille, qui
+  ne le reconnaît que par son annonce ou son identifiant ; « Chercher encore » sur un résultat V1
+  gardé reprend avec des pages V1 : relancer la recherche après la bascule ; sur l'essai, une photo
+  de `cdn.stream.estate` sur quatre ne se charge pas (« Photo indisponible ») : à mesurer.

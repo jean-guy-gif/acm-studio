@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/features/competitor-search/services/stream-estate-config', () => ({
   streamEstateApiKey: () => 'clé-de-test',
+  streamEstateVersion: () => 'v1',
 }));
 vi.mock('@/features/projects/queries/get-project', () => ({
   getProject: async () => ({ id: PROJECT, is_example: false }),
