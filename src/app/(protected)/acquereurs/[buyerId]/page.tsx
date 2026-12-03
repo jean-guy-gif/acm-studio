@@ -407,7 +407,10 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     sale: sale != null,
     matches,
     hasVisits: ownVisits.length > 0,
-  });
+  })
+    // Lot E — « Noter une offre déjà faite » une seule fois : quand la prochaine étape le porte
+    // déjà (« Avec prêt »), il quitte « Autres actions ».
+    .filter((action) => action.key !== 'outsideOffer' || next.primary.href !== action.href);
   const OTHER_TEST_IDS = {
     matches: 'buyer-matches-link',
     voucher: 'buyer-voucher-new',
@@ -800,6 +803,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
               idealHref={`/acquereurs/${buyer.id}/biens-ideaux`}
               open={offerFormOpen}
               answering={answeringOffer}
+              candidatesFailed={followUpRows == null}
             />
           )}
 

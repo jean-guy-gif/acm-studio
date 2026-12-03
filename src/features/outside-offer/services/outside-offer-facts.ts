@@ -39,6 +39,7 @@ export function outsideOfferAnswer(
   return {
     documentId: null,
     outside: true,
+    outsideId: offer.id,
     buyerId: offer.buyerId,
     buyerName: offer.buyerName,
     decision: offer.answer,

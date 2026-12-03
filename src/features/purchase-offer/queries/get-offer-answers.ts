@@ -15,6 +15,8 @@ export type OfferAnswer = {
   // Lot E — nul pour une offre déjà faite (avec le modèle de l'agence) : aucun document.
   documentId: string | null;
   outside?: boolean;
+  // Lot E — l'identifiant de l'offre déjà faite (une clé quand il n'y a pas de document).
+  outsideId?: string;
   buyerId: string | null;
   buyerName: string | null;
   decision: OfferDecision;

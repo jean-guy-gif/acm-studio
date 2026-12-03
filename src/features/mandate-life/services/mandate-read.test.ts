@@ -74,7 +74,12 @@ describe('l’offre qui tient le mandat', () => {
       buyerName: 'Famille Keller',
       price: 1_560_000,
       documentId: null,
+      outside: false,
     });
+    // Lot E — une offre déjà faite le porte.
+    expect(
+      (mandateOfferOf([answer({ outside: true })], 'p-mougins') as { outside: boolean }).outside,
+    ).toBe(true);
     // L'offre signée, pour « Voir l'offre ».
     expect(
       (mandateOfferOf([answer({ documentId: 'doc-1' })], 'p-mougins') as { documentId: string })

@@ -30,6 +30,7 @@ type World = {
   outside?: unknown[];
   conclusions?: unknown[];
   pending?: Record<string, unknown> | null;
+  updated?: unknown[];
 };
 
 const kellerAccepted = {
@@ -65,6 +66,9 @@ function world(state: World) {
       case 'buyer_documents':
         return { data: state.offers ?? [] };
       case 'buyer_outside_offers':
+        if (current.some((call) => call.method === 'update')) {
+          return { data: state.updated ?? [{ id: 'o-1' }] };
+        }
         if (current.some((call) => call.method === 'maybeSingle')) {
           return { data: state.pending ?? null };
         }
@@ -211,6 +215,14 @@ describe('noter la réponse du vendeur', () => {
       await answerOutsideOffer('o-1', form({ answer: 'accepted', answeredOn: '2026-12-03' })),
     ).toEqual({ ok: false, error: 'La réponse du vendeur est déjà notée.' });
     expect(writes(fake)).toEqual([]);
+  });
+
+  it('répondue en même temps ailleurs (aucune ligne touchée) : refusée, jamais « enregistrée »', async () => {
+    const fake = world({ pending, updated: [] });
+    service.client = fake.client;
+    expect(
+      await answerOutsideOffer('o-1', form({ answer: 'refused', answeredOn: '2026-12-03' })),
+    ).toEqual({ ok: false, error: 'La réponse du vendeur est déjà notée.' });
   });
 
   it('acceptée sur un mandat déjà tenu par une autre offre : refusée', async () => {

@@ -172,13 +172,18 @@ export async function answerOutsideOffer(
     const refusal = await acceptedOfferRefusal(admin, profile.agency_id, item, offer.buyer_id);
     if (refusal) return { ok: false, error: refusal };
   }
-  const { error } = await admin
+  const { data: updated, error } = await admin
     .from('buyer_outside_offers')
     .update({ answer: parsed.value.answer, answered_on: parsed.value.answeredOn })
     .eq('id', offer.id)
     .eq('agency_id', profile.agency_id)
-    .eq('answer', 'pending');
+    .eq('answer', 'pending')
+    .select('id');
   if (error) return { ok: false, error: 'La réponse n’a pas pu être enregistrée.' };
+  // Aucune ligne touchée : la réponse a été notée entre-temps, ailleurs.
+  if ((updated ?? []).length === 0) {
+    return { ok: false, error: 'La réponse du vendeur est déjà notée.' };
+  }
   revalidate(offer.buyer_id, item?.source === 'project' ? item.reference : null);
   return { ok: true };
 }

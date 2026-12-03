@@ -14,6 +14,8 @@ import {
 } from '@/features/meeting-conclusion/services/suivi-step-labels';
 import { NOTE_OUTSIDE_OFFER_LABEL } from '@/features/outside-offer/types';
 import { formatEuro } from '@/lib/format';
+import { offerGate } from '@/features/purchase-offer/services/offer-gate';
+import { OFFRE_AVEC_PRET_VALIDEE } from '@/features/purchase-offer/services/offer-text';
 
 // Mission 130 B — « Une seule prochaine étape » côté acquéreur : son parcours, UNE prochaine étape
 // avec un bouton plein, et ce qui s'est passé, daté, lu dans les tables existantes. Pur.
@@ -210,6 +212,8 @@ export function buyerNextAction(
     // Lot B — comment il finance son achat : « Avec prêt », l'offre se fait avec le modèle de
     // l'agence, et se note ensuite (lot E).
     financingMode?: string;
+    // Un mode lu dans les notes et encore « À vérifier » se confirme d'abord (lot B, réponse 10).
+    fieldsToVerify?: readonly string[];
   },
   facts: BuyerProgressFacts,
   now: Date = new Date(),
@@ -280,11 +284,20 @@ export function buyerNextAction(
   if (!offer && facts.offerConsidered && buyer.status !== 'bought') {
     const after = `après sa visite${facts.lastVisitDoneAt ? ` du ${dayMonth(facts.lastVisitDoneAt)}` : ''}`;
     // Lot E (retouche 1 de Jean-Guy, 03/12) — « Avec prêt » : l'offre avec prêt n'est pas dans ACM ;
-    // elle se fait avec le modèle de l'agence, puis se note ici. Plus de « Préparer l'offre ».
-    if (buyer.financingMode === 'loan') {
+    // elle se fait avec le modèle de l'agence, puis se note sur sa fiche. Plus de « Préparer
+    // l'offre ». La règle de la page de l'offre (`offerGate`) : un mode encore « À vérifier » se
+    // confirme d'abord, et la clause avec prêt validée rouvre « Préparer l'offre ».
+    if (
+      buyer.financingMode === 'loan' &&
+      offerGate({
+        mode: 'loan',
+        toVerify: buyer.fieldsToVerify?.includes('financing_mode') ?? false,
+        loanClauseValidated: OFFRE_AVEC_PRET_VALIDEE,
+      }).kind === 'blocked'
+    ) {
       return {
         title: 'Préparer son offre d’achat',
-        phrase: `Il envisage une offre ${after}. Il finance avec un prêt\u00a0: faites l’offre avec le modèle de votre agence, puis notez-la ici.`,
+        phrase: `Il envisage une offre ${after}. Il finance avec un prêt\u00a0: faites l’offre avec le modèle de votre agence, puis notez-la sur sa fiche.`,
         primary: noteOffer,
         secondary: { label: 'Trouver d’autres biens', href: `/acquereurs/${id}/biens-ideaux` },
         since: facts.lastVisitDoneAt ?? null,
