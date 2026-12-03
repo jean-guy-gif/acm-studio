@@ -80,6 +80,7 @@ import {
   demoSeedPlan,
   type DemoSeedKey,
   type DemoSeedPlan,
+  demoMandateLife,
 } from '@/features/demo/services/demo-seed';
 import { demoListingUrl, demoPhotoUrl } from '@/features/demo/services/demo-urls';
 import { dismissalKey } from '@/features/buyer-dismissals/services/dismissal-key';
@@ -1218,6 +1219,30 @@ export async function seedDemoDossier(
       .update({ concluded_at: signedAt, signed_at: signedAt })
       .eq('project_id', projectId);
     if (signedError) return failed();
+    // Lot C (question 14) — la vie du mandat : sa fin, un avenant, un compromis, une vente.
+    const life = demoMandateLife(
+      plan.key,
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(signedAt)),
+      live.agreedPrice,
+      now,
+    );
+    if (life) {
+      const { error: lifeError } = await supabase
+        .from('project_meeting_conclusions')
+        .update(life.conclusion)
+        .eq('project_id', projectId);
+      if (lifeError) return failed();
+      if (life.amendment) {
+        const { error: amendmentError } = await supabase.from('mandate_price_amendments').insert({
+          agency_id: closer.agencyId,
+          project_id: projectId,
+          amended_on: life.amendment.amended_on,
+          price: life.amendment.price,
+          created_by: closer.id,
+        });
+        if (amendmentError) return failed();
+      }
+    }
   }
   if (plan.conclusion.outcome === 'follow_up') {
     // Un rendez-vous d'il y a neuf jours, une relance passée, un concurrent qui a baissé depuis.

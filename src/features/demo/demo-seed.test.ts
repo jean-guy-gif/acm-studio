@@ -4,6 +4,7 @@ import { DEMO_PHOTO_SET_VIEWS, demoPhotoSet } from '@/features/demo/data/photo-s
 import { DEMO_SCENARIOS } from '@/features/demo/data/scenarios';
 import { DEMO_BUYERS } from '@/features/demo/services/demo-buyers';
 import {
+  demoMandateLife,
   DEMO_SEED_SCENARIO,
   DEMO_SEED_STAGE,
   DEMO_SEED_SUBJECTS,
@@ -335,10 +336,16 @@ describe('le portefeuille de la démo', () => {
     expect(new Set(sets).size).toBe(subjects.length);
   });
 
-  it('signés de 3 jours à un mois : un seul Point marché dû, celui de Mougins', () => {
+  it('signés de 3 jours à un mois : Mougins et Valbonne il y a un mois calendaire', () => {
+    // Lot C (question 14) — Mougins a l'offre acceptée des Keller : son Point marché s'arrête ;
+    // celui de Valbonne, sur le même marché, est dû.
     for (const plan of plans) {
-      if (plan.key === 'signed') expect(plan.signedDaysAgo).toBeNull();
-      else expect(plan.signedDaysAgo).toBeLessThan(28);
+      if (plan.key === 'signed' || plan.key === 'signed_valbonne') {
+        expect(plan.signedDaysAgo).toBeNull();
+      } else if (plan.key === 'signed_la_colle') {
+        // Lot C — vendu par l'agence : signé il y a quatre mois.
+        expect(plan.signedDaysAgo).toBe(120);
+      } else expect(plan.signedDaysAgo).toBeLessThan(28);
     }
     expect(
       plans.filter(
@@ -403,5 +410,35 @@ describe('le parcours des acquéreurs de la démo', () => {
     }
     const fontaine = DEMO_BUYERS.find((buyer) => buyer.name === 'M. Fontaine')!;
     expect(fontaine.contactedDaysAgo).toBeGreaterThan(30);
+  });
+});
+
+// Lot C (question 14) — la vie du mandat dans la démo : chaque fait passe les règles de la base
+// (après la signature, l'acte après le compromis, aujourd'hui au plus tard pour ce qui a eu lieu).
+describe('la vie du mandat dans la démo', () => {
+  const now = new Date('2026-11-28T10:00:00Z');
+  it('Mougins : sa fin à trois mois, un avenant sous le prix', () => {
+    const life = demoMandateLife('signed', '2026-10-28', 1_639_500, now)!;
+    expect(life.conclusion.mandate_ends_on).toBe('2027-01-28');
+    expect(life.amendment).toEqual({ amended_on: '2026-11-14', price: 1_600_000 });
+  });
+  it('Saint-Paul : la fin dans 24 jours ; Villeneuve : sous compromis ; La Colle : vendu', () => {
+    expect(demoMandateLife('signed_saint_paul', '2026-11-12', 705_000, now)?.conclusion).toEqual({
+      mandate_ends_on: '2026-12-22',
+      mandate_tacit_renewal: false,
+    });
+    expect(demoMandateLife('signed_villeneuve', '2026-11-01', 400_000, now)?.conclusion).toEqual({
+      compromise_signed_on: '2026-11-23',
+      deed_planned_on: '2026-12-10',
+      sale_buyer_origin: 'outside',
+    });
+    const sold = demoMandateLife('signed_la_colle', '2026-07-31', 785_000, now)!.conclusion;
+    expect(sold).toMatchObject({
+      compromise_signed_on: '2026-09-04',
+      deed_signed_on: '2026-11-25',
+      sale_price: 770_000,
+    });
+    expect(sold.compromise_signed_on! > '2026-07-31').toBe(true);
+    expect(demoMandateLife('signed_valbonne', '2026-10-28', 1_590_000, now)).toBeNull();
   });
 });

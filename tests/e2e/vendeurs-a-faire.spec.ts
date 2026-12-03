@@ -16,7 +16,7 @@ import {
 // chiffres, « Son dossier », « Tout le dossier » — sans changer de page ; sur téléphone, une colonne
 // de cartes, et le dossier est sa page. Les listes de Préparation, du Live et du Suivi sont derrière
 // « Tous mes vendeurs ». Joué sur la démo, remise à zéro : la relance des Lambert-Duval et le
-// premier Point marché de M. Lefebvre sont dus. Rien n'est écrit, hors la remise à zéro de la démo.
+// premier Point marché de M. et Mme Castel sont dus (lot C). Rien n'est écrit, hors la remise à zéro de la démo.
 // Remarques de Jean-Guy (26/11) — le dossier en préparation de M. et Mme Martin (créé par la remise
 // à zéro, donc modifié il y a moins de 14 jours) a sa carte, « Préparation en cours » et « Reprendre
 // la préparation » ; le compte de démonstration est manager : il choisit sa vue, « Mes dossiers »
@@ -84,14 +84,16 @@ test('Vendeurs : à faire aujourd’hui et le dossier, aux trois tailles', async
     );
     // Les initiales viennent des noms de famille (lot F) : « M. et Mme Lambert-Duval » → LD.
     await expect(row(page, 'M. et Mme Lambert-Duval').getByTestId('person-mark')).toHaveText('LD');
-    await expect(row(page, 'M. Lefebvre').getByTestId('person-mark')).toHaveText('L');
+    // Lot C (question 14) — le Point marché de Mougins s'arrête à l'offre acceptée des Keller :
+    // celui de Valbonne (M. et Mme Castel) est dû.
+    await expect(row(page, 'M. et Mme Castel').getByTestId('person-mark')).toHaveText('C');
     // La relance des Lambert-Duval, avec son argument (un acquéreur prêt, M145 B), et le premier
-    // Point marché de M. Lefebvre (un mois après la signature, M130 A).
+    // Point marché de M. et Mme Castel (un mois après la signature, M130 A).
     await expect(row(page, 'M. et Mme Lambert-Duval').getByTestId('person-task')).toHaveText(
       /^À relancer\s: 1 acquéreur prêt correspond à l’appartement$/,
     );
     // Un 29, 30 ou 31, le mois précédent est plus court : le point peut être en retard.
-    await expect(row(page, 'M. Lefebvre').getByTestId('person-task')).toHaveText(
+    await expect(row(page, 'M. et Mme Castel').getByTestId('person-task')).toHaveText(
       /^Mandat signé le \d{2}\/\d{2} · premier Point marché( · en retard de \d+ jours?)?$/,
     );
 
@@ -113,10 +115,11 @@ test('Vendeurs : à faire aujourd’hui et le dossier, aux trois tailles', async
       /^\d+Concurrents? retenus?$/,
     );
     await expect(detail.getByTestId('overview-step')).toHaveCount(5);
+    // Lot C, retouche 1 : un dossier conclu dit « Prix proposé au rendez-vous ».
     await expect(detail.getByTestId('overview-step')).toContainText([
       'Le bien',
       'Les concurrents',
-      'Le prix',
+      /Le prix|Prix proposé au rendez-vous/,
       'Le rendez-vous',
       'Conclure',
     ]);
@@ -132,8 +135,8 @@ test('Vendeurs : à faire aujourd’hui et le dossier, aux trois tailles', async
     // Le détail d'avant, marqué : il ne doit pas survivre au changement de vendeur.
     await detail.evaluate((element) => element.setAttribute('data-probe', 'avant'));
     const lambert = row(page, 'M. et Mme Lambert-Duval');
-    const lefebvre = row(page, 'M. Lefebvre');
-    const target = (await lambert.getAttribute('aria-current')) === 'true' ? lefebvre : lambert;
+    const castel = row(page, 'M. et Mme Castel');
+    const target = (await lambert.getAttribute('aria-current')) === 'true' ? castel : lambert;
     const name = await target.getByTestId('person-name').innerText();
     await target.click();
     await expect(page).toHaveURL(/\/vendeurs\?vendeur=[0-9a-f-]{36}$/);

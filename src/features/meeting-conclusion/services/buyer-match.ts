@@ -31,8 +31,13 @@ export type ReferencePrice = { kind: 'convenu' | 'conseille' | null; value: numb
 
 export function referencePrice(dossier: SuiviDossier): ReferencePrice {
   const conclusion = dossier.conclusion;
+  // Lot C — les avenants illisibles : pas de prix plutôt qu'un prix faux (M98).
+  if (conclusion?.mandatePriceUnread) {
+    return { kind: null, value: null };
+  }
   if (conclusion?.commercializationPrice != null) {
-    return { kind: 'convenu', value: conclusion.commercializationPrice };
+    // Lot C (question 15) — un mandat baissé par avenant : le prix d'aujourd'hui.
+    return { kind: 'convenu', value: conclusion.mandatePrice ?? conclusion.commercializationPrice };
   }
   if (conclusion?.advisorPrice != null) {
     return { kind: 'conseille', value: conclusion.advisorPrice };

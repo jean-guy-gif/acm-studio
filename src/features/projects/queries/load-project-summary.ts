@@ -5,6 +5,10 @@ import { getComparables } from '@/features/comparables/queries/get-comparables';
 import { displayCommune } from '@/features/competitor-search/utils/arrondissements';
 import { competitorsWithPriceOrSurfaceToVerify } from '@/features/imported-fields/services/fields-to-verify';
 import { getConclusion } from '@/features/meeting-conclusion/queries/get-conclusion';
+import { mandateOfferOf } from '@/features/mandate-life/services/mandate-offer';
+import { mandateStage } from '@/features/mandate-life/services/mandate-stage';
+import { NO_MANDATE_LIFE } from '@/features/mandate-life/types';
+import { getAgencyOfferAnswers } from '@/features/purchase-offer/queries/get-offer-answers';
 import { getSavedPricePositioning } from '@/features/price-positioning/services/get-saved-price-positioning';
 import { getProject } from '@/features/projects/queries/get-project';
 import { projectBadge, projectTiles } from '@/features/projects/services/project-summary';
@@ -44,6 +48,17 @@ export async function loadProjectSummary(projectId: string) {
     liveEndedAt: project.live_ended_at,
     documentOnly: project.live_presentation_mode === 'document',
   });
+  const stage =
+    conclusion?.outcome === 'signed'
+      ? mandateStage({
+          outcome: 'signed',
+          life: conclusion.life ?? NO_MANDATE_LIFE,
+          offer: mandateOfferOf(
+            await getAgencyOfferAnswers(supabase, profile.agency_id),
+            projectId,
+          ),
+        })
+      : null;
   return {
     projectId,
     name: project.seller_name,
@@ -61,6 +76,8 @@ export async function loadProjectSummary(projectId: string) {
       status: project.status,
       outcome: conclusion?.outcome ?? null,
       mandateType: conclusion?.mandateType ?? null,
+      // Lot C — la pastille dit l'étape du mandat, comme la page du dossier.
+      stage,
     }),
     tiles: projectTiles({
       retained: readiness.exploitableCount,

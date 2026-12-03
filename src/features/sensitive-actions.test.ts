@@ -177,6 +177,45 @@ describe('changer l’issue', () => {
       p_outcome: 'withdrawn',
     });
   });
+
+  it('lot C — sous compromis, l’issue reste « mandat signé » : dit avant d’écrire', async () => {
+    const { changeMeetingOutcome } =
+      await import('@/features/meeting-conclusion/actions/change-meeting-outcome');
+    const { OUTCOME_LOCKED } = await import('@/features/mandate-life/services/outcome-lock');
+    const { NO_MANDATE_LIFE } = await import('@/features/mandate-life/types');
+    state.project = { id: PROJECT, status: 'meeting_completed' };
+    state.conclusion = {
+      outcome: 'signed',
+      mandateType: 'exclusive',
+      commercializationPrice: 1_639_500,
+      life: {
+        ...NO_MANDATE_LIFE,
+        compromiseSignedOn: '2026-11-25',
+        deedPlannedOn: '2027-01-15',
+        buyerOrigin: 'outside',
+      },
+    };
+    expect(await changeMeetingOutcome(PROJECT, form({ outcome: 'withdrawn' }))).toEqual({
+      ok: false,
+      error: OUTCOME_LOCKED.compromise,
+    });
+    noWrite();
+    // Le refus de la base, s'il arrive quand même, se dit de même.
+    state.conclusion = null;
+    state.respond = (table) =>
+      table === 'change_meeting_outcome'
+        ? {
+            error: {
+              code: '23514',
+              message: 'un compromis ou une vente est noté, l’issue reste « mandat signé »',
+            },
+          }
+        : {};
+    expect(await changeMeetingOutcome(PROJECT, form({ outcome: 'withdrawn' }))).toEqual({
+      ok: false,
+      error: OUTCOME_LOCKED.compromise,
+    });
+  });
 });
 
 describe('archiver un dossier', () => {
@@ -1902,6 +1941,54 @@ describe('Mission 127 B — chercher les nouveaux venus', () => {
             }
           : { data: null };
     expect((await searchNewcomers(PROJECT)).ok).toBe(false);
+    noWrite();
+  });
+
+  it('lot C — sous offre acceptée, sous compromis, vendu ou terminé : le Point marché s’est arrêté, rien de payé', async () => {
+    const { searchNewcomers } = await import('@/features/market-update/actions/search-newcomers');
+    const signed = {
+      outcome: 'signed',
+      commercialization_price: 300000,
+      concluded_at: '2026-10-08T10:00:00Z',
+    };
+    const stopped =
+      'Le Point marché s’est arrêté\u00a0: une offre est acceptée, un compromis noté, le bien vendu ou le mandat terminé. Il reprend si l’offre ou le compromis tombe.';
+    for (const fact of [
+      { compromise_signed_on: '2026-11-25' },
+      { deed_signed_on: '2026-11-25' },
+      { mandate_ended_on: '2026-11-25' },
+    ]) {
+      state.respond = (table) =>
+        table === 'projects'
+          ? { data: { id: PROJECT, status: 'meeting_completed', is_example: false } }
+          : table === 'project_meeting_conclusions'
+            ? { data: { ...signed, ...fact } }
+            : { data: null };
+      expect(await searchNewcomers(PROJECT)).toEqual({ ok: false, error: stopped });
+      noWrite();
+    }
+    // L'offre acceptée qui tient le mandat.
+    state.respond = (table) =>
+      table === 'projects'
+        ? { data: { id: PROJECT, status: 'meeting_completed', is_example: false } }
+        : table === 'project_meeting_conclusions'
+          ? { data: signed }
+          : table === 'buyer_documents'
+            ? {
+                data: [
+                  {
+                    id: 'o-1',
+                    buyer_id: 'b-keller',
+                    fields: { projectId: PROJECT },
+                    buyers: { name: 'Famille Keller', status: 'under_offer' },
+                    buyer_document_acceptances: [
+                      { decision: 'accepted', decided_at: '2026-11-20T10:00:00Z' },
+                    ],
+                  },
+                ],
+              }
+            : { data: null };
+    expect(await searchNewcomers(PROJECT)).toEqual({ ok: false, error: stopped });
     noWrite();
   });
 

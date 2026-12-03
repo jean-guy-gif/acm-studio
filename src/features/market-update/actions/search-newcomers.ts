@@ -51,6 +51,9 @@ import {
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
+import { getAgencyOfferAnswers } from '@/features/purchase-offer/queries/get-offer-answers';
+import { mandateOfferOf } from '@/features/mandate-life/services/mandate-offer';
+import { amendedPrice, getAmendedPrices } from '@/features/mandate-life/queries/amended-prices';
 
 export type SearchNewcomersResult =
   | {
@@ -75,6 +78,10 @@ export type SearchNewcomersResult =
   | { ok: false; error: string };
 
 const GENERIC_ERROR = 'La recherche des nouveaux venus a échoué. Réessayez.';
+const MARKET_STOPPED =
+  'Le Point marché s’est arrêté\u00a0: une offre est acceptée, un compromis noté, le bien vendu ou le mandat terminé. Il reprend si l’offre ou le compromis tombe.';
+const OFFERS_UNREADABLE =
+  'Les offres ou les avenants de ce bien n’ont pas pu être lus\u00a0: rechargez la page, puis réessayez.';
 const NOT_SIGNED =
   'La recherche des nouveaux venus se fait sur un mandat signé, avec un prix de commercialisation.';
 
@@ -106,7 +113,9 @@ export async function searchNewcomers(projectId: string): Promise<SearchNewcomer
   }
   const { data: conclusion } = await supabase
     .from('project_meeting_conclusions')
-    .select('outcome, commercialization_price, concluded_at')
+    .select(
+      'outcome, commercialization_price, concluded_at, compromise_signed_on, deed_signed_on, mandate_ended_on',
+    )
     .eq('project_id', projectId)
     .eq('agency_id', agencyId)
     .maybeSingle();
@@ -119,7 +128,21 @@ export async function searchNewcomers(projectId: string): Promise<SearchNewcomer
   ) {
     return { ok: false, error: NOT_SIGNED };
   }
-  const priceCeiling = Math.round(conclusion.commercialization_price);
+  // Lot C (retouche 3 du 28/11) — le Point marché s'arrête dès l'offre acceptée (et au compromis,
+  // à la vente, à la fin du mandat) : plus de recherche payante ; il reprend si l'offre tombe.
+  if (conclusion.compromise_signed_on || conclusion.deed_signed_on || conclusion.mandate_ended_on) {
+    return { ok: false, error: MARKET_STOPPED };
+  }
+  const offers = await getAgencyOfferAnswers(supabase, agencyId);
+  if (offers == null) return { ok: false, error: OFFERS_UNREADABLE };
+  if (mandateOfferOf(offers, projectId)) return { ok: false, error: MARKET_STOPPED };
+  // Lot C (question 15) — le prix du mandat après ses avenants.
+  const amended = await getAmendedPrices(supabase, agencyId, [projectId]);
+  if (!amended) return { ok: false, error: OFFERS_UNREADABLE };
+  const priceCeiling = Math.round(
+    amendedPrice(conclusion.commercialization_price, projectId, amended) ??
+      conclusion.commercialization_price,
+  );
   // Mission 129 — de −5 % du prix à ce prix, puis −10 % s'il y a moins de 3 biens.
   const ranges = newcomerPriceRanges(priceCeiling);
   // Une recherche par point, pas de « Chercher encore » (Jean-Guy, 29/10) : revalidé ici, un

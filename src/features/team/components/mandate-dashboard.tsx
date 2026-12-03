@@ -59,6 +59,21 @@ export function MandateDashboardView({ dashboard }: { dashboard: MandateDashboar
         <Figure label="Freins les plus cités" value={objections(agency)} />
         {/* Mission 115 — les collaborations obtenues avec un confrère, à part des mandats. */}
         <Figure label="Collaborations obtenues" value={formatNumber(agency.collaborations)} />
+        {/* Lot C (question 20) — la vie du mandat : vendus, du mandat au compromis, l'écart au
+            prix du mandat (le dernier avenant compris). */}
+        <Figure label="Mandats vendus par l’agence" value={formatNumber(agency.sold)} />
+        <Figure
+          label="Délai médian du mandat au compromis"
+          value={days(agency.medianDaysToCompromise)}
+        />
+        <Figure
+          label="Écart moyen&nbsp;: prix du mandat → prix de vente"
+          value={
+            agency.averageSaleGap == null
+              ? '—'
+              : formatPercent(agency.averageSaleGap, { maxDecimals: 1, signed: true })
+          }
+        />
       </div>
       {dashboard.advisors.length > 0 ? (
         <div className="overflow-x-auto">
