@@ -42,3 +42,17 @@ export type OutsideOfferCandidate = {
   // « Visité le 01/12 », « Envoyé le 28/11 », « Dans sa sélection ».
   hint: string;
 };
+
+// « Corriger » une offre notée par erreur (Jean-Guy, 03/12) : la même saisie, remplie de ce qui a
+// été noté ; le serveur remplace l'offre notée par la neuve.
+export type OutsideOfferCorrection = {
+  id: string;
+  itemId: string;
+  price: number;
+  offeredOn: string;
+  answer: OutsideOfferAnswer;
+  answeredOn: string | null;
+};
+
+export const correctOutsideOfferHref = (buyerId: string, offerId: string): string =>
+  `/acquereurs/${buyerId}?corriger-offre=${offerId}#offre-deja-faite`;

@@ -1,6 +1,6 @@
 # Lot E — Une offre déjà faite : la phrase pour `/confidentialite`
 
-Préparée, **non publiée** (réponse 5 du 03/12 : le lot E garde une donnée nouvelle, l'offre faite
+Validée par la juriste et **publiée** avec le code du lot E (Jean-Guy, 03/12). Préparée (réponse 5 du 03/12 : le lot E garde une donnée nouvelle, l'offre faite
 avec le modèle de l'agence, en dehors de l'outil ; la page doit le dire ; la mise en production du
 lot E attend l'accord de la juriste, comme les lots B et C). Elle se publie avec le code du lot E,
 le jour de sa mise en production.

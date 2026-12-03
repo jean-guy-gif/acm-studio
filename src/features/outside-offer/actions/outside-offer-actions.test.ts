@@ -14,8 +14,9 @@ const service = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@/lib/auth/get-profile', () => ({ getProfile: async () => profile.current }));
 vi.mock('@/lib/supabase/service-role', () => ({ createServiceRoleClient: () => service.client }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('@/lib/app-errors/record', () => ({ recordAppError: async () => undefined }));
 
-const { answerOutsideOffer, noteOutsideOffer } =
+const { answerOutsideOffer, correctOutsideOffer, noteOutsideOffer } =
   await import('@/features/outside-offer/actions/outside-offer-actions');
 
 const ROSSI = '33333333-3333-4333-8333-333333333333';
@@ -31,6 +32,8 @@ type World = {
   conclusions?: unknown[];
   pending?: Record<string, unknown> | null;
   updated?: unknown[];
+  removed?: unknown[];
+  failedInserts?: number;
 };
 
 const kellerAccepted = {
@@ -42,6 +45,7 @@ const kellerAccepted = {
 };
 
 function world(state: World) {
+  let inserts = 0;
   return fakeSupabase((calls: FakeCall[]) => {
     const start = calls.map((call) => call.method).lastIndexOf('from');
     const table = calls[start]?.args[0];
@@ -66,6 +70,13 @@ function world(state: World) {
       case 'buyer_documents':
         return { data: state.offers ?? [] };
       case 'buyer_outside_offers':
+        if (current.some((call) => call.method === 'delete')) {
+          return { data: state.removed ?? [{ id: 'o-1' }] };
+        }
+        if (current.some((call) => call.method === 'insert')) {
+          inserts += 1;
+          return inserts <= (state.failedInserts ?? 0) ? { error: { code: 'XX000' } } : {};
+        }
         if (current.some((call) => call.method === 'update')) {
           return { data: state.updated ?? [{ id: 'o-1' }] };
         }
@@ -234,5 +245,112 @@ describe('noter la réponse du vendeur', () => {
     );
     expect(!result.ok && result.error).toContain('porte déjà une offre acceptée');
     expect(writes(fake)).toEqual([]);
+  });
+});
+
+describe('corriger une offre notée', () => {
+  const noted = {
+    id: 'o-1',
+    buyer_id: ROSSI,
+    buyer_selection_item_id: ITEM,
+    price: 372_000,
+    offered_on: '2026-12-01',
+    answer: 'accepted',
+    answered_on: '2026-12-02',
+    noted_by: 'p-2',
+    buyer_selection_items: { source: 'project', reference: DELMAS },
+  };
+  const refused = { ...accepted, answer: 'refused' };
+  const statusUpdates = (fake: ReturnType<typeof fakeSupabase>) =>
+    fake.calls.filter(
+      (call) =>
+        call.method === 'update' &&
+        (call.args[0] as Record<string, unknown> | undefined)?.status === 'visiting',
+    );
+
+  it('acceptée corrigée en refusée : la ligne supprimée, une neuve écrite, la fiche revient « en visite »', async () => {
+    const fake = world({ pending: noted });
+    service.client = fake.client;
+    expect(await correctOutsideOffer('o-1', form(refused))).toEqual({ ok: true });
+    const methods = fake.calls.map((call) => call.method);
+    expect(methods.indexOf('delete')).toBeLessThan(methods.indexOf('insert'));
+    expect(fake.calls.find((call) => call.method === 'insert')?.args[0]).toMatchObject({
+      buyer_id: ROSSI,
+      buyer_selection_item_id: ITEM,
+      price: 372000,
+      answer: 'refused',
+      answered_on: '2026-12-02',
+      noted_by: 'p-1',
+    });
+    expect(statusUpdates(fake)).toHaveLength(1);
+    // « revenir en visite » ne touche qu'une fiche encore « Sous offre ».
+    const index = fake.calls.indexOf(statusUpdates(fake)[0]!);
+    expect(fake.calls.slice(index)).toContainEqual({
+      method: 'eq',
+      args: ['status', 'under_offer'],
+    });
+  });
+
+  it('une autre offre acceptée la tient encore : la fiche reste « Sous offre »', async () => {
+    const own = { ...kellerAccepted, id: 'doc-2', buyer_id: ROSSI, fields: { projectId: 'p-x' } };
+    const fake = world({ pending: noted, offers: [own] });
+    service.client = fake.client;
+    expect(await correctOutsideOffer('o-1', form(refused))).toEqual({ ok: true });
+    expect(statusUpdates(fake)).toEqual([]);
+  });
+
+  it('un compromis noté pour lui : l’offre acceptée ne se corrige plus, rien n’est écrit', async () => {
+    const fake = world({
+      pending: noted,
+      conclusions: [
+        {
+          project_id: DELMAS,
+          compromise_signed_on: '2026-12-02',
+          deed_planned_on: null,
+          deed_signed_on: null,
+          sale_price: null,
+        },
+      ],
+    });
+    service.client = fake.client;
+    const result = await correctOutsideOffer('o-1', form(refused));
+    expect(!result.ok && result.error).toContain('Un compromis est noté pour lui');
+    expect(
+      fake.calls.filter((call) => ['insert', 'update', 'delete'].includes(call.method)),
+    ).toEqual([]);
+  });
+
+  it('corrigée en acceptée sur un mandat déjà tenu par un autre acquéreur : refusée, rien n’est supprimé', async () => {
+    const fake = world({ pending: { ...noted, answer: 'refused' }, offers: [kellerAccepted] });
+    service.client = fake.client;
+    const result = await correctOutsideOffer('o-1', form(accepted));
+    expect(!result.ok && result.error).toContain('porte déjà une offre acceptée');
+    expect(fake.calls.filter((call) => call.method === 'delete')).toEqual([]);
+  });
+
+  it('l’écriture neuve échoue : l’ancienne est remise telle qu’elle était', async () => {
+    const fake = world({ pending: noted, failedInserts: 1 });
+    service.client = fake.client;
+    expect(await correctOutsideOffer('o-1', form(refused))).toEqual({
+      ok: false,
+      error: 'L’offre n’a pas pu être corrigée.',
+    });
+    const inserts = fake.calls.filter((call) => call.method === 'insert');
+    expect(inserts).toHaveLength(2);
+    expect(inserts[1]!.args[0]).toMatchObject({
+      price: 372_000,
+      answer: 'accepted',
+      answered_on: '2026-12-02',
+      noted_by: 'p-2',
+    });
+    expect(statusUpdates(fake)).toEqual([]);
+  });
+
+  it('déjà corrigée ailleurs (aucune ligne supprimée) : rien n’est écrit', async () => {
+    const fake = world({ pending: noted, removed: [] });
+    service.client = fake.client;
+    const result = await correctOutsideOffer('o-1', form(refused));
+    expect(!result.ok && result.error).toContain('déjà été corrigée');
+    expect(fake.calls.filter((call) => call.method === 'insert')).toEqual([]);
   });
 });

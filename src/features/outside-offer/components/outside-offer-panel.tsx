@@ -18,13 +18,16 @@ import {
 import { PriceInput } from '@/features/live-seller/components/price-input';
 import {
   answerOutsideOffer,
+  correctOutsideOffer,
   noteOutsideOffer,
 } from '@/features/outside-offer/actions/outside-offer-actions';
 import {
   NOTE_OUTSIDE_OFFER_LABEL,
   OUTSIDE_OFFER_ANSWER_LABELS,
   type OutsideOfferAnswer,
+  correctOutsideOfferHref,
   type OutsideOfferCandidate,
+  type OutsideOfferCorrection,
 } from '@/features/outside-offer/types';
 
 // Lot E (Jean-Guy, 03/12, maquette E0 et ses deux retouches) — « Noter une offre déjà faite », sur
@@ -72,10 +75,12 @@ function AnswerChips({
 }
 
 function PendingAnswer({
+  buyerId,
   offer,
   today,
   primary,
 }: {
+  buyerId: string;
   offer: PendingOutsideOffer;
   today: string;
   primary: boolean;
@@ -126,13 +131,22 @@ function PendingAnswer({
           {error}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className={`${primary ? socleBtnFilled : socleBtnOutline} self-start`}
-      >
-        {pending ? 'Enregistrement…' : 'Enregistrer la réponse'}
-      </button>
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="submit"
+          disabled={pending}
+          className={primary ? socleBtnFilled : socleBtnOutline}
+        >
+          {pending ? 'Enregistrement…' : 'Enregistrer la réponse'}
+        </button>
+        <Link
+          href={correctOutsideOfferHref(buyerId, offer.id)}
+          className="text-[15px] font-bold text-brand-deep underline underline-offset-4 stage:text-brand"
+          data-testid="outside-offer-correct"
+        >
+          Corriger
+        </Link>
+      </div>
     </form>
   );
 }
@@ -144,6 +158,7 @@ export function OutsideOfferPanel({
   today,
   idealHref,
   open,
+  correcting = null,
   answering = false,
   candidatesFailed = false,
 }: {
@@ -154,40 +169,49 @@ export function OutsideOfferPanel({
   idealHref: string;
   // La saisie est ouverte (« Noter une offre déjà faite », `?offre-deja-faite=1`).
   open: boolean;
+  // « Corriger » (`?corriger-offre=<id>`) : la saisie, remplie de l'offre notée.
+  correcting?: OutsideOfferCorrection | null;
   // « Noter la réponse du vendeur » (`?reponse-offre=1`) : la réponse porte le bouton plein.
   answering?: boolean;
   // « Son suivi » n'a pas pu être lu : la liste n'est pas « aucun bien » (M98).
   candidatesFailed?: boolean;
 }) {
   const router = useRouter();
-  const [itemId, setItemId] = useState<string | null>(
-    candidates.length === 1 ? candidates[0].itemId : null,
-  );
-  const [answer, setAnswer] = useState<OutsideOfferAnswer>('accepted');
+  const [itemId, setItemId] = useState<string | null>(() => {
+    if (correcting && candidates.some((candidate) => candidate.itemId === correcting.itemId)) {
+      return correcting.itemId;
+    }
+    return candidates.length === 1 ? candidates[0].itemId : null;
+  });
+  const [answer, setAnswer] = useState<OutsideOfferAnswer>(correcting?.answer ?? 'accepted');
   const [error, setError] = useState<string | null>(null);
   const [saving, startTransition] = useTransition();
-  if (!open && pending.length === 0) return null;
+  const formOpen = open || correcting != null;
+  // L'offre en cours de correction ne demande pas en même temps sa réponse.
+  const waiting = pending.filter((offer) => offer.id !== correcting?.id);
+  if (!formOpen && waiting.length === 0) return null;
   return (
     <section
       id="offre-deja-faite"
       className={`${socleCardBordered} flex scroll-mt-6 flex-col gap-4 p-[18px]`}
       data-testid="outside-offer-panel"
     >
-      {pending.length > 0 ? (
+      {waiting.length > 0 ? (
         <div className="flex flex-col gap-3">
           <span className={socleKicker}>Offre en attente du vendeur</span>
-          {pending.map((offer, index) => (
+          {waiting.map((offer, index) => (
             <PendingAnswer
               key={offer.id}
+              buyerId={buyerId}
               offer={offer}
               today={today}
-              primary={index === 0 && answering && !open}
+              primary={index === 0 && answering && !formOpen}
             />
           ))}
         </div>
       ) : null}
 
-      {open ? (
+      {formOpen ? (
         <form
           className="flex flex-col gap-4"
           data-testid="outside-offer-form"
@@ -195,7 +219,9 @@ export function OutsideOfferPanel({
             event.preventDefault();
             const data = new FormData(event.currentTarget);
             startTransition(async () => {
-              const result = await noteOutsideOffer(buyerId, data);
+              const result = correcting
+                ? await correctOutsideOffer(correcting.id, data)
+                : await noteOutsideOffer(buyerId, data);
               if (!result.ok) {
                 setError(result.error);
                 return;
@@ -207,11 +233,12 @@ export function OutsideOfferPanel({
         >
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-bold text-brand-darker stage:text-white">
-              {NOTE_OUTSIDE_OFFER_LABEL}
+              {correcting ? 'Corriger l’offre notée' : NOTE_OUTSIDE_OFFER_LABEL}
             </h2>
             <p className={hintText}>
-              Une offre faite avec le modèle de l’agence&nbsp;: aucun document n’est produit, ACM
-              note les faits pour suivre la vente.
+              {correcting
+                ? 'Reprenez ce qui a été noté par erreur\u00a0: l’offre notée est remplacée par celle-ci.'
+                : 'Une offre faite avec le modèle de l’agence\u00a0: aucun document n’est produit, ACM note les faits pour suivre la vente.'}
             </p>
           </div>
 
@@ -274,14 +301,20 @@ export function OutsideOfferPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className={fieldLabel}>Prix de l’offre (€)</span>
-              <PriceInput name="price" language="fr" required className={inputBase} />
+              <PriceInput
+                name="price"
+                language="fr"
+                required
+                className={inputBase}
+                defaultValue={correcting?.price ?? null}
+              />
             </label>
             <label className="flex flex-col gap-1">
               <span className={fieldLabel}>Date de l’offre</span>
               <input
                 type="date"
                 name="offeredOn"
-                defaultValue={today}
+                defaultValue={correcting?.offeredOn ?? today}
                 max={today}
                 required
                 className={inputBase}
@@ -304,7 +337,7 @@ export function OutsideOfferPanel({
               <input
                 type="date"
                 name="answeredOn"
-                defaultValue={today}
+                defaultValue={correcting?.answeredOn ?? today}
                 max={today}
                 required
                 className={`${inputBase} max-w-[220px]`}
@@ -324,7 +357,11 @@ export function OutsideOfferPanel({
               className={socleBtnFilled}
               data-testid="outside-offer-submit"
             >
-              {saving ? 'Enregistrement…' : 'Enregistrer l’offre'}
+              {saving
+                ? 'Enregistrement…'
+                : correcting
+                  ? 'Enregistrer la correction'
+                  : 'Enregistrer l’offre'}
             </button>
             <Link
               href={`/acquereurs/${buyerId}`}
