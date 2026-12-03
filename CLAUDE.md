@@ -196,6 +196,12 @@ jamais** ; si un jour le desserrage touchait la commune, cette règle tomberait.
   tester ainsi (connexion, adresse du site), le chef le dit en une ligne, avec sa solution.
   L'essai de Jean-Guy ne sert plus qu'aux missions Sensible qu'il doit essayer lui-même :
   celles-là attendent son « valide » (`/valide NN`).
+- **Mise en production, tant qu'aucune agence n'utilise l'outil** (Jean-Guy, 03/12) : un lot à la
+  fois, chacun vérifié en production avant le suivant (`npm run verifier:production`, les écrans, le
+  journal d'erreurs), sans attendre le soir ; avant, `npm run base:qui` dit que personne n'est
+  connecté ; le chef prévient Jean-Guy juste avant, puis lui donne le commit en production et la
+  version de repli. Rien ne part sans son « oui ». La mise en production le soir, quand personne
+  n'est connecté (question 13 du lot B), revient à l'ouverture aux agences.
 - **Les tests** (Jean-Guy, 23/11) : la suite e2e complète tourne une fois par nuit, plus à chaque
   mission ; en journée, les specs concernées seulement. Le relecteur ne passe qu'une fois, et pas
   du tout sur une mission Petit.
