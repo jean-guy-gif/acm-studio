@@ -17,7 +17,7 @@ import {
 // Lot C (maquette C0, validée le 28/11) — un mandat signé suit sa vie : « Sous offre · compromis »
 // (offre acceptée ou compromis), « Vendus par l'agence », et le mandat terminé sans vente rejoint
 // « Vendus ailleurs · retirés · terminés » ; « Mandats signés » ne garde que les mandats sans offre
-// acceptée. L'étape vient des faits du mandat et des offres (`dossierStages`) ; inconnue, le
+// acceptée. L'étape vient des faits du mandat et des offres (`mandateStages`) ; inconnue, le
 // mandat reste sous « Mandats signés ».
 export type SuiviGroup = 'signed' | 'under_offer' | 'sold' | 'follow_up' | 'lost';
 
@@ -99,7 +99,7 @@ export function suiviCounts(
 
 // Lot C — l'étape de chaque mandat signé, lue dans ses faits et dans les offres de l'agence
 // (illisibles : « unknown », jamais « Mandat signé » de travers, M98).
-export function dossierStages(
+export function mandateStages(
   dossiers: SuiviDossier[],
   offers: readonly MandateOfferAnswer[] | null,
 ): Map<string, SuiviStage> {

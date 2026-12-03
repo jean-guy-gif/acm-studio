@@ -1952,7 +1952,7 @@ describe('Mission 127 B — chercher les nouveaux venus', () => {
       concluded_at: '2026-10-08T10:00:00Z',
     };
     const stopped =
-      'Le Point marché s’est arrêté à l’offre acceptée\u00a0: il reprend si l’offre ou le compromis tombe.';
+      'Le Point marché s’est arrêté\u00a0: une offre est acceptée, un compromis noté, le bien vendu ou le mandat terminé. Il reprend si l’offre ou le compromis tombe.';
     for (const fact of [
       { compromise_signed_on: '2026-11-25' },
       { deed_signed_on: '2026-11-25' },

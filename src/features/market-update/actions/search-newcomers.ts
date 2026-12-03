@@ -79,7 +79,7 @@ export type SearchNewcomersResult =
 
 const GENERIC_ERROR = 'La recherche des nouveaux venus a échoué. Réessayez.';
 const MARKET_STOPPED =
-  'Le Point marché s’est arrêté à l’offre acceptée\u00a0: il reprend si l’offre ou le compromis tombe.';
+  'Le Point marché s’est arrêté\u00a0: une offre est acceptée, un compromis noté, le bien vendu ou le mandat terminé. Il reprend si l’offre ou le compromis tombe.';
 const OFFERS_UNREADABLE =
   'Les offres ou les avenants de ce bien n’ont pas pu être lus\u00a0: rechargez la page, puis réessayez.';
 const NOT_SIGNED =

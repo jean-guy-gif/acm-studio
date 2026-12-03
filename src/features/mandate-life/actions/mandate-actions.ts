@@ -37,6 +37,8 @@ const NOT_CONNECTED = 'Vous devez être connecté.';
 const NOT_FOUND = 'Ce mandat n’est plus dans vos dossiers.';
 const NOT_SIGNED = 'Ce dossier n’est pas un mandat signé.';
 const FAILED = 'L’enregistrement n’a pas abouti : réessayez.';
+const AMENDMENT_BEFORE_LAST =
+  'Cet avenant est daté avant le dernier\u00a0: un avenant vient après le précédent.';
 const OFFERS_UNREADABLE =
   'Les offres de ce bien n’ont pas pu être lues : rechargez la page, puis réessayez.';
 
@@ -155,7 +157,12 @@ export async function addMandateAmendment(
   if (!day.ok) return day;
   const amendments = await getMandateAmendments(context.admin, context.agencyId, [projectId]);
   if (!amendments) return { ok: false, error: FAILED };
-  const current = mandatePrice(context.signedPrice, amendments.get(projectId) ?? []).current;
+  const known = mandatePrice(context.signedPrice, amendments.get(projectId) ?? []);
+  // Le prix ne fait que baisser, dans l'ordre des dates : un avenant vient après le dernier.
+  if (known.lastAmendment && day.amendedOn < known.lastAmendment.amendedOn) {
+    return { ok: false, error: AMENDMENT_BEFORE_LAST };
+  }
+  const current = known.current;
   const price = typeof raw?.price === 'number' ? raw.price : Number.NaN;
   const refusal = amendmentRefusal(price, current);
   if (refusal) return { ok: false, error: refusal };

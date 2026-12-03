@@ -185,7 +185,11 @@ export const getToday = cache(async (scopeAsked: TodayScope = 'mine'): Promise<T
   if (buyerRead.failed || loopTasks.failed || watchRead.failed || agency.failed) {
     failed.push('Les tâches des acquéreurs n’ont pas pu être lues\u00a0: rechargez la page.');
   }
-  if (offerRead.failed) failed.push('Les offres n’ont pas pu être lues\u00a0: rechargez la page.');
+  // Lot C — l'étape des mandats lit aussi les offres : illisibles, le Point marché et la fin du
+  // mandat ne disparaissent jamais en silence (M98).
+  if (offerRead.failed || agencyOffers == null) {
+    failed.push('Les offres n’ont pas pu être lues\u00a0: rechargez la page.');
+  }
   if (keptRes.error || loop.failed || dismissals == null || buyerProspecting == null) {
     failed.push(
       'Les acquéreurs prêts des biens sans mandat n’ont pas pu être lus\u00a0: rechargez la page.',
