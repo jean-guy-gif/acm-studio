@@ -15,6 +15,7 @@ import {
   socleCardBordered,
   socleKicker,
 } from '@/components/ui/styles';
+import { PriceInput } from '@/features/live-seller/components/price-input';
 import {
   answerOutsideOffer,
   noteOutsideOffer,
@@ -261,14 +262,7 @@ export function OutsideOfferPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
               <span className={fieldLabel}>Prix de l’offre (€)</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                name="price"
-                required
-                autoComplete="off"
-                className={inputBase}
-              />
+              <PriceInput name="price" language="fr" required className={inputBase} />
             </label>
             <label className="flex flex-col gap-1">
               <span className={fieldLabel}>Date de l’offre</span>

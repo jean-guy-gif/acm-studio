@@ -338,6 +338,9 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
       offeredOn: offer.offeredOn,
     }));
   const offerFormOpen = !sale && noteOffer;
+  // Lot E — la saisie ou une offre en attente occupe la colonne de droite : les deux blocs du haut
+  // gardent leur hauteur, rien ne s'étire à côté du formulaire.
+  const offerPanelShown = offerFormOpen || pendingOutside.length > 0;
   const saleVoucher = sale?.visitId ? vouchers.get(sale.visitId) : undefined;
   const words = deck?.words ?? proposedBuyerWords(buyer);
   const criteria = deckCriteria(buyer);
@@ -602,7 +605,9 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
           // la sienne plutôt que de s'étirer à côté d'eux.
           sale
             ? 'lg:grid-rows-[auto_1fr] lg:items-start'
-            : 'lg:items-stretch lg:has-[details[open]]:items-start'
+            : offerPanelShown
+              ? 'lg:items-start'
+              : 'lg:items-stretch lg:has-[details[open]]:items-start'
         }`}
       >
         {/* Qui il est, ce qu'il cherche, comment le joindre. */}
@@ -778,7 +783,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
             unread={facts.unread}
             loopFailed={loopProposals?.failed ?? false}
             filled={!(offerFormOpen || (answeringOffer && pendingOutside.length > 0))}
-            className={sale ? '' : 'lg:flex-1'}
+            className={sale || offerPanelShown ? '' : 'lg:flex-1'}
           />
 
           {/* Lot E — « Noter une offre déjà faite » : la saisie ouverte, ou l'offre en attente. */}
