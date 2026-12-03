@@ -120,11 +120,12 @@ test('Acquéreurs : à faire aujourd’hui, une carte par personne, aux trois ta
     await expectOneFilled(page, 'Acquéreurs, à faire aujourd’hui (ordinateur)');
     await expectNoHorizontalScroll(page, 'Acquéreurs, à faire aujourd’hui (1440 × 900)');
 
-    // Une visite demandée sur un mandat et un bien à proposer font une carte par ACQUÉREUR : la
-    // tâche du mandat porte ses acquéreurs, et dit le bien.
+    // Une visite sur un mandat et un bien à proposer font une carte par ACQUÉREUR : la tâche du
+    // mandat porte ses acquéreurs, et dit le bien. Lot F — la visite confirmée des Moreau chez les
+    // Garnier (vendus) porte la mention du mandat : les prévenir.
     const moreau = rows.filter({ hasText: 'Famille Moreau' });
     await expect(moreau.getByTestId('person-task')).toHaveText(
-      /^Visite demandée\s: la maison de \p{Lu}/u,
+      /^Visite confirmée\s: la maison de \p{Lu}.+ · Vendu par l’agence$/u,
     );
     const proposed = rows.getByTestId('person-task').filter({ hasText: /^Un bien à proposer/ });
     expect(await proposed.count()).toBeGreaterThanOrEqual(2);
