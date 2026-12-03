@@ -366,7 +366,9 @@ demande de Laurent.
 ### Quand un visiteur demande l'effacement
 
 1. Effacer la fiche acquéreur comme d'habitude (elle emporte sélections, réponses, visites et leurs
-   comptes rendus, biens écartés pour lui et envois notés, missions 135 et 139).
+   comptes rendus, biens écartés pour lui et envois notés, missions 135 et 139, et ses offres déjà
+   faites avec le modèle de l'agence, lot E : compter
+   `select count(*) from buyer_outside_offers where buyer_id = ':acquereur'` avant, 0 après).
 2. Ses documents signés de moins de cinq ans **restent** : le dire au demandeur (« conservés jusqu'au
    JJ/MM/AAAA au titre de la preuve du droit à commission, art. 17.3.e RGPD »), avec la date.
 3. Compter avant et après (`:nom` = le nom tel qu'il est sur le bon) :

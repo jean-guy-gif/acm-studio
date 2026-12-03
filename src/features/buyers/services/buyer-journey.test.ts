@@ -406,3 +406,91 @@ describe('la boucle côté acquéreur : « Lui proposer la maison de … »', ()
     );
   });
 });
+
+// Lot E (Jean-Guy, 03/12) — une offre déjà faite, avec le modèle de l'agence : la prochaine étape
+// d'un acquéreur « Avec prêt » mène au nouveau geste, jamais au mur de l'offre avec prêt ; « Comptant »
+// garde « Préparer l'offre », le geste en lien discret ; en attente, noter la réponse ; acceptée, le
+// compromis se note sur le dossier du vendeur.
+describe('une offre déjà faite (lot E)', () => {
+  const NOW = new Date('2026-12-03T15:00:00Z');
+  const considered = facts({
+    selectionCount: 3,
+    presentedAt: '2026-11-20T09:00:00Z',
+    visitsDone: 1,
+    lastVisitDoneAt: '2026-12-01T10:00:00Z',
+    offerConsidered: true,
+  });
+  const OUTSIDE = {
+    ...OFFER,
+    documentId: null,
+    outside: true,
+    itemId: 'i1',
+    itemLabel: 'Appartement · 3 pièces · 65 m² · Antibes',
+    signedAt: '2026-12-01T12:00:00.000Z',
+    validUntil: null,
+    price: 372000,
+    projectId: 'p-delmas',
+    visitId: null,
+  };
+
+  it('« Avec prêt » : le bouton plein devient « Noter une offre déjà faite », plus de « Préparer l’offre »', () => {
+    const next = buyerNextAction({ ...buyer, financingMode: 'loan' }, considered, NOW);
+    expect(next.primary).toEqual({
+      label: 'Noter une offre déjà faite',
+      href: '/acquereurs/b1?offre-deja-faite=1#offre-deja-faite',
+    });
+    expect(JSON.stringify(next)).not.toContain('/acquereurs/b1/offre');
+    expect(next.noteOffer).toBeUndefined();
+  });
+
+  it('« Comptant » ou pas encore dit : « Préparer l’offre » reste, le geste en lien discret', () => {
+    for (const financingMode of ['cash', 'not_said', undefined]) {
+      const next = buyerNextAction({ ...buyer, financingMode }, considered, NOW);
+      expect(next.primary.href).toBe('/acquereurs/b1/offre');
+      expect(next.noteOffer?.label).toBe('Noter une offre déjà faite');
+    }
+  });
+
+  it('en attente : obtenir la réponse du vendeur, sans échéance', () => {
+    const next = buyerNextAction(
+      { ...buyer, status: 'visiting' },
+      facts({ selectionCount: 3, offer: OUTSIDE }),
+      NOW,
+    );
+    expect(next).toMatchObject({
+      title: 'Obtenir la réponse du vendeur',
+      primary: {
+        label: 'Noter la réponse du vendeur',
+        href: '/acquereurs/b1?reponse-offre=1#offre-deja-faite',
+      },
+    });
+    expect(next.phrase).toContain('372');
+    expect(buyerJourney(facts({ selectionCount: 3, offer: OUTSIDE }), 'visiting')[3]).toMatchObject(
+      {
+        state: 'notée, faite le 01/12',
+      },
+    );
+  });
+
+  it('acceptée : le compromis se note sur le dossier du vendeur ; aucun geste du notaire', () => {
+    const accepted = {
+      ...OUTSIDE,
+      decision: 'accepted' as const,
+      decidedAt: '2026-12-03T12:00:00.000Z',
+    };
+    const next = buyerNextAction(
+      { ...buyer, name: 'M. et Mme Rossi', status: 'under_offer' },
+      facts({ selectionCount: 3, offer: accepted }),
+      NOW,
+    );
+    expect(next).toMatchObject({
+      title: 'Le compromis',
+      primary: {
+        label: 'Ouvrir le dossier du vendeur',
+        href: '/builder/p-delmas?mandat=compromis#son-mandat',
+      },
+    });
+    expect(next.compromiseOfferId).toBeUndefined();
+    expect(next.phrase).toContain('acceptée le 03/12');
+  });
+});

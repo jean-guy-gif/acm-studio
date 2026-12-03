@@ -4,11 +4,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   NO_PROGRESS,
-  latestOfferOf,
-  offerFactsOf,
+  offersOf,
   type BuyerDocumentRow,
+  type BuyerOfferFacts,
   type BuyerProgressFacts,
 } from '@/features/buyers/services/buyer-progress';
+import { getOutsideOffers } from '@/features/outside-offer/queries/get-outside-offers';
+import {
+  mostAdvancedOffer,
+  outsideOfferFacts,
+} from '@/features/outside-offer/services/outside-offer-facts';
 import type { Database } from '@/lib/supabase/database.types';
 
 // Essai de Jean-Guy (26/10) ; Mission 130 B — les faits du parcours de chaque fiche (`buyerJourney`), cadrés
@@ -43,6 +48,9 @@ export async function getBuyersProgress(
         .in('buyer_id', buyerIds)
         .in('kind', ['purchase_offer', 'visit_voucher']),
     ]);
+  // Lot E — ses offres déjà faites (avec le modèle de l'agence), lues comme ses offres signées ;
+  // après les autres lectures (une à la fois : le faux client des tests suit la dernière table).
+  const outsideOffers = await getOutsideOffers(supabase, agencyId, buyerIds);
   for (const row of visits ?? []) {
     const facts = progress.get(row.buyer_id);
     if (!facts) continue;
@@ -63,12 +71,25 @@ export async function getBuyersProgress(
     if (!row.buyer_id) continue;
     documentsOf.set(row.buyer_id, [...(documentsOf.get(row.buyer_id) ?? []), row]);
   }
-  for (const [buyerId, rows] of documentsOf) {
+  const outsideOf = new Map<string, BuyerOfferFacts[]>();
+  for (const offer of outsideOffers ?? []) {
+    outsideOf.set(offer.buyerId, [
+      ...(outsideOf.get(offer.buyerId) ?? []),
+      outsideOfferFacts(offer),
+    ]);
+  }
+  for (const buyerId of new Set([...documentsOf.keys(), ...outsideOf.keys()])) {
     const facts = progress.get(buyerId);
     if (!facts) continue;
+    const rows = documentsOf.get(buyerId) ?? [];
     facts.voucherSigned = rows.some((row) => row.kind === 'visit_voucher');
-    facts.offer = offerFactsOf(rows);
-    facts.latestOffer = latestOfferOf(rows);
+    // Lot E — la plus avancée de ses offres, signées dans ACM ou déjà faites (règle de M138).
+    const { offer, latest: latestOffer } = mostAdvancedOffer([
+      ...offersOf(rows),
+      ...(outsideOf.get(buyerId) ?? []),
+    ]);
+    facts.offer = offer;
+    facts.latestOffer = latestOffer;
   }
   const { data: selections, error: selectionsError } = await supabase
     .from('buyer_selections')
@@ -91,7 +112,9 @@ export async function getBuyersProgress(
     for (const facts of progress.values()) facts.unread = true;
     return progress;
   };
-  if (visitsError || documentsError || selectionsError) return markUnread();
+  if (visitsError || documentsError || selectionsError || outsideOffers == null) {
+    return markUnread();
+  }
   const selectionIds = [...latest.values()].map((selection) => selection.id);
   if (selectionIds.length === 0) return progress;
   const [{ data: items, error: itemsError }, { data: links, error: linksError }] =
