@@ -480,3 +480,11 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   (le délai médian ne compte que les compromis notés), et un avenant retiré est supprimé pour de
   bon (CLAUDE.md : suppression douce quand c'est possible) ; un refus de la base sur l'issue d'un
   mandat vendu dit le message du compromis (une écriture entre-temps seulement).
+- (03/12) La spec `live-sans-trou`, sa partie « tablette sur la 4G rapide », tombe de temps en temps
+  puis passe au rejeu : vue depuis le 10/11 (M150), puis les 23/11 (M163 C, Correctifs 163, photos
+  du stockage) et le 03/12 (lot C). Toujours le même endroit : `locator.inputValue` attend 20 s le
+  champ de la durée devinée (`tests/e2e/live-sans-trou.spec.ts:225`). Cause probable, dans la spec et
+  pas dans le Live : elle vérifie le champ en quatre temps (présent, visible, modifiable, vide) ;
+  avec le réseau et le processeur ralentis, l'écran change entre deux temps (la durée révélée
+  remplace le champ, M95), et la lecture attend un champ qui n'existe plus. À faire : une seule
+  lecture bornée (`inputValue({ timeout: 2_000 })`, l'absence lue comme « rien à saisir »).
