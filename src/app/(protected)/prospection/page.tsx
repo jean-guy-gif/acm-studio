@@ -37,7 +37,6 @@ import { readRuledOut } from '@/features/buyers/queries/read-seen-properties';
 import { loadAgencyBuyers } from '@/features/buyers/queries/get-property-buyers';
 import type { ProspectingRow } from '@/features/competitor-locator/services/build-prospecting-rows';
 import type { CardAlert } from '@/features/today/services/mandate-alerts';
-import { sellersLabel } from '@/features/prospecting/services/group-prospecting';
 import { prospectingStopped } from '@/features/prospecting/services/prospecting-stopped';
 import { prospectingAlerts } from '@/features/today/services/prospecting-alerts';
 import { getProfile } from '@/lib/auth/get-profile';
@@ -110,6 +109,9 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
       buyerOriginsOf(card, byComparable).length === 0,
   );
   const open = shown.filter((card) => card.row.opposedOn == null && !stopped.includes(card));
+  const stoppedSellerCount = new Set(
+    stopped.flatMap((card) => card.sellers.map((seller) => seller.projectId)),
+  ).size;
   const buyerOpposed = buyerShown.filter((card) => card.row.opposedOn != null);
   const buyerOpen = buyerShown.filter((card) => card.row.opposedOn == null);
   const counters = prospectingCounters([...open, ...buyerOpen].map((card) => card.row.status));
@@ -274,21 +276,14 @@ export default async function ProspectionPage({ searchParams }: ProspectionPageP
                 Mandat sous compromis, vendu ou terminé ({stopped.length})
               </summary>
               <p className="mt-2 text-sm text-zinc-500 stage:text-white/60">
-                Plus de démarchage ni de nouveau courrier pour ces concurrents&nbsp;: le mandat qui
-                les a retenus ne se vend plus.
+                Plus de démarchage ni de nouveau courrier pour ces concurrents&nbsp;:{' '}
+                {stoppedSellerCount > 1
+                  ? 'les mandats qui les ont retenus ne se vendent plus.'
+                  : 'le mandat qui les a retenus ne se vend plus.'}
               </p>
-              <ul className="mt-3 flex flex-col gap-1.5 text-sm text-zinc-700 stage:text-white/80">
+              <ul className="mt-3 grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 {stopped.map((card) => (
-                  <li key={card.row.id}>
-                    <span className="font-semibold">
-                      {card.row.address ?? 'Adresse non localisée'}
-                    </span>
-                    {card.row.label ? ` · ${card.row.label}` : ''}
-                    <span className="text-zinc-500 stage:text-white/60">
-                      {' '}
-                      · Pour&nbsp;: {sellersLabel(card.sellers)}
-                    </span>
-                  </li>
+                  <ProspectingCard key={card.row.id} card={card} sellerId={sellerId} stopped />
                 ))}
               </ul>
             </details>

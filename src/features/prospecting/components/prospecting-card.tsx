@@ -8,7 +8,7 @@ import { GONE_SINCE_MEETING_LABEL } from '@/features/competitor-refresh/services
 import { CompetitorMandateLine } from '@/features/competitor-mandate/components/competitor-mandate-line';
 import type { ProspectingStep } from '@/features/competitor-mandate/services/mandate-columns';
 import { ProspectingCardActions } from '@/features/prospecting/components/prospecting-card-actions';
-import { prospectingCardStep } from '@/features/prospecting/services/card-step';
+import { prospectingCardStep, stoppedCardStep } from '@/features/prospecting/services/card-step';
 import { cardCopy } from '@/features/prospecting/services/group-prospecting';
 import { OPPOSED_MESSAGE, oppositionBadge } from '@/features/prospecting/services/opposition';
 import { followUpDate, shortDate } from '@/features/prospecting/services/prospecting-status';
@@ -36,8 +36,12 @@ export function ProspectingCard({
   buyerOrigins = [],
   buyerProspectId = null,
   readyBuyers = null,
+  stopped = false,
 }: {
   card: Card;
+  // Lot D — tous les mandats de la carte sont sous compromis, vendus ou terminés : plus d'étape
+  // ni de courrier ; « … » reste (M107).
+  stopped?: boolean;
   sellerId?: string | null;
   // Mission 120 — les recherches acquéreur d'où vient la démarche, chacune avec son courrier.
   buyerOrigins?: BuyerOriginLabel[];
@@ -55,13 +59,14 @@ export function ProspectingCard({
   const facts = competitorFacts(row);
   const addressConfirmed = row.confirmed && row.address != null;
   const followUp = shared.handedAt ? shortDate(followUpDate(shared.handedAt)) : null;
-  const plan = prospectingCardStep({
+  const basePlan = prospectingCardStep({
     status,
     step,
     opposed,
     addressConfirmed,
     refusedCollaboration: shared.collaborationDeclinedAt != null,
   });
+  const plan = stopped ? stoppedCardStep(basePlan) : basePlan;
 
   return (
     <li

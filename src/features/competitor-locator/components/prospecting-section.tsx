@@ -14,9 +14,13 @@ const PREVIEW_ROWS = 3;
 export function ProspectingSection({
   projectId,
   rows,
+  mandateClosed = false,
 }: {
   projectId: string;
   rows: ProspectingRow[];
+  // Lot D (Jean-Guy, 03/12) — le mandat est sous compromis, vendu ou terminé : plus de nouveau
+  // courrier ; ce qui est déjà remis reste tel quel.
+  mandateClosed?: boolean;
 }) {
   return (
     <section className={`${card} flex flex-col gap-3 p-5 sm:p-6`}>
@@ -24,8 +28,10 @@ export function ProspectingSection({
         <div className="flex flex-col gap-1">
           <h2 className={sectionTitle}>Concurrents à prospecter</h2>
           <p className={hintText}>
-            Le mandat est signé&nbsp;: vos acquéreurs visiteront aussi ces biens. Écran conseiller —
-            le vendeur ne le voit pas.
+            {mandateClosed
+              ? 'Le mandat est sous compromis, vendu ou terminé\u00a0: plus de démarchage ni de nouveau courrier\u202f; ce qui est déjà remis reste ici. '
+              : 'Le mandat est signé\u00a0: vos acquéreurs visiteront aussi ces biens. '}
+            Écran conseiller — le vendeur ne le voit pas.
           </p>
         </div>
         {rows.length > 0 ? (
@@ -41,7 +47,11 @@ export function ProspectingSection({
       <CompetitorLocatorWatcher projectId={projectId} showNotice />
       {rows.length > 0 ? (
         <>
-          <ProspectingList rows={rows.slice(0, PREVIEW_ROWS)} filesProjectId={projectId} />
+          <ProspectingList
+            rows={rows.slice(0, PREVIEW_ROWS)}
+            filesProjectId={projectId}
+            filesClosed={mandateClosed}
+          />
           <Link
             href={`/prospection?bien=${projectId}`}
             className="text-sm font-semibold text-brand-deep hover:underline stage:text-brand"

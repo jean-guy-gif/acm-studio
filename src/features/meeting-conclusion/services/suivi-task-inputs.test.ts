@@ -101,12 +101,14 @@ describe('les visites à organiser d’un mandat, avec leurs acquéreurs', () =>
         buyerName: 'Famille Keller',
         buyerId: 'keller',
         confirmed: false,
+        ofSaleBuyer: false,
       },
       {
         requestedAt: '2026-11-04T09:00:00Z',
         buyerName: 'M. et Mme Rossi',
         buyerId: 'rossi',
         confirmed: false,
+        ofSaleBuyer: false,
       },
     ]);
     expect(vence!.visits).toEqual([]);

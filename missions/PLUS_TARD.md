@@ -474,4 +474,13 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
     Suivi) s'arrêtent : dire à l'acquéreur que le bien n'est plus à vendre reste au conseiller ;
   - un concurrent arrêté qui est aussi visé par une recherche acquéreur reste au tableau de
     Prospection (son courrier acquéreur ne présente pas notre bien) ; son courrier vendeur, lui, est
-    refusé.
+    refusé ; mais il sort de la tournée et perd son alerte « acquéreurs prêts » (relecteur) ;
+  - Visites propose encore « Confirmer la visite » et « Proposer une visite au vendeur » pour un
+    nouvel acquéreur sur un mandat clos, sans dire que le mandat est clos (relecteur) : comme la fiche
+    acquéreur, à trancher ;
+  - cas rares du relecteur : après « Collaboration refusée », la date de remise reste et le courrier
+    au propriétaire d'un mandat clos s'ouvre encore ; une copie close à adresse confirmée l'emporte
+    sur une copie vivante sans adresse confirmée ; filtré sur un mandat clos dont tout est arrêté,
+    le tableau vide ne dit pas « Aucun bien pour ce filtre » ;
+  - vu en mesurant la révélation : « Lancer le Live », au-delà de 6 concurrents, écrit
+    « 10concurrents retenus » (l'espace manque).
