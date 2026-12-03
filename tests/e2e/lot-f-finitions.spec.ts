@@ -67,6 +67,8 @@ test('les finitions du lot F, sur la démo', async ({ page }) => {
       if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     }
     await capture(page, 'F2-aujourdhui');
+    // Lot F bis — un seul point médian entre le détail et le retard.
+    if (CHECK) expect(await page.getByTestId('today-page').innerText()).not.toMatch(/·\s*·/);
     if (CHECK) {
       // Le chiffre du haut : les tâches de chaque bloc, la prospection pour une seule.
       let expected = 0;
@@ -126,6 +128,15 @@ test('les finitions du lot F, sur la démo', async ({ page }) => {
         .all()) {
         await expect(line.getByTestId('visit-links')).toBeHidden();
       }
+      // Lot F bis — sous le bouton d'une visite confirmée, « Changer la date » reste en lien.
+      const confirmedOnPhone = page
+        .getByTestId('visit-line')
+        .filter({ has: page.getByTestId('visit-scheduled') })
+        .first();
+      await expect(confirmedOnPhone.getByTestId('visit-change-date-phone')).toBeVisible();
+      await expect(confirmedOnPhone.getByTestId('visit-change-date-phone')).toHaveText(
+        'Changer la date',
+      );
     }
     // 1 — un nom de commune à trait d'union, gardé d'un bloc sur téléphone.
     const hyphenated = page.getByTestId('visit-line').filter({ hasText: 'Mouans-Sartoux' }).first();
