@@ -107,4 +107,4 @@ La suite complète a tourné trois fois pour le lot A (avant la relecture, les s
 puis tout sur le code final, de 23 h 31 à 0 h 07) : le menu change sous toutes les specs.
 
 | 28/11 | Lot C1 à C6 — la migration (deux passes du gardien-sql, jouée sur l'essai, comptes conformes), le cœur pur, « Son mandat », le côté acquéreur, le Suivi et le Point marché arrêté, le tableau du manager ; la spec vie-du-mandat ; la démo et ses specs (Valbonne) ; de 18 h 10 à 23 h | Sensible | 4 h 50 | 0 | 25 min |
-| 03/12 | Lot C6 bis et C7 — le prix après avenant partout, la démo de la vie du mandat, la suite e2e complète sur l'essai (32 fichiers, un aléa connu vert au rejeu), le relecteur (aucun bloquant, six « à corriger » faits), les specs touchées rejouées (6 sur 6), les captures ; de 10 h à 13 h | Sensible | 3 h | 0 | 1 h 25 |
+| 03/12 | Lot C6 bis et C7 — le prix après avenant partout, la démo de la vie du mandat, la suite e2e complète sur l'essai (32 fichiers, un aléa connu vert au rejeu), le relecteur (aucun bloquant, six « à corriger » faits), les specs touchées rejouées (6 sur 6), les captures ; de 10 h 05 à 11 h 25 | Sensible | 1 h 20 | 0 | 1 h 05 |
