@@ -20,9 +20,10 @@ import { getVisitLetters } from '@/features/buyer-prospecting/queries/get-visit-
 import { BuyerArchiveButton } from '@/features/buyers/components/buyer-archive-button';
 import { BuyerNextStepCard } from '@/features/buyers/components/buyer-next-step-card';
 import { OutsideOfferPanel } from '@/features/outside-offer/components/outside-offer-panel';
+import { getCandidateSellers } from '@/features/outside-offer/queries/get-candidate-sellers';
 import { getOutsideOffers } from '@/features/outside-offer/queries/get-outside-offers';
 import { outsideOfferCandidates } from '@/features/outside-offer/services/outside-offer-candidates';
-import { OUTSIDE_OFFER_NOTE } from '@/features/outside-offer/types';
+import { correctOutsideOfferHref, OUTSIDE_OFFER_NOTE } from '@/features/outside-offer/types';
 import { getSaleSeller } from '@/features/buyers/queries/get-sale-seller';
 import { AcademiaLinks } from '@/features/academia/components/academia-links';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
@@ -122,6 +123,8 @@ type BuyerPageProps = {
     // Lot E — « Noter une offre déjà faite » ouvert ; « Noter la réponse du vendeur ».
     'offre-deja-faite'?: string;
     'reponse-offre'?: string;
+    // Lot E — « Corriger » une offre notée : l'identifiant de l'offre.
+    'corriger-offre'?: string;
   }>;
 };
 
@@ -162,6 +165,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
   const { enregistre, modifier, rapide, ajuste, messages, tout } = query;
   const noteOffer = query['offre-deja-faite'] === '1';
   const answeringOffer = query['reponse-offre'] === '1';
+  const correctingId = query['corriger-offre'] ?? null;
   const buyer = await getBuyer(buyerId);
   if (!buyer) notFound();
   // Lancement, mission 6 — la lecture des visites dit son échec : « Son suivi » ne range jamais
@@ -325,10 +329,33 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     : undefined;
   // Lot E — la saisie d'une offre déjà faite : les biens de sa sélection (« Son suivi », visités
   // d'abord, puis envoyés, puis ceux de sa sélection pas encore reçue), et l'offre en attente.
-  const outsideCandidates = outsideOfferCandidates(
-    followUp,
-    (deck?.items ?? []).map((entry) => ({ itemId: entry.item.itemId, label: entry.item.label })),
-  );
+  // L'offre notée acceptée qui fait la vente : « Corriger » dans « La vente ».
+  const saleOutsideOffer =
+    sale?.outside && saleItemId
+      ? ((outsideOffers ?? []).find(
+          (offer) => offer.answer === 'accepted' && offer.itemId === saleItemId,
+        ) ?? null)
+      : null;
+  // « Corriger » : l'offre notée à reprendre (jamais celle d'une autre fiche).
+  const correcting = (outsideOffers ?? []).find((offer) => offer.id === correctingId) ?? null;
+  const selectionItems = (deck?.items ?? []).map((entry) => ({
+    itemId: entry.item.itemId,
+    label: entry.item.label,
+    source: entry.item.source,
+    price: entry.item.price,
+  }));
+  // Le vendeur de chaque mandat proposé, lu seulement quand la saisie est ouverte.
+  const sellerOf =
+    (!sale && noteOffer) || correcting
+      ? await getCandidateSellers(supabase, profile?.agency_id ?? buyer.agencyId, [
+          ...followUp.flatMap((entry) => (entry.itemId ? [entry.itemId] : [])),
+          ...selectionItems.map((item) => item.itemId),
+        ])
+      : new Map<string, string>();
+  const outsideCandidates = outsideOfferCandidates(followUp, selectionItems, {
+    visits: ownVisits.map((line) => ({ id: line.id, visitedAt: line.visitedAt })),
+    sellerOf,
+  });
   const pendingOutside = (outsideOffers ?? [])
     .filter((offer) => offer.answer === 'pending')
     .map((offer) => ({
@@ -340,7 +367,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
   const offerFormOpen = !sale && noteOffer;
   // Lot E — la saisie ou une offre en attente occupe la colonne de droite : les deux blocs du haut
   // gardent leur hauteur, rien ne s'étire à côté du formulaire.
-  const offerPanelShown = offerFormOpen || pendingOutside.length > 0;
+  const offerPanelShown = offerFormOpen || correcting != null || pendingOutside.length > 0;
   const saleVoucher = sale?.visitId ? vouchers.get(sale.visitId) : undefined;
   const words = deck?.words ?? proposedBuyerWords(buyer);
   const criteria = deckCriteria(buyer);
@@ -785,7 +812,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
             next={next}
             unread={facts.unread}
             loopFailed={loopProposals?.failed ?? false}
-            filled={!(offerFormOpen || (answeringOffer && pendingOutside.length > 0))}
+            filled={!(offerFormOpen || correcting || (answeringOffer && pendingOutside.length > 0))}
             className={sale || offerPanelShown ? '' : 'lg:flex-1'}
           />
 
@@ -796,12 +823,25 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
             </p>
           ) : (
             <OutsideOfferPanel
+              key={correcting?.id ?? 'note'}
               buyerId={buyer.id}
               candidates={outsideCandidates}
               pending={pendingOutside}
               today={parisDay(now)}
               idealHref={`/acquereurs/${buyer.id}/biens-ideaux`}
               open={offerFormOpen}
+              correcting={
+                correcting
+                  ? {
+                      id: correcting.id,
+                      itemId: correcting.itemId,
+                      price: correcting.price,
+                      offeredOn: correcting.offeredOn,
+                      answer: correcting.answer,
+                      answeredOn: correcting.answeredOn,
+                    }
+                  : null
+              }
               answering={answeringOffer}
               candidatesFailed={followUpRows == null}
             />
@@ -959,9 +999,20 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                       Offre d’achat signée
                     </Link>
                   ) : (
-                    <span className="text-sm text-zinc-500 stage:text-white/60">
-                      {OUTSIDE_OFFER_NOTE}
-                    </span>
+                    <>
+                      <span className="text-sm text-zinc-500 stage:text-white/60">
+                        {OUTSIDE_OFFER_NOTE}
+                      </span>
+                      {saleOutsideOffer ? (
+                        <Link
+                          href={correctOutsideOfferHref(buyer.id, saleOutsideOffer.id)}
+                          className={`${link} text-sm`}
+                          data-testid="buyer-sale-correct"
+                        >
+                          Corriger
+                        </Link>
+                      ) : null}
+                    </>
                   )}
                 </>
               }
@@ -1327,6 +1378,46 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                   ))}
                 </ul>
               )}
+            </section>
+          ) : null}
+
+          {/* Lot E — ses offres déjà faites, chacune avec sa réponse et « Corriger ». */}
+          {(outsideOffers ?? []).length > 0 ? (
+            <section className="flex flex-col gap-2 py-4" data-testid="buyer-outside-offers">
+              <h3 className={subTitle}>Ses offres déjà faites</h3>
+              <p className="text-sm text-zinc-500 stage:text-white/60">{OUTSIDE_OFFER_NOTE}</p>
+              <ul className="flex flex-col gap-1.5">
+                {[...(outsideOffers ?? [])]
+                  .sort((a, b) => b.offeredOn.localeCompare(a.offeredOn))
+                  .map((offer) => (
+                    <li
+                      key={offer.id}
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                      data-testid="buyer-outside-offer"
+                    >
+                      <span className="font-semibold text-brand-darker stage:text-white">
+                        {offer.itemLabel}
+                      </span>
+                      <span className="text-zinc-600 stage:text-white/70">
+                        · {formatEuro(offer.price)}, faite le {buyerDateLabel(offer.offeredOn)}
+                        {offer.answer === 'pending' ? ' · en attente du vendeur' : ''}
+                      </span>
+                      {offer.answer !== 'pending' && offer.answeredOn ? (
+                        <OfferAnswerBadge
+                          decision={offer.answer}
+                          decidedAt={`${offer.answeredOn}T12:00:00.000Z`}
+                        />
+                      ) : null}
+                      <Link
+                        href={correctOutsideOfferHref(buyer.id, offer.id)}
+                        className={`${link} text-sm`}
+                        data-testid="buyer-outside-offer-correct"
+                      >
+                        Corriger
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
             </section>
           ) : null}
 

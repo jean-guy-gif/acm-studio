@@ -68,6 +68,11 @@ test('une offre déjà faite : notée sur la fiche, la vente suit sur les deux d
   await expect(form.getByTestId('outside-offer-add-item')).toHaveText(
     'Ajouter ce bien à sa sélection',
   );
+  // Chaque bien dit d'où il vient, son prix et quand il lui est parvenu (Jean-Guy, 03/12).
+  await expect(form).toContainText(
+    /Mandat de M\. et Mme Delmas · 395\s000\s€ · visité le \d\d\/\d\d/,
+  );
+  await expect(form).toContainText(/Annonce du marché · [\d\s]+€ · envoyé le \d\d\/\d\d/);
   await form
     .locator('label')
     .filter({ hasText: 'Antibes' })
@@ -107,6 +112,32 @@ test('une offre déjà faite : notée sur la fiche, la vente suit sur les deux d
   await expect(offerRow).toContainText(NOTE);
   await expect(page.getByTestId('overview-next-step-title')).toHaveText('Noter le compromis');
   await capture(page, 'E2-dossier-vendeur');
+
+  // « Corriger » : l'offre notée acceptée par erreur devient refusée ; la fiche quitte « Sous
+  // offre » et le dossier de M. et Mme Delmas redescend à « Mandat signé ».
+  await page.goto(buyerUrl);
+  await page.getByTestId('buyer-sale-correct').click();
+  const correction = page.getByTestId('outside-offer-form');
+  await expect(correction.getByRole('heading', { name: 'Corriger l’offre notée' })).toBeVisible();
+  await expect(correction.getByLabel('Prix de l’offre (€)')).toHaveValue(/^372\s000$/);
+  await expectOneFilled(page, 'Corriger une offre notée');
+  await correction.getByRole('button', { name: 'Refusée', exact: true }).click();
+  await capture(page, 'E2-corriger');
+  await correction.getByTestId('outside-offer-submit').click();
+  await expect(page.getByTestId('buyer-sale-badge')).toHaveCount(0);
+  await expect(page.getByTestId('buyer-sale')).toHaveCount(0);
+  await expect(page.getByTestId('buyer-next-step')).not.toContainText('Le compromis');
+  await openFold(page, 'buyer-all');
+  const noted = page.getByTestId('buyer-outside-offer');
+  await expect(noted).toHaveCount(1);
+  await expect(noted).toContainText('372');
+  await expect(noted).toContainText('Offre refusée le');
+
+  await page.goto(`/builder/${delmas}`);
+  await expect(
+    page.getByTestId('son-mandat').locator('[data-testid="mandate-step"][data-status="current"]'),
+  ).not.toContainText('Offre acceptée');
+  await expect(page.getByTestId('son-mandat').locator('[data-row="offer"]')).toHaveCount(0);
 
   // Le geste reste dans « Autres actions » d'une autre fiche (hors d'une vente).
   await page.goto('/acquereurs?vue=agence&q=lambert');

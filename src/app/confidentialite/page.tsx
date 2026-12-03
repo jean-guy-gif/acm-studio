@@ -272,6 +272,16 @@ export default function ConfidentialitePage() {
               compter de la visite, puis effacée. Texte à faire relire par un juriste.
             </li>
             <li>
+              Une offre déjà faite&nbsp;: quand un acquéreur a fait une offre avec le modèle de
+              l’agence, en dehors de l’outil, le conseiller peut la noter sur sa fiche&nbsp;: le
+              bien (choisi parmi ceux de sa sélection), le prix de l’offre et sa date, la réponse du
+              vendeur (acceptée, en attente ou refusée) et sa date&#x202f;; l’agence garde aussi le
+              nom du conseiller qui l’a notée. Aucun document n’est produit ni signé dans l’outil.
+              Ces renseignements servent au conseiller à suivre la vente&#x202f;; ils sont visibles
+              par les seuls membres de l’agence et ne sont jamais montrés au vendeur, à un autre
+              acquéreur ni à une autre agence. Ils sont effacés avec la fiche de l’acquéreur.
+            </li>
+            <li>
               Après une visite, l’agence garde le compte rendu de l’acquéreur&nbsp;: son avis (coup
               de cœur, intéressé, mitigé, pas pour lui), ce qui lui a plu et ce qui l’a gêné parmi
               une liste, la suite convenue et une note du conseiller. L’outil prépare deux messages
