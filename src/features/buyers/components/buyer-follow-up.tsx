@@ -169,12 +169,12 @@ function Entries({
 }
 
 // Lot F (Jean-Guy, 03/12) — une visite confirmée ne compte plus « à organiser » : la tuile dit
-// « Visites confirmées » quand toutes ses visites le sont.
+// « Visites confirmées » quand toutes ses visites le sont, et les deux quand il y a des deux.
 function tileTitle(group: FollowUpGroup, list: readonly FollowUpEntry[]): string {
-  if (group === 'to_visit' && list.length > 0 && list.every((entry) => entry.confirmed)) {
-    return 'Visites confirmées';
-  }
-  return FOLLOW_UP_GROUP_TITLES[group];
+  if (group !== 'to_visit' || list.length === 0) return FOLLOW_UP_GROUP_TITLES[group];
+  const confirmed = list.filter((entry) => entry.confirmed).length;
+  if (confirmed === list.length) return 'Visites confirmées';
+  return confirmed > 0 ? 'Visites à organiser ou confirmées' : FOLLOW_UP_GROUP_TITLES[group];
 }
 
 export function BuyerFollowUp({

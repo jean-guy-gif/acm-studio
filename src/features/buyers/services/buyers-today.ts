@@ -177,6 +177,8 @@ export function buyerTaskTone(task: SuiviTask, lateDays: number): Tone {
   if (task.kind === 'offer_answer') return task.decision === 'accepted' ? 'good' : 'watch';
   if (task.kind === 'offer_expiry' || task.kind === 'buyer_recontact') return 'watch';
   if (lateDays > 0) return 'watch';
+  // Lot F — une visite confirmée sur un mandat clos : à regarder avant d'agir (le prévenir).
+  if (task.kind === 'visit' && task.closedStage) return 'watch';
   if (task.kind === 'visit') return 'good';
   return 'plain';
 }

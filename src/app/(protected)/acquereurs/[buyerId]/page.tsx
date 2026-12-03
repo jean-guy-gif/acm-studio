@@ -490,7 +490,8 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     : null;
   // Ses visites à organiser : la ligne qui en porte une s'ouvre seule — « Visites à organiser »,
   // mais aussi celle d'un bien refusé, ou écarté pour lui, qui garde une visite demandée.
-  const pendingVisitIds = visits.map((line) => line.id);
+  // Lot F — une visite confirmée n'est plus « à organiser » : sa ligne ne s'ouvre pas seule.
+  const pendingVisitIds = visits.filter((line) => !line.scheduledAt).map((line) => line.id);
   const dismissedPending =
     sale == null &&
     followUp.some(

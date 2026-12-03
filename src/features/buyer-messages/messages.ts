@@ -16,6 +16,9 @@ import {
   type VisitOpinion,
   type VisitTag,
 } from '@/features/buyer-messages/templates/types';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
+
+export { greetingName };
 
 // Mission 139 — les messages prêts de l'après-visite et de la recherche, dans la langue du client :
 // le code assemble, dans l'ordre, les phrases que chaque modèle a écrites ; il n'invente rien (un
@@ -61,13 +64,6 @@ export function visitDay(iso: string, locale: string): string {
     month: 'long',
     timeZone: 'Europe/Paris',
   }).format(new Date(iso));
-}
-
-// Lot F (Jean-Guy, 03/12) — le nom tel que tapé, sa première lettre en capitale : « Bonjour
-// Deborah, », jamais « Bonjour deborah, ». Rien d'autre ne change (« M. et Mme Lopez » reste tel quel).
-export function greetingName(name: string): string {
-  const trimmed = name.trim();
-  return trimmed.charAt(0).toLocaleUpperCase('fr') + trimmed.slice(1);
 }
 
 export type VisitReport = {

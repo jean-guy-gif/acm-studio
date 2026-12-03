@@ -84,8 +84,13 @@ export function todayBoard(dues: SuiviTask[], today: string): TodayBoard {
     const lines: TodayLine[] = [];
     // Mission 145 — une relance qui porte l'argument (des acquéreurs prêts) a sa propre ligne, en
     // tête du bloc Vendeurs ; l'Urgent n'est jamais regroupé.
+    // Lot F — une visite confirmée sur un mandat clos (« prévenez … ») a aussi sa ligne : elle ne se
+    // range jamais dans « Organiser des visites ».
     const own = tasks.filter(
-      (task) => block === 'urgent' || (task.kind === 'follow_up' && (task.readyBuyers ?? 0) > 0),
+      (task) =>
+        block === 'urgent' ||
+        (task.kind === 'follow_up' && (task.readyBuyers ?? 0) > 0) ||
+        (task.kind === 'visit' && task.closedStage != null),
     );
     for (const task of own) {
       lines.push({

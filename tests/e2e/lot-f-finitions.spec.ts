@@ -71,8 +71,15 @@ test('les finitions du lot F, sur la démo', async ({ page }) => {
       // Le chiffre du haut : les tâches de chaque bloc, la prospection pour une seule.
       let expected = 0;
       for (const block of await page.getByTestId('today-block').all()) {
+        const key = await block.getAttribute('data-block');
         const note = (await block.locator('h2 small').innerText()).replace(/^·\s*/, '');
-        expected += (await block.getAttribute('data-block')) === 'prospecting' ? 1 : Number(note);
+        // L'Urgent dit « une vente en cours » : une ligne par tâche, jamais regroupée.
+        expected +=
+          key === 'prospecting'
+            ? 1
+            : key === 'urgent'
+              ? await block.getByTestId('today-line').count()
+              : Number(note);
       }
       await expect(summary).toContainText(`${expected} ${expected > 1 ? 'choses' : 'chose'}`);
     }
@@ -232,7 +239,21 @@ test('les finitions du lot F, sur la démo', async ({ page }) => {
       if (type === 'conclusion' && !conclusionSeen) {
         conclusionSeen = true;
         await capture(page, 'F4-conclusion');
-        if (CHECK) await expectOneFilled(page, 'Live — Conclusion');
+        if (CHECK) {
+          // Le bouton plein du Live (`ctaPrimary`, fond de la marque) : « Valider et continuer »
+          // seul ; « Enregistrer le prix » est en contour (`ctaOutline`).
+          const filled = await page
+            .locator('button[class*="bg-brand-deep"]')
+            .evaluateAll((elements) =>
+              elements
+                .filter((element) => element.checkVisibility())
+                .map((element) => (element.textContent ?? '').trim()),
+            );
+          expect(filled, 'Live — Conclusion : un seul bouton plein').toHaveLength(1);
+          await expect(page.getByRole('button', { name: 'Enregistrer le prix' })).not.toHaveClass(
+            /bg-brand-deep/,
+          );
+        }
       }
       const days = main.locator('input[name="seller_estimated_days_on_market"]').first();
       if (

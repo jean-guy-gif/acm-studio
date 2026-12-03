@@ -40,6 +40,8 @@ export function VisitRow({
   openMessages = false,
   openDone = false,
   closedStage = null,
+  stepOnlyOnPhone = false,
+  warnBuyer = false,
 }: {
   line: VisitLine;
   letter?: VisitLetter | null;
@@ -53,6 +55,10 @@ export function VisitRow({
   openDone?: boolean;
   // Lot F — le mandat est sous compromis, vendu ou terminé : la mention, pour prévenir l'acquéreur.
   closedStage?: string | null;
+  // Lot F — sur la page Visites, au téléphone : une seule action, celle de l'étape.
+  stepOnlyOnPhone?: boolean;
+  // Lot F — la visite est confirmée et encore à venir : « Prévenez … avant la visite. »
+  warnBuyer?: boolean;
 }) {
   const done = line.visitedAt != null;
   const next = visitNextStep({
@@ -110,7 +116,7 @@ export function VisitRow({
           </span>
         ) : null}
       </div>
-      {closedStage && line.scheduledAt ? (
+      {closedStage && warnBuyer ? (
         <p className="text-sm font-semibold text-orange-800 stage:text-orange-300">
           Prévenez {buyerInSentence(line.buyerName)} avant la visite.
         </p>
@@ -169,6 +175,7 @@ export function VisitRow({
         colleague={letter?.colleague ?? false}
         openMessages={openMessages && line.report?.nextStep != null}
         openDone={openDone && !done}
+        stepOnlyOnPhone={stepOnlyOnPhone}
         // Correctif du 13/11 — la suite d'une visite faite se change ; pas une fois l'offre signée
         // (le serveur le refuse aussi).
         changeNext={

@@ -90,6 +90,7 @@ export default async function VisitsPage({
     return closed && closed.compromiseBuyerId !== line.buyerId ? closed.label : null;
   };
   const pending = lines.filter((line) => line.visitedAt == null);
+  const nowMs = new Date().getTime();
   const done = lines.filter((line) => line.visitedAt != null);
   return (
     // La refonte, lot F (Jean-Guy, 26/11) — Visites aligné sur le socle : le titre et sa ligne, les
@@ -104,6 +105,12 @@ export default async function VisitsPage({
           </p>
         ) : null}
       </div>
+      {profile && closedMandates == null ? (
+        <p role="alert" className={alertError}>
+          L’étape des mandats n’a pas pu être lue&nbsp;: rechargez la page pour savoir si un bien
+          est sous compromis.
+        </p>
+      ) : null}
       {offerAnswers == null ? (
         <p role="alert" className={alertError}>
           Les réponses aux offres d’achat n’ont pas pu être lues&nbsp;: rechargez la page.
@@ -146,6 +153,10 @@ export default async function VisitsPage({
                       voucher={vouchers.get(line.id) ?? null}
                       offerAnswer={offerAnswers?.get(line.id) ?? null}
                       closedStage={closedStageOf(line)}
+                      warnBuyer={
+                        line.scheduledAt != null && new Date(line.scheduledAt).getTime() > nowMs
+                      }
+                      stepOnlyOnPhone
                     />
                   ))}
                 </ul>

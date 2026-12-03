@@ -11,6 +11,7 @@ import type { Buyer } from '@/features/buyers/types';
 import type { SuiviTask } from '@/features/meeting-conclusion/services/suivi-tasks';
 import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 import { formatEuro, formatSquareMeters } from '@/lib/format';
+import { greetingName } from '@/features/buyer-messages/greeting-name';
 
 // Mission 134 — « Personne n'est oublié » : chaque nouveau bien appelle les acquéreurs de l'agence
 // qui lui correspondent (la règle de la 133, `propertyBuyers`). Pur. Mission 145 (partie A) — seul
@@ -324,7 +325,7 @@ export function proposalMessage(input: {
     .filter(Boolean)
     .join(' ');
   const lines = [
-    t.hello(buyer.name),
+    t.hello(greetingName(buyer.name)),
     t.proposal.line(what, margin),
     t.selection(input.url),
     t.proposal.ask,
