@@ -81,6 +81,16 @@ export function BuyerNextStepCard({
                   {next.secondary.label}
                 </Link>
               ) : null}
+              {/* Lot E — une offre déjà faite avec le modèle de l'agence se note d'ici. */}
+              {next.noteOffer ? (
+                <Link
+                  href={next.noteOffer.href}
+                  data-testid="buyer-next-note-offer"
+                  className={socleStepLink}
+                >
+                  {next.noteOffer.label}
+                </Link>
+              ) : null}
             </>
           )}
         </>

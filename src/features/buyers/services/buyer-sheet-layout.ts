@@ -1,5 +1,6 @@
 import type { FollowUpGroup } from '@/features/buyers/services/buyer-follow-up';
 import type { BuyerFinancing } from '@/features/buyers/types';
+import { NOTE_OUTSIDE_OFFER_LABEL } from '@/features/outside-offer/types';
 
 // Lancement, mission 10 (Jean-Guy, 23/11 ; maquette `L10-fiche-acquereur-simplifiee.png`) — la fiche
 // acquéreur simplifiée : UNE prochaine étape, juste sous les étapes à toutes les largeurs, comme
@@ -52,7 +53,7 @@ export function timelineLine(events: number, last: string | null = null): string
 }
 
 export type OtherAction = {
-  key: 'matches' | 'voucher' | 'offer';
+  key: 'matches' | 'voucher' | 'offer' | 'outsideOffer';
   label: string;
   href: string;
   // Une lecture en échec se dit, jamais « aucune » (M98).
@@ -101,6 +102,14 @@ export function otherActions(input: {
       },
       { key: 'offer', label: 'Offre d’achat', href: `/acquereurs/${input.buyerId}/offre` },
     );
+  }
+  // Lot E — une offre faite avec le modèle de l'agence se note sur sa fiche (hors d'une vente).
+  if (!input.sale) {
+    actions.push({
+      key: 'outsideOffer',
+      label: NOTE_OUTSIDE_OFFER_LABEL,
+      href: `/acquereurs/${input.buyerId}?offre-deja-faite=1#offre-deja-faite`,
+    });
   }
   return actions;
 }

@@ -6,7 +6,8 @@
 --      ne se modifient pas ;
 --   §4 le bien d'un autre acquéreur, d'une autre agence ou retiré, un auteur d'une autre agence, une
 --      date à venir, une réponse avant l'offre, un prix hors bornes : refusés ;
---   §5 une fiche « A acheté » ou « Abandonné » ne change pas de statut ;
+--   §5 une fiche « A acheté » ou « Abandonné » ne change pas de statut ; une fiche archivée ne
+--      reçoit pas d'offre ; une seule offre en attente par bien ;
 --   §6 les droits, en toutes lettres : anon rien, le navigateur la lecture seule, le serveur tout ;
 --   §7 le navigateur lit son agence et n'écrit rien ; une autre agence et un membre retiré ne lisent
 --      rien ;
@@ -276,7 +277,78 @@ begin
   end;
 end $$;
 
--- §5 — une fiche « A acheté » ne change pas de statut.
+-- §4 bis — les refus que la relecture a vérifiés à la main (gardien-sql, 03/12).
+do $$
+begin
+  begin
+    insert into public.buyer_outside_offers
+      (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, answer, answered_on,
+       noted_by)
+    values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000001',
+            '218eeee2-0000-0000-0000-000000000000', 300000, current_date - 1, 'accepted',
+            current_date + 2, '21811111-1111-1111-1111-111111111111');
+    raise exception 'FAIL 4b: une réponse datée après aujourd''hui acceptée à la création';
+  exception when check_violation then
+    if sqlerrm not like '%après aujourd''hui%' then raise; end if;
+  end;
+  begin
+    update public.buyer_outside_offers set answer = 'refused', answered_on = current_date + 2
+      where id = '218fffff-0000-0000-0000-000000000002';
+    raise exception 'FAIL 4b: une réponse datée après aujourd''hui acceptée par mise à jour';
+  exception when check_violation then
+    if sqlerrm not like '%déjà notée%' and sqlerrm not like '%après aujourd''hui%' then raise; end if;
+  end;
+  begin
+    insert into public.buyer_outside_offers
+      (agency_id, buyer_id, buyer_selection_item_id, price, offered_on)
+    values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000001',
+            '218eeee2-0000-0000-0000-000000000000', 300000, current_date);
+    raise exception 'FAIL 4b: une offre sans auteur acceptée';
+  exception when check_violation then
+    if sqlerrm not like '%auteur n''est pas de cette agence%' then raise; end if;
+  end;
+  begin
+    insert into public.buyer_outside_offers
+      (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, noted_by)
+    values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000001',
+            '218eeee2-0000-0000-0000-000000000000', 300000, date '2019-12-31',
+            '21811111-1111-1111-1111-111111111111');
+    raise exception 'FAIL 4b: une offre datée de 2019 acceptée';
+  exception when check_violation then
+    if sqlerrm not like '%offered_on_check%' then raise; end if;
+  end;
+end $$;
+
+-- Une réponse à venir, sur une offre en attente : la branche de la mise à jour.
+insert into public.buyer_outside_offers
+  (id, agency_id, buyer_id, buyer_selection_item_id, price, offered_on, noted_by)
+values ('218fffff-0000-0000-0000-000000000005', '218aaaaa-0000-0000-0000-000000000000',
+        '218ccccc-0000-0000-0000-000000000001', '218eeee2-0000-0000-0000-000000000000', 350000,
+        current_date - 1, '21811111-1111-1111-1111-111111111111');
+do $$
+begin
+  begin
+    update public.buyer_outside_offers set answer = 'refused', answered_on = current_date + 2
+      where id = '218fffff-0000-0000-0000-000000000005';
+    raise exception 'FAIL 4b: une réponse à venir notée sur une offre en attente';
+  exception when check_violation then
+    if sqlerrm not like '%après aujourd''hui%' then raise; end if;
+  end;
+  -- Une seule offre en attente par bien et par acquéreur (un double clic).
+  begin
+    insert into public.buyer_outside_offers
+      (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, noted_by)
+    values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000001',
+            '218eeee2-0000-0000-0000-000000000000', 350000, current_date - 1,
+            '21811111-1111-1111-1111-111111111111');
+    raise exception 'FAIL 4b: deux offres en attente sur le même bien';
+  exception when unique_violation then null;
+  end;
+end $$;
+delete from public.buyer_outside_offers where id = '218fffff-0000-0000-0000-000000000005';
+
+-- §5 — une fiche « A acheté » ne change pas de statut ; « Abandonné » non plus ; une fiche
+-- archivée ne reçoit pas d'offre.
 insert into public.buyer_outside_offers
   (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, answer, answered_on, noted_by)
 values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000003',
@@ -289,6 +361,34 @@ begin
     raise exception 'FAIL 5: une fiche « A acheté » change de statut';
   end if;
 end $$;
+update public.buyers set status = 'abandoned' where id = '218ccccc-0000-0000-0000-000000000002';
+insert into public.buyer_outside_offers
+  (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, answer, answered_on, noted_by)
+values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000002',
+        '218eeee3-0000-0000-0000-000000000000', 380000, current_date, 'accepted', current_date,
+        '21811111-1111-1111-1111-111111111111');
+do $$
+begin
+  if (select status from public.buyers where id = '218ccccc-0000-0000-0000-000000000002')
+     is distinct from 'abandoned' then
+    raise exception 'FAIL 5: une fiche « Abandonné » change de statut';
+  end if;
+end $$;
+update public.buyers set archived_at = now() where id = '218ccccc-0000-0000-0000-000000000003';
+do $$
+begin
+  begin
+    insert into public.buyer_outside_offers
+      (agency_id, buyer_id, buyer_selection_item_id, price, offered_on, noted_by)
+    values ('218aaaaa-0000-0000-0000-000000000000', '218ccccc-0000-0000-0000-000000000003',
+            '218eeee4-0000-0000-0000-000000000000', 500000, current_date,
+            '21811111-1111-1111-1111-111111111111');
+    raise exception 'FAIL 5: une fiche archivée reçoit une offre';
+  exception when check_violation then
+    if sqlerrm not like '%archivée%' then raise; end if;
+  end;
+end $$;
+update public.buyers set archived_at = null where id = '218ccccc-0000-0000-0000-000000000003';
 
 -- §6 — les droits, en toutes lettres.
 do $$
@@ -328,7 +428,7 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 do $$
 begin
-  if (select count(*) from public.buyer_outside_offers) <> 4 then
+  if (select count(*) from public.buyer_outside_offers) <> 5 then
     raise exception 'FAIL 7: l''agence ne lit pas ses offres déjà faites';
   end if;
   begin

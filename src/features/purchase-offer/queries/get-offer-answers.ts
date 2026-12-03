@@ -3,6 +3,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { OfferDecision } from '@/features/purchase-offer/services/offer-answer';
+import { getOutsideOffers } from '@/features/outside-offer/queries/get-outside-offers';
+import { outsideOfferAnswer } from '@/features/outside-offer/services/outside-offer-facts';
 import type { Database } from '@/lib/supabase/database.types';
 
 // Mission 138 — la réponse du vendeur, lue pour ses badges datés (« Offre acceptée le 06/11 ») : sur
@@ -10,7 +12,9 @@ import type { Database } from '@/lib/supabase/database.types';
 // `purchase_offer` (leçon de la 137 B : un bon de visite n'est jamais une offre).
 
 export type OfferAnswer = {
-  documentId: string;
+  // Lot E — nul pour une offre déjà faite (avec le modèle de l'agence) : aucun document.
+  documentId: string | null;
+  outside?: boolean;
   buyerId: string | null;
   buyerName: string | null;
   decision: OfferDecision;
@@ -105,17 +109,30 @@ async function readOfferAnswers(
     .eq('kind', 'purchase_offer');
   const { data, error } = await (projectIds ? query.in('fields->>projectId', projectIds) : query);
   if (error) return null;
-  return (data ?? [])
-    .map((row): (OfferAnswer & { projectId: string }) | null => {
-      const answer = answerOf(row as unknown as Row);
-      const fields = row.fields as { projectId?: unknown; price?: unknown } | null;
-      const projectId = fields?.projectId;
-      const price =
-        typeof fields?.price === 'number' && Number.isFinite(fields.price) && fields.price > 0
-          ? fields.price
-          : null;
-      return answer && typeof projectId === 'string' ? { ...answer, projectId, price } : null;
-    })
-    .filter((answer): answer is OfferAnswer & { projectId: string } => answer != null)
-    .sort((a, b) => b.decidedAt.localeCompare(a.decidedAt));
+  // Lot E — les offres déjà faites (avec le modèle de l'agence) comptent comme les offres signées :
+  // une offre acceptée tient son mandat de la même façon. Lues après : une lecture en échec, et
+  // rien n'est rendu (M98).
+  const outside = await getOutsideOffers(supabase, agencyId);
+  if (outside == null) return null;
+  const outsideAnswers = outside
+    .map(outsideOfferAnswer)
+    .filter(
+      (answer): answer is OfferAnswer & { projectId: string } =>
+        answer != null && (!projectIds || projectIds.includes(answer.projectId)),
+    );
+  return [
+    ...(data ?? [])
+      .map((row): (OfferAnswer & { projectId: string }) | null => {
+        const answer = answerOf(row as unknown as Row);
+        const fields = row.fields as { projectId?: unknown; price?: unknown } | null;
+        const projectId = fields?.projectId;
+        const price =
+          typeof fields?.price === 'number' && Number.isFinite(fields.price) && fields.price > 0
+            ? fields.price
+            : null;
+        return answer && typeof projectId === 'string' ? { ...answer, projectId, price } : null;
+      })
+      .filter((answer): answer is OfferAnswer & { projectId: string } => answer != null),
+    ...outsideAnswers,
+  ].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt));
 }

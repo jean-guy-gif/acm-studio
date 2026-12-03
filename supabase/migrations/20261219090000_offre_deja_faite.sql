@@ -28,8 +28,9 @@ create table public.buyer_outside_offers (
   buyer_id uuid not null references public.buyers (id) on delete cascade,
   buyer_selection_item_id uuid not null
     references public.buyer_selection_items (id) on delete cascade,
-  price integer not null check (price between 1 and 99999999),
-  offered_on date not null,
+  price integer not null check (price between 1 and 999999999),
+  -- Une date d'offre plausible : pas avant 2020 (relecture du gardien-sql).
+  offered_on date not null check (offered_on >= date '2020-01-01'),
   answer text not null default 'pending' check (answer in ('pending', 'accepted', 'refused')),
   answered_on date,
   answered_at timestamptz,
@@ -44,6 +45,10 @@ create index buyer_outside_offers_agency on public.buyer_outside_offers (agency_
 create index buyer_outside_offers_buyer on public.buyer_outside_offers (buyer_id);
 create index buyer_outside_offers_item on public.buyer_outside_offers (buyer_selection_item_id);
 create index buyer_outside_offers_noted_by on public.buyer_outside_offers (noted_by);
+-- Une seule offre en attente par bien et par acquéreur : un double clic n'en note pas deux.
+create unique index buyer_outside_offers_one_pending
+  on public.buyer_outside_offers (buyer_id, buyer_selection_item_id)
+  where answer = 'pending';
 
 comment on table public.buyer_outside_offers is
   'Lot E — une offre faite avec le modèle de l''agence, en dehors d''ACM : le bien d''une sélection de l''acquéreur, le prix, la date, la réponse du vendeur et sa date ; aucun document ; écrite par le serveur seul.';
@@ -90,11 +95,12 @@ begin
     return new;
   end if;
 
+  -- Une fiche archivée ne reçoit plus rien (comme `answer_buyer_item`, M122).
   if not exists (
     select 1 from public.buyers b
-    where b.id = new.buyer_id and b.agency_id = new.agency_id
+    where b.id = new.buyer_id and b.agency_id = new.agency_id and b.archived_at is null
   ) then
-    raise exception 'buyer_outside_offers : l''acquéreur n''est pas de cette agence' using errcode = 'check_violation';
+    raise exception 'buyer_outside_offers : l''acquéreur n''est pas de cette agence, ou sa fiche est archivée' using errcode = 'check_violation';
   end if;
   if not exists (
     select 1
@@ -141,6 +147,7 @@ begin
     set status = 'under_offer', status_changed_at = now(), updated_at = now()
     where b.id = new.buyer_id
       and b.agency_id = new.agency_id
+      and b.archived_at is null
       and b.status in ('searching', 'visiting');
   end if;
   return new;
@@ -160,3 +167,41 @@ create policy buyer_outside_offers_agency_read on public.buyer_outside_offers
 revoke all on table public.buyer_outside_offers from public, anon, authenticated;
 grant select on table public.buyer_outside_offers to authenticated;
 grant select, insert, update, delete on table public.buyer_outside_offers to service_role;
+
+-- La garde : si un droit n'est pas celui-là, la migration s'annule. Elle lit aussi ce qui viendrait
+-- de PUBLIC et des droits posés sur une seule colonne, et le droit de vider la table (lots B et C).
+do $$
+declare
+  t text := 'public.buyer_outside_offers';
+begin
+  if has_any_column_privilege('anon', t, 'SELECT')
+     or has_any_column_privilege('anon', t, 'INSERT')
+     or has_any_column_privilege('anon', t, 'UPDATE')
+     or has_table_privilege('anon', t, 'DELETE')
+     or has_table_privilege('anon', t, 'TRUNCATE') then
+    raise exception 'offre_deja_faite : anon a un droit sur %', t;
+  end if;
+  if not has_table_privilege('authenticated', t, 'SELECT') then
+    raise exception 'offre_deja_faite : le navigateur ne lit pas %', t;
+  end if;
+  if has_any_column_privilege('authenticated', t, 'INSERT')
+     or has_any_column_privilege('authenticated', t, 'UPDATE')
+     or has_table_privilege('authenticated', t, 'DELETE')
+     or has_table_privilege('authenticated', t, 'TRUNCATE') then
+    raise exception 'offre_deja_faite : le navigateur peut écrire dans %', t;
+  end if;
+  if not (
+    has_table_privilege('service_role', t, 'SELECT')
+    and has_table_privilege('service_role', t, 'INSERT')
+    and has_table_privilege('service_role', t, 'UPDATE')
+    and has_table_privilege('service_role', t, 'DELETE')
+  ) then
+    raise exception 'offre_deja_faite : le serveur ne peut pas écrire dans %', t;
+  end if;
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'buyer_outside_offers' and c.relrowsecurity
+  ) then
+    raise exception 'offre_deja_faite : la table n''a pas sa RLS';
+  end if;
+end $$;

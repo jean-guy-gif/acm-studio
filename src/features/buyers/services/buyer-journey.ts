@@ -12,6 +12,7 @@ import {
   buyerInSentence,
   proposeHref,
 } from '@/features/meeting-conclusion/services/suivi-step-labels';
+import { NOTE_OUTSIDE_OFFER_LABEL } from '@/features/outside-offer/types';
 import { formatEuro } from '@/lib/format';
 
 // Mission 130 B — « Une seule prochaine étape » côté acquéreur : son parcours, UNE prochaine étape
@@ -119,7 +120,9 @@ export function buyerJourney(facts: BuyerProgressFacts, status?: string): Journe
           ? `acceptée le ${dayMonth(offer.decidedAt)}`
           : offer.decision === 'refused' && offer.decidedAt
             ? `refusée le ${dayMonth(offer.decidedAt)}`
-            : `signée le ${dayMonth(offer.signedAt)}`,
+            : offer.outside
+              ? `notée, faite le ${dayMonth(offer.signedAt)}`
+              : `signée le ${dayMonth(offer.signedAt)}`,
     },
     {
       key: 'compromise',
@@ -154,7 +157,14 @@ export type BuyerNextAction = {
   since: string | null;
   // Mission 143 (B1) — « Lancer le compromis » : la fiche joue les gestes de la M138 sur cette offre.
   compromiseOfferId?: string;
+  // Lot E — « Noter une offre déjà faite », en lien discret sous la phrase (un achat comptant, ou
+  // pas encore dit : l'offre d'ACM reste le bouton plein).
+  noteOffer?: BuyerAction;
 };
+
+// Lot E — la saisie d'une offre déjà faite s'ouvre sur la fiche, sous la prochaine étape.
+export const noteOutsideOfferHref = (buyerId: string): string =>
+  `/acquereurs/${buyerId}?offre-deja-faite=1#offre-deja-faite`;
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
@@ -197,6 +207,9 @@ export function buyerNextAction(
     name?: string;
     status?: string;
     budgetMax?: number | null;
+    // Lot B — comment il finance son achat : « Avec prêt », l'offre se fait avec le modèle de
+    // l'agence, et se note ensuite (lot E).
+    financingMode?: string;
   },
   facts: BuyerProgressFacts,
   now: Date = new Date(),
@@ -204,9 +217,28 @@ export function buyerNextAction(
 ): BuyerNextAction {
   const id = buyer.id;
   const offer = currentOffer(facts, buyer.status);
+  const noteOffer = { label: NOTE_OUTSIDE_OFFER_LABEL, href: noteOutsideOfferHref(id) };
   // Mission 143 (B1) — la prochaine étape suit l'état le plus avancé : l'offre d'abord.
   if (offer && buyer.status !== 'bought') {
     if (saleInProgress(facts, buyer.status)) {
+      // Lot E — une offre déjà faite, acceptée : ni copie à envoyer ni lien du notaire ; le
+      // compromis se note sur le dossier du vendeur, quand le bien est un mandat de l'agence.
+      if (offer.outside) {
+        return {
+          title: 'Le compromis',
+          phrase: offer.projectId
+            ? `Offre acceptée${offer.decidedAt ? ` le ${dayMonth(offer.decidedAt)}` : ''}\u00a0: le compromis se note sur le dossier du vendeur.`
+            : `Offre acceptée${offer.decidedAt ? ` le ${dayMonth(offer.decidedAt)}` : ''}\u00a0: le compromis se prépare avec l’agence du vendeur.`,
+          primary: offer.projectId
+            ? {
+                label: 'Ouvrir le dossier du vendeur',
+                href: `/builder/${offer.projectId}?mandat=compromis#son-mandat`,
+              }
+            : { label: 'Voir la vente', href: `/acquereurs/${id}#la-vente` },
+          secondary: null,
+          since: offer.decidedAt,
+        };
+      }
       const who = buyerInSentence(buyer.name);
       return {
         title: 'Lancer le compromis',
@@ -214,7 +246,21 @@ export function buyerNextAction(
         primary: { label: `Prévenir ${who}`, href: `/acquereurs/${id}#la-vente` },
         secondary: { label: 'Transmettre au notaire', href: `/acquereurs/${id}#la-vente` },
         since: offer.decidedAt,
-        compromiseOfferId: offer.documentId,
+        compromiseOfferId: offer.documentId ?? undefined,
+      };
+    }
+    // Lot E — une offre déjà faite, en attente : le conseiller obtient la réponse du vendeur et la
+    // note ; aucune échéance (elle n'a pas de date de validité dans ACM).
+    if (offer.outside && offer.decision == null) {
+      return {
+        title: 'Obtenir la réponse du vendeur',
+        phrase: `Offre${offer.price != null ? ` de ${formatEuro(offer.price)}` : ''} faite le ${dayMonth(offer.signedAt)} avec le modèle de l’agence\u00a0: notez la réponse du vendeur dès qu’il l’a donnée.`,
+        primary: {
+          label: 'Noter la réponse du vendeur',
+          href: `/acquereurs/${id}?reponse-offre=1#offre-deja-faite`,
+        },
+        secondary: null,
+        since: offer.signedAt,
       };
     }
     const today = parisDay(now);
@@ -232,12 +278,25 @@ export function buyerNextAction(
   // Lancement, mission 2 — l'offre n'est la prochaine étape que s'il l'a formulée (une visite
   // « Offre envisagée », sans offre signée encore) ; sinon la recherche continue, ci-dessous.
   if (!offer && facts.offerConsidered && buyer.status !== 'bought') {
+    const after = `après sa visite${facts.lastVisitDoneAt ? ` du ${dayMonth(facts.lastVisitDoneAt)}` : ''}`;
+    // Lot E (retouche 1 de Jean-Guy, 03/12) — « Avec prêt » : l'offre avec prêt n'est pas dans ACM ;
+    // elle se fait avec le modèle de l'agence, puis se note ici. Plus de « Préparer l'offre ».
+    if (buyer.financingMode === 'loan') {
+      return {
+        title: 'Préparer son offre d’achat',
+        phrase: `Il envisage une offre ${after}. Il finance avec un prêt\u00a0: faites l’offre avec le modèle de votre agence, puis notez-la ici.`,
+        primary: noteOffer,
+        secondary: { label: 'Trouver d’autres biens', href: `/acquereurs/${id}/biens-ideaux` },
+        since: facts.lastVisitDoneAt ?? null,
+      };
+    }
     return {
       title: 'Préparer son offre d’achat',
-      phrase: `Il envisage une offre après sa visite${facts.lastVisitDoneAt ? ` du ${dayMonth(facts.lastVisitDoneAt)}` : ''}\u00a0: préparez-la avec lui.`,
+      phrase: `Il envisage une offre ${after}\u00a0: préparez-la avec lui.`,
       primary: { label: 'Préparer l’offre d’achat', href: `/acquereurs/${id}/offre` },
       secondary: { label: 'Trouver d’autres biens', href: `/acquereurs/${id}/biens-ideaux` },
       since: facts.lastVisitDoneAt ?? null,
+      noteOffer,
     };
   }
   const ideal = { label: 'Trouver les biens idéaux', href: `/acquereurs/${id}/biens-ideaux` };

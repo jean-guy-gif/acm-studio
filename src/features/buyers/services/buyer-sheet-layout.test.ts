@@ -104,6 +104,12 @@ describe('« Autres actions » : des liens discrets', () => {
       },
       { key: 'voucher', label: 'Bon de visite', href: '/acquereurs/b1/bon-de-visite' },
       { key: 'offer', label: 'Offre d’achat', href: '/acquereurs/b1/offre' },
+      // Lot E — une offre faite avec le modèle de l'agence se note sur sa fiche.
+      {
+        key: 'outsideOffer',
+        label: 'Noter une offre déjà faite',
+        href: '/acquereurs/b1?offre-deja-faite=1#offre-deja-faite',
+      },
     ]);
   });
 
@@ -132,6 +138,7 @@ describe('« Autres actions » : des liens discrets', () => {
   it('sans visite, ni bon ni offre à préparer ; pendant une vente, pas de rapprochement (M143)', () => {
     expect(otherActions({ ...base, hasVisits: false }).map((action) => action.key)).toEqual([
       'matches',
+      'outsideOffer',
     ]);
     expect(otherActions({ ...base, sale: true }).map((action) => action.key)).toEqual([
       'voucher',
