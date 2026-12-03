@@ -45,6 +45,29 @@ const lineContext: TaskContext = {
 };
 
 describe('« À faire aujourd’hui »', () => {
+  // Lot F bis (Jean-Guy, 03/12) — l'écran pose lui-même le « · » entre le détail et le retard :
+  // jamais « pas de réponse · · en retard d'un jour ».
+  it('un acquéreur en retard : le détail ne finit pas par un séparateur', () => {
+    for (const late of [
+      task({
+        kind: 'buyer_relaunch',
+        buyerName: 'M. et Mme Rossi',
+        sentOn: '2026-10-30',
+        dueOn: '2026-11-04',
+      }),
+      task({
+        kind: 'buyer_recontact',
+        buyerName: 'M. et Mme Rossi',
+        sinceDays: 34,
+        dueOn: '2026-11-01',
+      }),
+    ]) {
+      const line = taskLine(late, lineContext, TODAY);
+      expect(line.late).toMatch(/^en retard/);
+      expect(line.detail).not.toMatch(/·\s*$/);
+    }
+  });
+
   it('une relance du jour', () => {
     expect(taskLine(task({}), lineContext, TODAY)).toEqual({
       title: 'Relancer M. et Mme Martin',
