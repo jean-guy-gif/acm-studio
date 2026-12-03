@@ -64,6 +64,32 @@ describe('la prochaine étape d’un acquéreur', () => {
     expect(next.primary.href).toBe('/visites');
   });
 
+  it('toutes ses visites à venir sont confirmées : plus « Organiser la visite » (lot F bis)', () => {
+    const now = new Date('2026-12-03T10:00:00Z');
+    const next = buyerNextAction(
+      buyer,
+      facts({
+        selectionCount: 3,
+        answeredOnLink: true,
+        visitsToOrganize: 0,
+        visitsConfirmed: 1,
+        nextConfirmedVisitAt: '2026-12-04T09:00:00Z',
+      }),
+      now,
+    );
+    expect(next.title).toBe('Visite confirmée');
+    expect(next.phrase).toContain('confirmée le 04/12 à 10 h');
+    expect(next.primary.href).toBe('/visites');
+    // Une seule encore à organiser : c'est elle d'abord.
+    expect(
+      buyerNextAction(
+        buyer,
+        facts({ selectionCount: 3, answeredOnLink: true, visitsToOrganize: 1, visitsConfirmed: 1 }),
+        now,
+      ).title,
+    ).toBe('Organiser la visite');
+  });
+
   it('présentée, rien à visiter : lui proposer d’autres biens', () => {
     const next = buyerNextAction(
       buyer,

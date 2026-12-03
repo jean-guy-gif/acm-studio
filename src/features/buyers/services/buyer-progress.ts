@@ -8,8 +8,11 @@ export type BuyerProgressFacts = {
   linkCreated: boolean;
   // Sa réponse donnée depuis le lien, sur cette sélection.
   answeredOnLink: boolean;
-  // Ses demandes de visite à organiser (ni annulées, ni faites), toutes sélections confondues.
+  // Ses demandes de visite à organiser (ni annulées, ni faites, ni confirmées), toutes sélections
+  // confondues. Lot F bis — ses visites confirmées (jour et heure posés), à part, et la plus proche.
   visitsToOrganize: number;
+  visitsConfirmed?: number;
+  nextConfirmedVisitAt?: string | null;
   // Mission 130 — les visites faites, et les dates des étapes (la fiche, la sélection, le lien,
   // sa réponse par le lien), pour le parcours, la prochaine étape et « Ce qui s'est passé ».
   visitsDone?: number;

@@ -13,7 +13,7 @@ import {
   proposeHref,
 } from '@/features/meeting-conclusion/services/suivi-step-labels';
 import { NOTE_OUTSIDE_OFFER_LABEL } from '@/features/outside-offer/types';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, formatRelativeMoment } from '@/lib/format';
 import { offerGate } from '@/features/purchase-offer/services/offer-gate';
 import { OFFRE_AVEC_PRET_VALIDEE } from '@/features/purchase-offer/services/offer-text';
 
@@ -354,6 +354,22 @@ export function buyerNextAction(
       phrase: `${plural(facts.visitsToOrganize, 'visite demandée', 'visites demandées')}\u00a0: contactez le propriétaire ou le confrère, puis notez le retour de visite.`,
       primary: { label: 'Organiser les visites', href: '/visites' },
       secondary: null,
+      since: facts.answeredAt ?? facts.presentedAt ?? null,
+    };
+  }
+  // Lot F bis (Jean-Guy, 03/12) — toutes ses visites à venir sont confirmées : plus « Organiser ».
+  if ((facts.visitsConfirmed ?? 0) > 0) {
+    const at = facts.nextConfirmedVisitAt;
+    const past = at != null && new Date(at).getTime() <= now.getTime();
+    return {
+      title: 'Visite confirmée',
+      phrase: at
+        ? past
+          ? `Sa visite a eu lieu ${formatRelativeMoment(at, now)}\u00a0: notez son compte rendu.`
+          : `Sa visite est confirmée ${formatRelativeMoment(at, now)}\u00a0: après la visite, notez son compte rendu.`
+        : 'Sa visite est confirmée\u00a0: après la visite, notez son compte rendu.',
+      primary: { label: 'Voir la visite', href: '/visites' },
+      secondary: { label: 'Trouver d’autres biens', href: `/acquereurs/${id}/biens-ideaux` },
       since: facts.answeredAt ?? facts.presentedAt ?? null,
     };
   }

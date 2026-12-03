@@ -393,7 +393,7 @@ export function taskLine(task: SuiviTask, context: TaskContext, today: string): 
       ].filter(Boolean);
       return {
         title: `Relancer ${buyerInSentence(task.buyerName)}`,
-        detail: late ? `${parts.join(' · ')} · ` : parts.join(' · '),
+        detail: parts.join(' · '),
         late,
         button: task.linkExpired ? 'Envoyer un nouveau lien' : 'Relancer',
         href,
@@ -426,7 +426,7 @@ export function taskLine(task: SuiviTask, context: TaskContext, today: string): 
           : 'aucun échange depuis 30 jours';
       return {
         title: `Reprendre contact avec ${buyerInSentence(task.buyerName)}`,
-        detail: late ? `${since} · ` : since,
+        detail: since,
         late,
         button: 'Voir sa fiche',
         href,

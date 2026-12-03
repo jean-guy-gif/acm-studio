@@ -205,6 +205,22 @@ export function VisitActions({
         </div>
       ) : null}
 
+      {/* Lot F bis (Jean-Guy, 03/12) — au téléphone, sous le bouton d'une visite confirmée,
+          « Changer la date » reste en lien discret ; les autres liens restent masqués. */}
+      {stepOnlyOnPhone && next.links.confirm === 'change' ? (
+        <div className="md:hidden">
+          <button
+            type="button"
+            className={linkButton}
+            aria-expanded={opened === 'confirm'}
+            onClick={() => toggle('confirm')}
+            data-testid="visit-change-date-phone"
+          >
+            Changer la date
+          </button>
+        </div>
+      ) : null}
+
       {/* Lot F (Jean-Guy, 03/12) — sur la page Visites, au téléphone, une seule action par visite,
           celle de son étape : les autres gestes apparaissent quand leur étape arrive (tablette et
           ordinateur, et la fiche acquéreur, les gardent en liens). */}

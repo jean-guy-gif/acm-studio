@@ -35,7 +35,7 @@ export async function getBuyersProgress(
     await Promise.all([
       supabase
         .from('buyer_visit_requests')
-        .select('buyer_id, visited_at, requested_at, next_step')
+        .select('buyer_id, visited_at, requested_at, next_step, scheduled_at')
         .eq('agency_id', agencyId)
         .in('buyer_id', buyerIds)
         .is('cancelled_at', null),
@@ -60,6 +60,11 @@ export async function getBuyersProgress(
         facts.lastVisitDoneAt = row.visited_at;
       // Lancement, mission 2 — « Offre envisagée » : une offre formulée après cette visite.
       if (row.next_step === 'offer') facts.offerConsidered = true;
+    } else if (row.scheduled_at) {
+      // Lot F bis — une visite confirmée n'est plus « à organiser ».
+      facts.visitsConfirmed = (facts.visitsConfirmed ?? 0) + 1;
+      if (!facts.nextConfirmedVisitAt || row.scheduled_at < facts.nextConfirmedVisitAt)
+        facts.nextConfirmedVisitAt = row.scheduled_at;
     } else facts.visitsToOrganize += 1;
     // Mission 132 — la visite demandée ou faite est un échange daté.
     const at =
