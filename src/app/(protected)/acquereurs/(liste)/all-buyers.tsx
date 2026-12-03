@@ -94,7 +94,10 @@ export async function AllBuyers({ q, archive, vue, etat }: AllBuyersQuery) {
       const input = {
         sale:
           saleInProgress(facts, buyer.status) ||
+          // Lot E — une offre déjà faite n'a pas de « Fait » (aucune tâche de réponse) : seule une
+          // offre signée, sa réponse pas encore suivie, met la fiche en tête.
           (facts.latestOffer?.decision != null &&
+            facts.latestOffer.documentId != null &&
             followedOffers != null &&
             !followedOffers.has(facts.latestOffer.documentId)),
         relaunchDueOn: relaunchFacts ? (relaunchDue(relaunchFacts, now)?.dueOn ?? null) : null,

@@ -345,3 +345,23 @@ describe('la saisie ouverte par l’adresse (`?mandat=…`)', () => {
     expect(mandateFormOf(undefined, sheet())).toBeNull();
   });
 });
+
+// Lot E (retouche 2 de Jean-Guy, 03/12) — une offre déjà faite, avec le modèle de l'agence : la même
+// ligne « Offre acceptée », sans « Voir l'offre », et la précision en petite ligne.
+describe('une offre déjà faite, sur le dossier du vendeur', () => {
+  it('la ligne de l’offre dit qu’aucune offre n’est signée dans ACM', () => {
+    const result = sheet({
+      offer: { ...KELLER, buyerName: 'M. et Mme Rossi', documentId: null, outside: true },
+    });
+    const row = result.rows.find((entry) => entry.key === 'offer');
+    expect(row?.history).toBe('Faite avec le modèle de l’agence, aucune offre signée dans ACM.');
+    expect(row?.actions).toEqual([]);
+    expect(row?.value).toContain('M. et Mme Rossi');
+  });
+
+  it('une offre signée garde son lien, sans la petite ligne', () => {
+    const row = sheet().rows.find((entry) => entry.key === 'offer');
+    expect(row?.history).toBeNull();
+    expect(row?.actions[0]).toMatchObject({ label: 'Voir l’offre' });
+  });
+});

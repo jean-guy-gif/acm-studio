@@ -974,6 +974,81 @@ export type Database = {
           },
         ];
       };
+      buyer_outside_offers: {
+        Row: {
+          agency_id: string;
+          answer: string;
+          answered_at: string | null;
+          answered_on: string | null;
+          buyer_id: string;
+          buyer_selection_item_id: string;
+          created_at: string;
+          id: string;
+          noted_by: string | null;
+          offered_on: string;
+          price: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          answer?: string;
+          answered_at?: string | null;
+          answered_on?: string | null;
+          buyer_id: string;
+          buyer_selection_item_id: string;
+          created_at?: string;
+          id?: string;
+          noted_by?: string | null;
+          offered_on: string;
+          price: number;
+          updated_at?: string;
+        };
+        Update: {
+          agency_id?: string;
+          answer?: string;
+          answered_at?: string | null;
+          answered_on?: string | null;
+          buyer_id?: string;
+          buyer_selection_item_id?: string;
+          created_at?: string;
+          id?: string;
+          noted_by?: string | null;
+          offered_on?: string;
+          price?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'buyer_outside_offers_agency_id_fkey';
+            columns: ['agency_id'];
+            isOneToOne: false;
+            referencedRelation: 'agencies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'buyer_outside_offers_buyer_id_fkey';
+            columns: ['buyer_id'];
+            isOneToOne: false;
+            referencedRelation: 'buyers';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'buyer_outside_offers_buyer_selection_item_id_fkey';
+            columns: ['buyer_selection_item_id'];
+            isOneToOne: false;
+            referencedRelation: 'buyer_selection_items';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'buyer_outside_offers_noted_by_fkey';
+            columns: ['noted_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       buyer_proposals: {
         Row: {
           agency_id: string;

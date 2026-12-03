@@ -19,6 +19,11 @@ import { VISIT_OUTCOME_LABELS } from '@/features/buyer-presentation/types';
 import { getVisitLetters } from '@/features/buyer-prospecting/queries/get-visit-letters';
 import { BuyerArchiveButton } from '@/features/buyers/components/buyer-archive-button';
 import { BuyerNextStepCard } from '@/features/buyers/components/buyer-next-step-card';
+import { OutsideOfferPanel } from '@/features/outside-offer/components/outside-offer-panel';
+import { getCandidateSellers } from '@/features/outside-offer/queries/get-candidate-sellers';
+import { getOutsideOffers } from '@/features/outside-offer/queries/get-outside-offers';
+import { outsideOfferCandidates } from '@/features/outside-offer/services/outside-offer-candidates';
+import { correctOutsideOfferHref, OUTSIDE_OFFER_NOTE } from '@/features/outside-offer/types';
 import { getSaleSeller } from '@/features/buyers/queries/get-sale-seller';
 import { AcademiaLinks } from '@/features/academia/components/academia-links';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
@@ -115,6 +120,11 @@ type BuyerPageProps = {
     messages?: string;
     // Mission 10 bis — « Tout le dossier », ouvert : là où l'on change son statut.
     tout?: string;
+    // Lot E — « Noter une offre déjà faite » ouvert ; « Noter la réponse du vendeur ».
+    'offre-deja-faite'?: string;
+    'reponse-offre'?: string;
+    // Lot E — « Corriger » une offre notée : l'identifiant de l'offre.
+    'corriger-offre'?: string;
   }>;
 };
 
@@ -151,9 +161,11 @@ const SOURCE_BADGE: Record<string, { label: string; className: string }> = {
 // dossier ». Affichage seulement : aucune fonction retirée, aucune règle changée. Un pli s'ouvre
 // seul quand il faut agir dedans (`buyer-sheet-layout.ts`).
 export default async function BuyerPage({ params, searchParams }: BuyerPageProps) {
-  const [{ buyerId }, { enregistre, modifier, rapide, ajuste, messages, tout }] = await Promise.all(
-    [params, searchParams],
-  );
+  const [{ buyerId }, query] = await Promise.all([params, searchParams]);
+  const { enregistre, modifier, rapide, ajuste, messages, tout } = query;
+  const noteOffer = query['offre-deja-faite'] === '1';
+  const answeringOffer = query['reponse-offre'] === '1';
+  const correctingId = query['corriger-offre'] ?? null;
   const buyer = await getBuyer(buyerId);
   if (!buyer) notFound();
   // Lancement, mission 6 — la lecture des visites dit son échec : « Son suivi » ne range jamais
@@ -225,17 +237,20 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     .filter((line) => line.visitedAt != null)
     .sort((a, b) => b.visitedAt!.localeCompare(a.visitedAt!));
   // Mission 137 — et le bon de visite signé de chaque visite, toutes visites de la fiche.
-  const [letters, vouchers, signedVouchers, signedOffers, compromiseRead] = await Promise.all([
-    getVisitLetters([...visits, ...doneVisits]),
-    getVisitVouchers(
-      supabase,
-      ownVisits.map((line) => line.id),
-    ),
-    profile ? getBuyerVouchers(supabase, profile.agency_id, buyer.id) : Promise.resolve([]),
-    profile ? getBuyerOffers(supabase, profile.agency_id, buyer.id) : Promise.resolve([]),
-    // Lot C (question 17) — le compromis noté pour lui, puis la vente.
-    profile ? getBuyerCompromise(supabase, profile.agency_id, buyer.id) : Promise.resolve(null),
-  ]);
+  const [letters, vouchers, signedVouchers, signedOffers, compromiseRead, outsideOffers] =
+    await Promise.all([
+      getVisitLetters([...visits, ...doneVisits]),
+      getVisitVouchers(
+        supabase,
+        ownVisits.map((line) => line.id),
+      ),
+      profile ? getBuyerVouchers(supabase, profile.agency_id, buyer.id) : Promise.resolve([]),
+      profile ? getBuyerOffers(supabase, profile.agency_id, buyer.id) : Promise.resolve([]),
+      // Lot C (question 17) — le compromis noté pour lui, puis la vente.
+      profile ? getBuyerCompromise(supabase, profile.agency_id, buyer.id) : Promise.resolve(null),
+      // Lot E — ses offres déjà faites (avec le modèle de l'agence) : celle en attente du vendeur.
+      profile ? getOutsideOffers(supabase, profile.agency_id, [buyer.id]) : Promise.resolve([]),
+    ]);
   const suggestions = answerSuggestions(buyer, buyer.ignoredSuggestions, answers.forSuggestions);
   // Lancement, mission 6 — « Son suivi » : un bien = une ligne, ses visites sur sa ligne.
   const followUp = followUpRows
@@ -295,6 +310,9 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
       />
     ) : null;
   const saleVisit = sale ? ownVisits.find((line) => line.id === sale.visitId) : undefined;
+  // Lot E — une offre déjà faite n'a ni visite ni document : son bien, c'est sa ligne de sélection.
+  const saleLabel = saleVisit?.itemLabel ?? sale?.itemLabel ?? 'Le bien de l’offre';
+  const saleItemId = saleVisit?.itemId ?? sale?.itemId ?? null;
   const saleSeller =
     sale?.projectId && profile
       ? await getSaleSeller(supabase, profile.agency_id, sale.projectId)
@@ -306,9 +324,50 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     email: profile?.email,
     agencyCapCents: await getPosedAiCap(profile?.agency_id),
   });
-  const salePhoto = saleVisit
-    ? deck?.items.find((item) => item.item.itemId === saleVisit.itemId)?.photos[0]
+  const salePhoto = saleItemId
+    ? deck?.items.find((item) => item.item.itemId === saleItemId)?.photos[0]
     : undefined;
+  // Lot E — la saisie d'une offre déjà faite : les biens de sa sélection (« Son suivi », visités
+  // d'abord, puis envoyés, puis ceux de sa sélection pas encore reçue), et l'offre en attente.
+  // L'offre notée acceptée qui fait la vente : « Corriger » dans « La vente ».
+  const saleOutsideOffer =
+    sale?.outside && saleItemId
+      ? ((outsideOffers ?? []).find(
+          (offer) => offer.answer === 'accepted' && offer.itemId === saleItemId,
+        ) ?? null)
+      : null;
+  // « Corriger » : l'offre notée à reprendre (jamais celle d'une autre fiche).
+  const correcting = (outsideOffers ?? []).find((offer) => offer.id === correctingId) ?? null;
+  const selectionItems = (deck?.items ?? []).map((entry) => ({
+    itemId: entry.item.itemId,
+    label: entry.item.label,
+    source: entry.item.source,
+    price: entry.item.price,
+  }));
+  // Le vendeur de chaque mandat proposé, lu seulement quand la saisie est ouverte.
+  const sellerOf =
+    (!sale && noteOffer) || correcting
+      ? await getCandidateSellers(supabase, profile?.agency_id ?? buyer.agencyId, [
+          ...followUp.flatMap((entry) => (entry.itemId ? [entry.itemId] : [])),
+          ...selectionItems.map((item) => item.itemId),
+        ])
+      : new Map<string, string>();
+  const outsideCandidates = outsideOfferCandidates(followUp, selectionItems, {
+    visits: ownVisits.map((line) => ({ id: line.id, visitedAt: line.visitedAt })),
+    sellerOf,
+  });
+  const pendingOutside = (outsideOffers ?? [])
+    .filter((offer) => offer.answer === 'pending')
+    .map((offer) => ({
+      id: offer.id,
+      label: offer.itemLabel,
+      summary: `offre de ${formatEuro(offer.price)} faite le ${buyerDateLabel(offer.offeredOn).slice(0, 5)}`,
+      offeredOn: offer.offeredOn,
+    }));
+  const offerFormOpen = !sale && noteOffer;
+  // Lot E — la saisie ou une offre en attente occupe la colonne de droite : les deux blocs du haut
+  // gardent leur hauteur, rien ne s'étire à côté du formulaire.
+  const offerPanelShown = offerFormOpen || correcting != null || pendingOutside.length > 0;
   const saleVoucher = sale?.visitId ? vouchers.get(sale.visitId) : undefined;
   const words = deck?.words ?? proposedBuyerWords(buyer);
   const criteria = deckCriteria(buyer);
@@ -375,11 +434,15 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
     sale: sale != null,
     matches,
     hasVisits: ownVisits.length > 0,
-  });
+  })
+    // Lot E — « Noter une offre déjà faite » une seule fois : quand la prochaine étape le porte
+    // déjà (« Avec prêt »), il quitte « Autres actions ».
+    .filter((action) => action.key !== 'outsideOffer' || next.primary.href !== action.href);
   const OTHER_TEST_IDS = {
     matches: 'buyer-matches-link',
     voucher: 'buyer-voucher-new',
     offer: 'buyer-offer-new',
+    outsideOffer: 'buyer-outside-offer-link',
   } as const;
   // La veille, telle que le bloc la dit : sa ligne repliée la reprend (M136).
   const watchSentence = lastWatch.ok
@@ -572,7 +635,9 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
           // la sienne plutôt que de s'étirer à côté d'eux.
           sale
             ? 'lg:grid-rows-[auto_1fr] lg:items-start'
-            : 'lg:items-stretch lg:has-[details[open]]:items-start'
+            : offerPanelShown
+              ? 'lg:items-start'
+              : 'lg:items-stretch lg:has-[details[open]]:items-start'
         }`}
       >
         {/* Qui il est, ce qu'il cherche, comment le joindre. */}
@@ -591,8 +656,17 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                 remplace « Sous offre » et « Prêt à visiter ». Mission 10 bis — un simple badge :
                 le statut se change dans « Tout le dossier ». */}
             {sale?.decidedAt ? (
-              <span data-testid="buyer-sale-badge">
+              <span data-testid="buyer-sale-badge" className="flex flex-col items-start gap-0.5">
                 <OfferAnswerBadge decision="accepted" decidedAt={sale.decidedAt} />
+                {/* Lot E (retouche 2) — la précision, en petite ligne, jamais dans le badge. */}
+                {sale.outside ? (
+                  <span
+                    className="text-xs text-zinc-500 stage:text-white/60"
+                    data-testid="buyer-sale-outside"
+                  >
+                    {OUTSIDE_OFFER_NOTE}
+                  </span>
+                ) : null}
               </span>
             ) : (
               <span className={`${badgeBrand} whitespace-nowrap`} data-testid="buyer-status-pill">
@@ -738,8 +812,40 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
             next={next}
             unread={facts.unread}
             loopFailed={loopProposals?.failed ?? false}
-            className={sale ? '' : 'lg:flex-1'}
+            filled={!(offerFormOpen || correcting || (answeringOffer && pendingOutside.length > 0))}
+            className={sale || offerPanelShown ? '' : 'lg:flex-1'}
           />
+
+          {/* Lot E — « Noter une offre déjà faite » : la saisie ouverte, ou l'offre en attente. */}
+          {outsideOffers == null ? (
+            <p role="alert" className="text-sm font-semibold text-red-700">
+              Ses offres déjà faites n’ont pas pu être lues&nbsp;: rechargez la page.
+            </p>
+          ) : (
+            <OutsideOfferPanel
+              key={correcting?.id ?? 'note'}
+              buyerId={buyer.id}
+              candidates={outsideCandidates}
+              pending={pendingOutside}
+              today={parisDay(now)}
+              idealHref={`/acquereurs/${buyer.id}/biens-ideaux`}
+              open={offerFormOpen}
+              correcting={
+                correcting
+                  ? {
+                      id: correcting.id,
+                      itemId: correcting.itemId,
+                      price: correcting.price,
+                      offeredOn: correcting.offeredOn,
+                      answer: correcting.answer,
+                      answeredOn: correcting.answeredOn,
+                    }
+                  : null
+              }
+              answering={answeringOffer}
+              candidatesFailed={followUpRows == null}
+            />
+          )}
 
           {/* Mission 143 (B1) — « Avant le compromis » : coché = fait, lu dans ce qui existe. */}
           {sale ? (
@@ -751,12 +857,18 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                 Avant le compromis
               </h2>
               <ul className="flex flex-col">
-                {[
-                  { label: 'Offre signée', done: true },
-                  { label: 'Acceptée par le vendeur', done: true },
-                  { label: 'Acquéreur prévenu', done: sale.buyerNotified },
-                  { label: 'Dossier transmis au notaire', done: sale.notaryLinked },
-                ].map((check) => (
+                {(sale.outside
+                  ? [
+                      { label: 'Offre faite avec le modèle de l’agence', done: true },
+                      { label: 'Acceptée par le vendeur', done: true },
+                    ]
+                  : [
+                      { label: 'Offre signée', done: true },
+                      { label: 'Acceptée par le vendeur', done: true },
+                      { label: 'Acquéreur prévenu', done: sale.buyerNotified },
+                      { label: 'Dossier transmis au notaire', done: sale.notaryLinked },
+                    ]
+                ).map((check) => (
                   <li
                     key={check.label}
                     data-testid="buyer-before-compromise-item"
@@ -832,7 +944,7 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
               )}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-title text-base font-bold text-zinc-900 stage:text-white">
-                  {saleVisit?.itemLabel ?? 'Le bien de l’offre'}
+                  {saleLabel}
                 </span>
                 <span className="text-sm text-zinc-600 stage:text-white/70">
                   {[
@@ -878,13 +990,30 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                       Bon de visite signé
                     </Link>
                   ) : null}
-                  <Link
-                    href={`/acquereurs/${buyer.id}/offre/${sale.documentId}`}
-                    className={`${link} text-sm`}
-                    data-testid="buyer-sale-offer"
-                  >
-                    Offre d’achat signée
-                  </Link>
+                  {sale.documentId ? (
+                    <Link
+                      href={`/acquereurs/${buyer.id}/offre/${sale.documentId}`}
+                      className={`${link} text-sm`}
+                      data-testid="buyer-sale-offer"
+                    >
+                      Offre d’achat signée
+                    </Link>
+                  ) : (
+                    <>
+                      <span className="text-sm text-zinc-500 stage:text-white/60">
+                        {OUTSIDE_OFFER_NOTE}
+                      </span>
+                      {saleOutsideOffer ? (
+                        <Link
+                          href={correctOutsideOfferHref(buyer.id, saleOutsideOffer.id)}
+                          className={`${link} text-sm`}
+                          data-testid="buyer-sale-correct"
+                        >
+                          Corriger
+                        </Link>
+                      ) : null}
+                    </>
+                  )}
                 </>
               }
               addressLink={
@@ -1249,6 +1378,46 @@ export default async function BuyerPage({ params, searchParams }: BuyerPageProps
                   ))}
                 </ul>
               )}
+            </section>
+          ) : null}
+
+          {/* Lot E — ses offres déjà faites, chacune avec sa réponse et « Corriger ». */}
+          {(outsideOffers ?? []).length > 0 ? (
+            <section className="flex flex-col gap-2 py-4" data-testid="buyer-outside-offers">
+              <h3 className={subTitle}>Ses offres déjà faites</h3>
+              <p className="text-sm text-zinc-500 stage:text-white/60">{OUTSIDE_OFFER_NOTE}</p>
+              <ul className="flex flex-col gap-1.5">
+                {[...(outsideOffers ?? [])]
+                  .sort((a, b) => b.offeredOn.localeCompare(a.offeredOn))
+                  .map((offer) => (
+                    <li
+                      key={offer.id}
+                      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+                      data-testid="buyer-outside-offer"
+                    >
+                      <span className="font-semibold text-brand-darker stage:text-white">
+                        {offer.itemLabel}
+                      </span>
+                      <span className="text-zinc-600 stage:text-white/70">
+                        · {formatEuro(offer.price)}, faite le {buyerDateLabel(offer.offeredOn)}
+                        {offer.answer === 'pending' ? ' · en attente du vendeur' : ''}
+                      </span>
+                      {offer.answer !== 'pending' && offer.answeredOn ? (
+                        <OfferAnswerBadge
+                          decision={offer.answer}
+                          decidedAt={`${offer.answeredOn}T12:00:00.000Z`}
+                        />
+                      ) : null}
+                      <Link
+                        href={correctOutsideOfferHref(buyer.id, offer.id)}
+                        className={`${link} text-sm`}
+                        data-testid="buyer-outside-offer-correct"
+                      >
+                        Corriger
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
             </section>
           ) : null}
 

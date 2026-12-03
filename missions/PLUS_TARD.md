@@ -491,3 +491,16 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
 - 03/12 · Lot D (Jean-Guy, 03/12) · Une visite déjà confirmée avec un autre acquéreur, sur un mandat
   passé sous compromis (ou vendu, ou terminé), ne porte aucune mention « Sous compromis », ni dans
   « Aujourd'hui » ni sur Visites : le conseiller doit penser à prévenir cet acquéreur.
+- 03/12 · Lot E (relecteur) · Une offre déjà faite, refusée, ne laisse sur la fiche que l'étape
+  « refusée le … » : ni badge en tête (`lastAnswer` ne lit que les offres signées), ni ligne dans
+  « Ses offres d'achat ». Sur Visites, la visite « Offre envisagée » d'où elle vient ne porte pas son
+  badge (M138).
+- 03/12 · Lot E (relecteur) · Une offre en attente sur un bien, puis une nouvelle offre notée
+  acceptée sur le même bien : la première reste « en attente » et son panneau ne part pas (cas rare,
+  aucun vrai dossier).
+- 03/12 · Lot E (relecteur) · Les offres déjà faites se lisent après les offres signées (le faux
+  client des tests ne suit pas deux lectures en parallèle) : un aller-retour de plus sur la fiche, la
+  liste, « Aujourd'hui », le compteur du Live et la veille ; à mesurer avant d'y toucher.
+- 03/12 · Lot E (relecteur) · La spec `offre-deja-faite` arrive à la saisie par la page de l'offre :
+  le bouton plein « Noter une offre déjà faite » de la fiche (« Avec prêt », visite « Offre
+  envisagée ») n'est prouvé que par un test unitaire, la démo n'ayant pas d'acquéreur dans cet état.

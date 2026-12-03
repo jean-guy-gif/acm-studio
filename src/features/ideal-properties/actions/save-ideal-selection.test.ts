@@ -384,6 +384,8 @@ describe('saveIdealSelection : seul un mandat signé sans offre acceptée', () =
       if (table === 'buyers') return { data: { id: BUYER } };
       if (table === 'project_meeting_conclusions') return { data: conclusions };
       if (table === 'buyer_documents') return { data: offers };
+      // Lot E — aucune offre déjà faite (avec le modèle de l'agence).
+      if (table === 'buyer_outside_offers') return { data: [] };
       if (table === 'buyer_selections' && !calls.some((call) => call.method === 'insert'))
         return { data: previousItems.length > 0 ? { id: 'sel-0' } : null };
       if (table === 'buyer_selection_items' && !calls.some((call) => call.method === 'insert'))

@@ -239,7 +239,7 @@ export default async function ProjectPage({ params, searchParams }: ProjectPageP
           ) : null}
           {(offerAnswers ?? []).map((answer) => (
             <OfferAnswerBadge
-              key={answer.documentId}
+              key={answer.documentId ?? answer.outsideId}
               decision={answer.decision}
               decidedAt={answer.decidedAt}
               suffix={answer.buyerName}

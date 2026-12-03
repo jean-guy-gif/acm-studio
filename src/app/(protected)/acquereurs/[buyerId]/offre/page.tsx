@@ -2,7 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { backLink, card, kickerLabel, pageSubtitle, pageTitle } from '@/components/ui/styles';
+import {
+  backLink,
+  btnSecondary,
+  card,
+  kickerLabel,
+  pageSubtitle,
+  pageTitle,
+} from '@/components/ui/styles';
 import { legalIdentityGapsLabel } from '@/features/legal-identity/services/legal-identity';
 import { OfferForm } from '@/features/purchase-offer/components/offer-form';
 import { OfferModeQuestion } from '@/features/purchase-offer/components/offer-mode-question';
@@ -10,6 +17,8 @@ import { OfferSwitchButton } from '@/features/purchase-offer/components/offer-sw
 import { getOfferContext } from '@/features/purchase-offer/queries/get-offer-context';
 import { OFFER_LOAN_BLOCKED, offerGate } from '@/features/purchase-offer/services/offer-gate';
 import { OFFRE_AVEC_PRET_VALIDEE } from '@/features/purchase-offer/services/offer-text';
+import { noteOutsideOfferHref } from '@/features/buyers/services/buyer-journey';
+import { NOTE_OUTSIDE_OFFER_LABEL } from '@/features/outside-offer/types';
 
 export const metadata: Metadata = { title: 'Offre d’achat — ACM Studio' };
 
@@ -58,8 +67,20 @@ export default async function OfferPage({ params, searchParams }: Props) {
       {gate.kind === 'ask' ? (
         <OfferModeQuestion buyerId={context.buyer.id} mode={gate.mode} toVerify={gate.toVerify} />
       ) : gate.kind === 'blocked' ? (
-        <div className={`${card} flex flex-col gap-2 p-5`} data-testid="offer-loan-blocked">
+        <div className={`${card} flex flex-col gap-3 p-5`} data-testid="offer-loan-blocked">
           <p className="text-sm font-semibold text-amber-800">{OFFER_LOAN_BLOCKED}</p>
+          {/* Lot E — l'offre faite avec le modèle de l'agence se note ensuite sur sa fiche. */}
+          <Link
+            href={noteOutsideOfferHref(context.buyer.id)}
+            className={`${btnSecondary} self-start`}
+            data-testid="offer-note-outside"
+          >
+            {NOTE_OUTSIDE_OFFER_LABEL}
+          </Link>
+          <p className="text-sm text-zinc-600 stage:text-white/70">
+            Une fois l’offre faite avec votre modèle, notez-la sur sa fiche&nbsp;: ACM suit la
+            réponse du vendeur, puis la vente.
+          </p>
         </div>
       ) : context.agency == null ? (
         <div className={`${card} flex flex-col gap-2 p-5`} data-testid="offer-gaps">

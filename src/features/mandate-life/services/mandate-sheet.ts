@@ -17,6 +17,7 @@ import type {
   MandateStage,
 } from '@/features/mandate-life/types';
 import { formatEuro, formatPercent, formatRelativeDay, formatRelativeSince } from '@/lib/format';
+import { OUTSIDE_OFFER_NOTE } from '@/features/outside-offer/types';
 
 // Lot C (maquette C0, validée par Jean-Guy le 28/11) — « Son mandat » sur la fiche du dossier,
 // pour le conseiller seul : « Le mandat » (sa fin et sa reconduction tacite, son prix et ses
@@ -196,6 +197,8 @@ export function mandateSheet(input: MandateSheetInput): MandateSheet {
         .filter(Boolean)
         .join(' · '),
       {
+        // Lot E — une offre déjà faite, sans document : la petite ligne le dit (retouche 2).
+        history: offer.outside ? OUTSIDE_OFFER_NOTE : null,
         actions:
           offer.buyerId && offer.documentId
             ? [

@@ -37,7 +37,12 @@ export type BuyerProgressFacts = {
 // créé APRÈS la réponse du vendeur (le geste « Prévenir l'acquéreur » en crée un) ; « notaire » : le
 // lien du notaire existe. Rien d'autre n'est déduit (décision de Jean-Guy, 07/11).
 export type BuyerOfferFacts = {
-  documentId: string;
+  // Lot E — nul pour une offre déjà faite (avec le modèle de l'agence) : aucun document à ouvrir.
+  documentId: string | null;
+  outside?: boolean;
+  // Lot E — le bien d'une offre déjà faite (sa ligne de sélection, son libellé neutre).
+  itemId?: string | null;
+  itemLabel?: string | null;
   signedAt: string;
   validUntil: string | null;
   price: number | null;
@@ -83,7 +88,7 @@ export function latestOfferOf(rows: readonly BuyerDocumentRow[]): BuyerOfferFact
   return offersOf(rows)[0] ?? null;
 }
 
-function offersOf(rows: readonly BuyerDocumentRow[]): BuyerOfferFacts[] {
+export function offersOf(rows: readonly BuyerDocumentRow[]): BuyerOfferFacts[] {
   return rows
     .filter((row) => row.kind === 'purchase_offer')
     .map((row): BuyerOfferFacts => {

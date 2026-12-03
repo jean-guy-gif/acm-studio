@@ -31,6 +31,8 @@ const CLEANED = [
   // visite), leurs visites et leurs liens ; mission 138 — le « Fait » des réponses aux offres.
   'buyer_watch_runs',
   'buyer_offer_follow_ups',
+  // Lot E — les offres déjà faites (avec le modèle de l'agence), qui partent avec leur fiche.
+  'buyer_outside_offers',
   // Mission 139 — les biens écartés pour un acquéreur.
   'buyer_dismissals',
   'buyer_document_acceptances',
@@ -275,6 +277,8 @@ begin
   -- Mission 136 — les passages de la veille des acquéreurs ; mission 137 — les documents signés.
   delete from public.buyer_watch_runs where agency_id = v_agency;
   delete from public.buyer_offer_follow_ups where agency_id = v_agency;
+  -- Lot E — les offres déjà faites (elles partent aussi avec leur fiche).
+  delete from public.buyer_outside_offers where agency_id = v_agency;
   delete from public.buyer_dismissals where agency_id = v_agency;
   delete from public.buyer_document_acceptances where agency_id = v_agency;
   delete from public.buyer_document_links where agency_id = v_agency;
