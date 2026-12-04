@@ -186,6 +186,9 @@ export type StreamEstateFacts = {
   originalPhotos?: string[];
   // Mission 151 (partie B) — les étiquettes de l'annonce, lues pour le classement seulement.
   tags?: string[];
+  // Lot H — les adresses des annonces du bien que l'extension sait relire : un bien lu aussi sur un
+  // portail n'apparaît qu'une fois. Absentes d'une recherche d'avant.
+  listingUrls?: string[];
 };
 
 // Mission 71 — les crans de la recherche Stream Estate, dans l'ordre (décision de Laurent, 06/10) :
@@ -325,6 +328,9 @@ export type RankedSearch = {
   newBuildHeld: number;
   target: number; // cible de candidats (6)
   minimum: number; // plancher en dessous duquel l'écran le dit (3)
+  // Lot H — les biens vus à la fois par Stream Estate et sur un portail, ou sur deux portails :
+  // gardés une fois, comptés ici.
+  duplicatesAcrossSources: number;
 };
 
 export type CompetitorSearchResult =

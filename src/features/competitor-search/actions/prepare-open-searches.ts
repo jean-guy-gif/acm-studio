@@ -13,8 +13,11 @@ import { loadSearchCriteria } from '@/features/competitor-search/queries/load-se
 import { createClient } from '@/lib/supabase/server';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
 
+// Lot H — `skipped` : les portails que la recherche n'ouvre pas encore (commune inconnue chez
+// eux, M150), pour que l'écran le dise en une ligne.
 export type PrepareOpenSearchesResult =
-  { ok: true; city: string; links: FilteredSearchLink[] } | { ok: false; error: string };
+  | { ok: true; city: string; links: FilteredSearchLink[]; skipped: FilteredSearchLink[] }
+  | { ok: false; error: string };
 
 // MISSION 69 — « Ouvrir mes recherches » : les adresses déjà filtrées, depuis le bien vendeur et
 // les identifiants de commune déjà appris (portal_place_ids, lecture pour tout conseiller
@@ -52,9 +55,12 @@ export async function prepareOpenSearches(projectId: string): Promise<PrepareOpe
     }
   }
 
+  const all = buildFilteredSearchUrls(criteria, placeIds);
+  const links = openableSearchLinks(all);
   return {
     ok: true,
     city: criteria.city,
-    links: openableSearchLinks(buildFilteredSearchUrls(criteria, placeIds)),
+    links,
+    skipped: all.filter((link) => !links.includes(link)),
   };
 }

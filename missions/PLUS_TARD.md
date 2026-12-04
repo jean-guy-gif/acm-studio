@@ -528,3 +528,14 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   ne le reconnaît que par son annonce ou son identifiant ; « Chercher encore » sur un résultat V1
   gardé reprend avec des pages V1 : relancer la recherche après la bascule ; sur l'essai, une photo
   de `cdn.stream.estate` sur quatre ne se charge pas (« Photo indisponible ») : à mesurer.
+- 04/12 · Lot H · Figaro Immobilier ne se lit pas par l'extension publiée : ses pages de résultats
+  ne sont pas dans les sites de recherche de l'extension (`SEARCH_HOST_SUFFIXES`), et ACM n'a pas
+  de lecteur de ses cartes ; le lire demande une nouvelle version de l'extension (validation de
+  Google, décision de Jean-Guy) et un lecteur mesuré sur ses pages. « Trouver les biens idéaux »
+  (les portails pour un acquéreur, plusieurs communes, des minimums) est le lot H2. Les onglets
+  des portails restent ouverts après la recherche (l'extension ne sait pas les fermer) et la
+  lecture lit tous les onglets de portail ouverts, ceux d'un autre dossier compris : une carte
+  d'une autre commune est écartée par sa ville, une carte sans ville serait prise pour la commune
+  du dossier (M61). Les biens lus sur les portails ne sont pas gardés : après un rechargement, seul
+  le résultat de Stream Estate revient (M105). Le guide de prise en main ne dit pas encore que la
+  recherche ouvre les portails dans des onglets.
