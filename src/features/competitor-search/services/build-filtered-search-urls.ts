@@ -220,3 +220,99 @@ export function buildFilteredSearchUrls(
     return { portal, label, url, needsPlace: false };
   });
 }
+
+// Lot H2 (Jean-Guy, 04/12) — « Trouver les biens idéaux » ouvre aussi les portails : une recherche
+// par commune de l'acquéreur, avec ce qu'il demande — le type, les pièces et la surface en MINIMUM,
+// le budget plafond (+5 %, M118) en maximum. Bien'ici n'écrit pas « N pièces et plus » dans une
+// forme d'adresse relevée : pas de pièces dans son adresse, ce sont les catégories (M118) qui les
+// jugent ; Maisons et Appartements n'a que des pièces exactes : pas de pièces non plus.
+export type BuyerSearchWants = {
+  kind: 'apartment' | 'house' | null;
+  roomsMin: number | null;
+  surfaceMin: number | null;
+  priceMax: number | null;
+};
+
+export function buildBuyerSearchUrls(
+  commune: { city: string; postalCode: string | null },
+  wants: BuyerSearchWants,
+  placeIds: KnownPlaceIds,
+): FilteredSearchLink[] {
+  const roomsMin =
+    wants.roomsMin != null && wants.roomsMin >= 1 ? Math.round(wants.roomsMin) : null;
+  const surfaceMin =
+    wants.surfaceMin != null && wants.surfaceMin > 0 ? Math.floor(wants.surfaceMin) : null;
+  const priceMax = wants.priceMax != null && wants.priceMax > 0 ? Math.round(wants.priceMax) : null;
+  const criteria = {
+    city: commune.city,
+    postalCode: commune.postalCode,
+  } as CompetitorSearchCriteria;
+  return ORDER.map((portal): FilteredSearchLink => {
+    const label = SEARCH_PORTAL_LABELS[portal];
+    if (portal === 'bienici') {
+      const slug = slugifyCity(commune.city);
+      const postal = commune.postalCode?.trim() ?? '';
+      const place = /^\d{5}$/.test(postal) ? `${slug}-${postal}` : slug;
+      const segments = [`https://www.bienici.com/recherche/achat/${place}`];
+      if (wants.kind != null) segments.push(wants.kind === 'house' ? 'maisonvilla' : 'appartement');
+      return {
+        portal,
+        label,
+        url: withParams(segments.join('/'), [
+          ['prix-max', priceMax],
+          ['surface-min', surfaceMin],
+        ]),
+        needsPlace: false,
+      };
+    }
+    const placeId = placeIds[portal];
+    if (placeId == null) {
+      return { portal, label, url: unfilteredEntry(portal, criteria), needsPlace: true };
+    }
+    const type = (house: string, apartment: string) =>
+      wants.kind === 'house' ? house : wants.kind === 'apartment' ? apartment : null;
+    if (portal === 'seloger') {
+      return {
+        portal,
+        label,
+        url: withParams('https://www.seloger.com/classified-search', [
+          ['distributionTypes', 'Buy'],
+          ['estateTypes', type('House', 'Apartment')],
+          ['locations', placeId],
+          ['numberOfRoomsMin', roomsMin],
+          ['priceMax', priceMax],
+          ['spaceMin', surfaceMin],
+          ['projectTypes', 'Resale'],
+        ]),
+        needsPlace: false,
+      };
+    }
+    if (portal === 'maisons_appartements') {
+      return {
+        portal,
+        label,
+        url: withParams('https://www.maisonsetappartements.fr/views/Search.php', [
+          ['lang', 'fr'],
+          ['TypeAnnonce', 'VEN'],
+          ['TypeBien', type('MAI', 'APP')],
+          ['villes', placeId],
+          ['bdgMax', priceMax],
+          ['surfMin', surfaceMin],
+        ]),
+        needsPlace: false,
+      };
+    }
+    const parts = ['cn-fr-lg-fr', `city_id-${placeId}`, 'type-properties-project_type-properties'];
+    const habitat = type('hab_house-on', 'hab_appartement-on');
+    if (habitat) parts.push(habitat);
+    if (priceMax != null) parts.push(`mx_p-${priceMax}`);
+    if (surfaceMin != null) parts.push(`mn_h_s-${surfaceMin}`);
+    if (roomsMin != null) parts.push(`mn_rooms-${roomsMin}`);
+    return {
+      portal,
+      label,
+      url: `https://www.green-acres.fr/maison-a-vendre?searchQuery=${parts.join('-')}`,
+      needsPlace: false,
+    };
+  });
+}

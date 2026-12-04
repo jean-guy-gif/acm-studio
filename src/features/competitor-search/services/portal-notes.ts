@@ -86,7 +86,8 @@ function placeTokens(url: string): string[] {
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export type SearchScope = {
-  city: string;
+  // La commune du dossier, ou les communes d'un acquéreur (lot H2).
+  cities: readonly string[];
   links: readonly FilteredSearchLink[];
   skipped: readonly FilteredSearchLink[];
 };
@@ -101,17 +102,20 @@ export function inSearchScope(url: string, scope: SearchScope): boolean {
   const portal = portalOfUrl(url);
   if (portal == null) return false;
   if (scope.skipped.some((link) => link.portal === portal)) return true;
-  const link = scope.links.find((candidate) => candidate.portal === portal);
-  if (link == null) return false;
+  const links = scope.links.filter((candidate) => candidate.portal === portal);
+  if (links.length === 0) return false;
   let lower = url.toLowerCase();
   try {
     lower = decodeURIComponent(url).toLowerCase();
   } catch {
     // Une adresse mal encodée se compare telle quelle.
   }
-  if (placeTokens(link.url).some((token) => lower.includes(token.toLowerCase()))) return true;
-  const slug = slugifyCity(scope.city);
-  return slug !== '' && new RegExp(`(^|[/=_-])${escapeRegExp(slug)}([-/_?&]|$)`).test(lower);
+  const tokens = links.flatMap((link) => placeTokens(link.url));
+  if (tokens.some((token) => lower.includes(token.toLowerCase()))) return true;
+  return scope.cities.some((city) => {
+    const slug = slugifyCity(city);
+    return slug !== '' && new RegExp(`(^|[/=_-])${escapeRegExp(slug)}([-/_?&]|$)`).test(lower);
+  });
 }
 
 // À la lecture : un onglet resté sur l'écran d'attente du portail, un onglet illisible, un portail
