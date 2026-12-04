@@ -27,6 +27,7 @@ import {
   SURFACE_FLOOR_SQM,
   WIDEST_SURFACE_TOLERANCE,
 } from '@/features/competitor-search/utils/surface-tolerance';
+import { withoutCrossSourceDuplicates } from '@/features/competitor-search/services/cross-source-duplicates';
 import { isSameStreamEstateProperty } from '@/features/competitor-search/services/stream-estate';
 import {
   NEIGHBOUR_TIER,
@@ -324,7 +325,7 @@ export function rankCandidates(
   // on préfère afficher deux fois que masquer un vrai concurrent. On ne déduplique PAS par la
   // seule URL : chez M&A toutes les cartes partageaient l'adresse ficheAnnonce.php tant que la
   // query était vidée — la clé publiée, elle, reste distincte. Le type reste un filtre dur (M54).
-  const pool: PoolEntry[] = [];
+  const received: PoolEntry[] = [];
   const seen = new Set<string>();
   for (const portal of portals) {
     for (const candidate of portal.candidates) {
@@ -335,7 +336,7 @@ export function rankCandidates(
       // commune, même prix, mêmes pièces, surface à 2 m² près) n'apparaît qu'une fois.
       if (
         portal.portal === STREAM_ESTATE_SOURCE &&
-        pool.some(
+        received.some(
           (entry) =>
             entry.portal === STREAM_ESTATE_SOURCE &&
             isSameStreamEstateProperty(entry.candidate, candidate),
@@ -350,9 +351,13 @@ export function rankCandidates(
         continue;
       }
       seen.add(identity);
-      pool.push({ candidate, portal: portal.portal, portalLabel: portal.label, host });
+      received.push({ candidate, portal: portal.portal, portalLabel: portal.label, host });
     }
   }
+  // Lot H — Stream Estate et les portails lus ensemble : un bien vu par deux sources ne compte
+  // qu'une fois (`cross-source-duplicates.ts`).
+  const { kept: pool, duplicates: duplicatesAcrossSources } =
+    withoutCrossSourceDuplicates(received);
 
   // Le neuf est mis de côté AVANT tout : il ne pèse ni sur le choix du cran, ni sur les comptes.
   const oldPool = pool.filter((entry) => !entry.candidate.isNewBuild);
@@ -510,5 +515,6 @@ export function rankCandidates(
     newBuildHeld: newBuildPool.length - newBuildAdded,
     target: TARGET,
     minimum: MINIMUM,
+    duplicatesAcrossSources,
   };
 }
