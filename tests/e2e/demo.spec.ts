@@ -291,7 +291,8 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
     await test.step('Chercher les concurrents : simulé, sans coût ni portail', async () => {
       await page.goto(`/builder/${projectId}/comparables/find`);
       await expect(page.getByText('Coût maximal : 0,60 € par recherche')).toHaveCount(0);
-      await expect(page.getByText('Ou chercher vous-même sur les portails')).toHaveCount(0);
+      // Lot H — en démonstration, aucun portail : ni la phrase des onglets, ni leur bilan.
+      await expect(page.getByText(/que l’extension ouvre dans des onglets/)).toHaveCount(0);
       await expect(page.getByText(/Installer l’extension/)).toHaveCount(0);
       await page.getByRole('button', { name: 'Chercher les concurrents' }).click();
       const anyRetain = page.getByRole('button', {
@@ -301,6 +302,7 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
         timeout: 90_000,
       });
       await expect(page.getByText(/0 annonce comptée/)).toBeVisible();
+      await expect(page.getByTestId('portals-summary')).toHaveCount(0);
       await expectNoUsageCost(page, 'Chercher les concurrents');
       expect(await page.getByTestId('match-percent').count()).toBeGreaterThanOrEqual(RETAINED);
       // Seuls les premiers de la liste principale sont cochés d'office (un prix hors fourchette ne

@@ -1,3 +1,4 @@
+import { slugifyCity } from '@/features/competitor-search/services/build-portal-search-urls';
 import { detectSearchPortal } from '@/features/competitor-search/services/extract-search-results';
 import type { FilteredSearchLink } from '@/features/competitor-search/services/build-filtered-search-urls';
 import type { SearchPagesRead } from '@/features/competitor-search/services/read-search-pages';
@@ -5,6 +6,7 @@ import {
   SEARCH_PORTAL_LABELS,
   STREAM_ESTATE_SOURCE,
   type RankedCandidate,
+  type SearchPortal,
 } from '@/features/competitor-search/types';
 
 // Lot H (Jean-Guy, 04/12) — ce que « Chercher les concurrents » dit des portails : une ligne par
@@ -17,14 +19,18 @@ const RELIRE = '« Relire les portails »';
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count > 1 ? many : one}`;
 
+const portalOfUrl = (url: string): SearchPortal | null => {
+  try {
+    return detectSearchPortal(new URL(url).hostname);
+  } catch {
+    return null;
+  }
+};
+
 // Le portail d'un onglet de recherche, pour le nommer (« Cliquez une fois sur l'onglet SeLoger »).
 export function tabPortalLabel(tab: { url: string }): string {
-  try {
-    const portal = detectSearchPortal(new URL(tab.url).hostname);
-    return portal ? SEARCH_PORTAL_LABELS[portal] : 'Portail';
-  } catch {
-    return 'Portail';
-  }
+  const portal = portalOfUrl(tab.url);
+  return portal ? SEARCH_PORTAL_LABELS[portal] : 'Portail';
 }
 
 // À l'ouverture : SeLoger la première fois dans une commune (sans filtre, M150), et les portails
@@ -49,46 +55,114 @@ export function openingNotes(
 }
 
 export const TABS_NOT_OPENED = 'Les onglets des portails n’ont pas pu s’ouvrir.';
-export const NO_PORTAL_TAB = `Aucun onglet de ${PORTAL_NAMES} n’est ouvert : relancez « Chercher les concurrents ».`;
+export const NO_PORTAL_TAB = `Aucun onglet de ${PORTAL_NAMES} n’a pu être lu.`;
 export const TABS_NOT_READ = `Les onglets des portails n’ont pas pu être lus — ${RELIRE} pour réessayer.`;
 
-// À la lecture : un onglet resté sur l'écran d'attente du portail, un portail dont la page ne porte
-// aucune annonce. Un portail lu ailleurs dans un autre onglet n'est pas dit vide.
+// Ce qui, dans l'adresse d'une recherche, désigne sa commune chez le portail : SeLoger
+// `locations`, Maisons et Appartements `villes`, Green Acres `city_id-…`.
+function placeTokens(url: string): string[] {
+  try {
+    const parsed = new URL(url);
+    return [
+      parsed.searchParams.get('locations'),
+      parsed.searchParams.get('villes'),
+      /city_id-([a-z0-9_]+)/i.exec(decodeURIComponent(parsed.search))?.[1] ?? null,
+    ].filter((token): token is string => token != null && token !== '');
+  } catch {
+    return [];
+  }
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export type SearchScope = {
+  city: string;
+  links: readonly FilteredSearchLink[];
+  skipped: readonly FilteredSearchLink[];
+};
+
+// Lot H — l'extension lit tous les onglets de portail ouverts, ceux d'un autre dossier compris ; une
+// carte sans ville y serait prise pour la commune du dossier (M61, la provenance). Seuls sont lus
+// les onglets de CETTE recherche : leur adresse porte l'identifiant de la commune chez le portail,
+// ou son nom (Bien'ici, SeLoger la première fois). Un portail dont la commune n'est pas encore
+// connue est lu en entier : la recherche que le conseiller y a faite à la main apprend son
+// identifiant (M69).
+export function inSearchScope(url: string, scope: SearchScope): boolean {
+  const portal = portalOfUrl(url);
+  if (portal == null) return false;
+  if (scope.skipped.some((link) => link.portal === portal)) return true;
+  const link = scope.links.find((candidate) => candidate.portal === portal);
+  if (link == null) return false;
+  let lower = url.toLowerCase();
+  try {
+    lower = decodeURIComponent(url).toLowerCase();
+  } catch {
+    // Une adresse mal encodée se compare telle quelle.
+  }
+  if (placeTokens(link.url).some((token) => lower.includes(token.toLowerCase()))) return true;
+  const slug = slugifyCity(scope.city);
+  return slug !== '' && new RegExp(`(^|[/=_-])${escapeRegExp(slug)}([-/_?&]|$)`).test(lower);
+}
+
+// À la lecture : un onglet resté sur l'écran d'attente du portail, un onglet illisible, un portail
+// dont la page ne porte aucune annonce, un portail ouvert dont aucune page n'a été lue, des onglets
+// d'une autre recherche laissés de côté. Un portail lu dans un autre onglet n'est pas dit vide.
 export function readingNotes(
   pages: readonly { ok: boolean; url: string; reason?: string }[],
   read: Pick<SearchPagesRead, 'counts' | 'emptyUrls'>,
+  options: { opened?: readonly FilteredSearchLink[]; outOfScope?: number } = {},
 ): string[] {
   const notes: string[] = [];
-  const waiting = new Set(
-    pages
-      .filter((page) => !page.ok && page.reason === 'waiting')
-      .map((page) => tabPortalLabel(page)),
-  );
-  for (const label of waiting) {
-    notes.push(
+  const said = new Set(read.counts.map((count) => count.label));
+  const sayOnce = (label: string, text: string) => {
+    if (said.has(label)) return;
+    said.add(label);
+    notes.push(text);
+  };
+  const failed = pages.filter((page) => !page.ok);
+  for (const page of failed.filter((item) => item.reason === 'waiting')) {
+    const label = tabPortalLabel(page);
+    sayOnce(
+      label,
       `${label} : la page est restée sur l’écran d’attente — cliquez une fois sur son onglet, puis ${RELIRE}.`,
     );
   }
-  const readLabels = new Set(read.counts.map((count) => count.label));
-  for (const label of new Set(read.emptyUrls.map((url) => tabPortalLabel({ url })))) {
-    if (!readLabels.has(label) && !waiting.has(label)) {
-      notes.push(`${label} : aucune annonce lue sur la page.`);
-    }
+  for (const page of failed) {
+    const label = tabPortalLabel(page);
+    sayOnce(label, `${label} : l’onglet n’a pas pu être lu — ${RELIRE} pour réessayer.`);
+  }
+  for (const url of read.emptyUrls) {
+    const label = tabPortalLabel({ url });
+    sayOnce(label, `${label} : aucune annonce lue sur la page.`);
+  }
+  for (const link of options.opened ?? []) {
+    sayOnce(link.label, `${link.label} : aucune page lue — ${RELIRE} pour réessayer.`);
+  }
+  const outOfScope = options.outOfScope ?? 0;
+  if (outOfScope > 0) {
+    notes.push(
+      `${plural(outOfScope, 'onglet d’une autre recherche laissé', 'onglets d’une autre recherche laissés')} de côté.`,
+    );
   }
   return notes;
 }
 
 // Le compte commun : « 24 concurrents proposés : 9 de Stream Estate, 15 lus sur les portails ·
-// 3 biens vus deux fois, gardés une fois ».
+// 3 biens vus deux fois, gardés une fois ». Sans Stream Estate (forfait atteint, dossier
+// d'exemple), sans décompte par source.
 export function searchHeadline(
   ranked: readonly Pick<RankedCandidate, 'portal'>[],
   duplicates: number,
+  withStream = true,
 ): string | null {
   if (ranked.length === 0) return null;
   const fromStream = ranked.filter((entry) => entry.portal === STREAM_ESTATE_SOURCE).length;
   const fromPortals = ranked.length - fromStream;
+  const total = plural(ranked.length, 'concurrent proposé', 'concurrents proposés');
   const parts = [
-    `${plural(ranked.length, 'concurrent proposé', 'concurrents proposés')} : ${fromStream} de Stream Estate, ${fromPortals} lu${fromPortals > 1 ? 's' : ''} sur les portails`,
+    withStream
+      ? `${total} : ${fromStream} de Stream Estate, ${fromPortals} lu${fromPortals > 1 ? 's' : ''} sur les portails`
+      : `${total}, lu${ranked.length > 1 ? 's' : ''} sur les portails`,
   ];
   if (duplicates > 0) {
     parts.push(

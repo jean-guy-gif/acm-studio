@@ -40,17 +40,24 @@ export function listingKeysOf(candidate: CompetitorCandidate): string[] {
   return [...keys];
 }
 
-export function sameAcrossSources(a: Entry, b: Entry): boolean {
-  if (a.portal === b.portal) return false;
+function sameListing(a: Entry, b: Entry): boolean {
   const keys = new Set(listingKeysOf(a.candidate));
-  if (listingKeysOf(b.candidate).some((key) => keys.has(key))) return true;
-  // Par ressemblance, un programme neuf n'est jamais le même bien qu'une annonce de l'ancien.
+  return listingKeysOf(b.candidate).some((key) => keys.has(key));
+}
+
+function lookAlike(a: Entry, b: Entry): boolean {
+  // Un programme neuf n'est jamais le même bien qu'une annonce de l'ancien.
   if (a.candidate.isNewBuild !== b.candidate.isNewBuild) return false;
   return isSameStreamEstateProperty(a.candidate, b.candidate);
 }
 
-// Garde chaque bien une fois, dans l'ordre d'arrivée des biens gardés ; dit combien de doublons
-// ont été écartés.
+export function sameAcrossSources(a: Entry, b: Entry): boolean {
+  return a.portal !== b.portal && (sameListing(a, b) || lookAlike(a, b));
+}
+
+// Garde chaque bien une fois ; dit combien de doublons ont été écartés. Par ressemblance, un bien
+// gardé n'absorbe qu'UNE annonce de chaque autre source : deux lots identiques publiés sur Bien'ici
+// et un seul sur SeLoger restent deux biens (relecteur, 04/12).
 export function withoutCrossSourceDuplicates<T extends Entry>(
   entries: readonly T[],
 ): { kept: T[]; duplicates: number } {
@@ -62,14 +69,26 @@ export function withoutCrossSourceDuplicates<T extends Entry>(
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => rank(a.entry.portal) - rank(b.entry.portal) || a.index - b.index);
   const keptIndexes = new Set<number>();
-  const kept: Entry[] = [];
+  const kept: { entry: Entry; absorbed: Set<CandidateSource> }[] = [];
   let duplicates = 0;
   for (const { entry, index } of byPriority) {
-    if (kept.some((other) => sameAcrossSources(other, entry))) {
+    const byListing = kept.find(
+      (other) => other.entry.portal !== entry.portal && sameListing(other.entry, entry),
+    );
+    const twin =
+      byListing ??
+      kept.find(
+        (other) =>
+          other.entry.portal !== entry.portal &&
+          !other.absorbed.has(entry.portal) &&
+          lookAlike(other.entry, entry),
+      );
+    if (twin) {
+      twin.absorbed.add(entry.portal);
       duplicates += 1;
       continue;
     }
-    kept.push(entry);
+    kept.push({ entry, absorbed: new Set() });
     keptIndexes.add(index);
   }
   return { kept: entries.filter((_, index) => keptIndexes.has(index)), duplicates };
