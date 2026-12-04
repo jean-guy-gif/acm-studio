@@ -24,7 +24,11 @@ import {
   socleKicker,
   socleStepLink,
 } from '@/components/ui/styles';
-import { pingExtension } from '@/features/browser-extension/client';
+import {
+  openSearchTabsViaExtension,
+  pingExtension,
+  readSearchTabsViaExtension,
+} from '@/features/browser-extension/client';
 import { missingExtensionIssue } from '@/features/browser-extension/extension-issue';
 import {
   ExtensionRequiredNotice,
@@ -32,6 +36,27 @@ import {
 } from '@/features/browser-extension/extension-required-notice';
 import { listingPayload } from '@/features/competitor-search/services/listing-payload';
 import { runPaidSearch } from '@/features/competitor-search/services/paid-search-guard';
+import { detectSearchPortal } from '@/features/competitor-search/services/extract-search-results';
+import {
+  inSearchScope,
+  NO_PORTAL_TAB,
+  PORTAL_NAMES,
+  readingNotes,
+  TABS_NOT_OPENED,
+  TABS_NOT_READ,
+  type SearchScope,
+} from '@/features/competitor-search/services/portal-notes';
+import {
+  describeReadCounts,
+  readSearchPages,
+} from '@/features/competitor-search/services/read-search-pages';
+import { showsNotFoundPage } from '@/features/competitor-search/services/withdrawn-proof';
+import {
+  SEARCH_PORTAL_LABELS,
+  STREAM_ESTATE_LABEL,
+  type CompetitorCandidate,
+  type PortalSearchResult,
+} from '@/features/competitor-search/types';
 import { readPageViaExtension } from '@/features/competitor-search/services/read-page-via-extension';
 import { resumeMemory } from '@/features/competitor-search/services/stream-estate-summary';
 import { useDemoMode } from '@/features/demo/components/demo-mode-provider';
@@ -54,6 +79,11 @@ import {
 } from '@/features/buyers/services/seen-properties';
 import { DeckCardView, DeckHeader } from '@/features/ideal-properties/components/ideal-deck';
 import { importIdealListing } from '@/features/ideal-properties/actions/import-ideal-listing';
+import {
+  categorizeIdealPortals,
+  prepareBuyerPortalSearches,
+  rememberBuyerPortalPlaces,
+} from '@/features/ideal-properties/actions/buyer-portals';
 import { saveIdealSelection } from '@/features/ideal-properties/actions/save-ideal-selection';
 import {
   searchIdealProperties,
@@ -63,6 +93,7 @@ import {
   excludedLine,
   toVerifyLabels,
   type CategorizedCandidate,
+  type IdealCategorization,
 } from '@/features/ideal-properties/services/categorize-ideal';
 import {
   agencyDeckCard,
@@ -118,7 +149,6 @@ import {
   sheetFromCandidate,
 } from '@/features/property-sheet/services/property-sheet';
 import { sheetFactsFromSelectionListing } from '@/features/property-sheet/services/sheet-sources';
-import type { CompetitorCandidate } from '@/features/competitor-search/types';
 import { nameFromBuyer } from '@/features/visit-voucher/services/buyer-name';
 import { formatEuro } from '@/lib/format';
 import { displayPhotoUrl } from '@/lib/photo-url';
@@ -149,6 +179,49 @@ export const MARKET_BUTTON = 'Trouver sur le marché';
 export const RETAIN_BUTTON = 'Retenir la sélection';
 
 type Market = IdealSearchResult & { ok: true };
+
+// Lot H2 — d'un bien de Stream Estate, les seuls champs qui le reconnaissent sur un portail : ni
+// texte, ni photos ne repartent vers le serveur (correctif d'import du 12/10).
+function dedupFields(candidate: CompetitorCandidate): CompetitorCandidate {
+  return {
+    key: candidate.key,
+    url: candidate.url,
+    title: null,
+    price: candidate.price,
+    surfaceArea: candidate.surfaceArea,
+    roomsCount: candidate.roomsCount,
+    propertyType: candidate.propertyType,
+    pricePerSqm: null,
+    landArea: candidate.landArea,
+    city: candidate.city,
+    photoUrls: [],
+    isNewBuild: candidate.isNewBuild,
+    ...(candidate.streamEstate
+      ? {
+          streamEstate: {
+            propertyId: candidate.streamEstate.propertyId,
+            originSite: candidate.streamEstate.originSite,
+            onlineSince: null,
+            lastSeenAt: null,
+            priceDrops: [],
+            inseeCode: candidate.streamEstate.inseeCode ?? null,
+            listingUrls: candidate.streamEstate.listingUrls ?? [],
+          },
+        }
+      : {}),
+  };
+}
+
+// Lot H2 — d'où vient un bien du marché : Stream Estate, ou le portail lu par l'extension.
+function sourceOf(candidate: CompetitorCandidate): string {
+  if (candidate.streamEstate) return STREAM_ESTATE_LABEL;
+  try {
+    const portal = detectSearchPortal(new URL(candidate.url).hostname);
+    return portal ? SEARCH_PORTAL_LABELS[portal] : STREAM_ESTATE_LABEL;
+  } catch {
+    return STREAM_ESTATE_LABEL;
+  }
+}
 
 const keyOf = selectionKey;
 
@@ -300,6 +373,19 @@ export function IdealPropertiesPanel({
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [searching, setSearching] = useState(false);
+  // Lot H2 (Jean-Guy, 04/12) — le même bouton que les concurrents : Stream Estate et les portails
+  // lus par l'extension. Les biens lus sur les portails, rangés au serveur dans les catégories de
+  // la fiche, rejoignent ceux de Stream Estate ; chaque bien une fois.
+  const [searchingAll, setSearchingAll] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [portalMarket, setPortalMarket] = useState<{
+    categorized: IdealCategorization;
+    duplicates: number;
+    seenOn: string;
+  } | null>(null);
+  const [portalsSearched, setPortalsSearched] = useState(false);
+  const [portalNotes, setPortalNotes] = useState<string[]>([]);
+  const [readSummary, setReadSummary] = useState<string[]>([]);
   const [market, setMarket] = useState<Market | null>(null);
   // Mission 151 (partie B) — le classement reçu avec la recherche : son état (complet ou
   // simplifié, et pourquoi) et, par bien, ses raisons.
@@ -430,10 +516,14 @@ export function IdealPropertiesPanel({
 
   const detect = demo ? async () => ({ available: true }) : () => pingExtension();
 
-  const search = async (more: boolean) => {
+  // Lot H2 — `withinSearch` : appelé par « Chercher », qui a déjà préparé l'écran (ce que
+  // l'ouverture des portails a dit reste affiché).
+  const search = async (more: boolean, withinSearch = false): Promise<Market | null> => {
     setConfirming(false);
-    setError(null);
-    setExtensionIssue(null);
+    if (!withinSearch) {
+      setError(null);
+      setExtensionIssue(null);
+    }
     setSearching(true);
     try {
       const resume =
@@ -448,12 +538,12 @@ export function IdealPropertiesPanel({
       );
       if (!outcome.ran) {
         setExtensionIssue(missingExtensionIssue());
-        return;
+        return null;
       }
       const result = outcome.result;
       if (!result.ok) {
         setError(result.error);
-        return;
+        return null;
       }
       absorbRanking(result.ranking, more);
       if (more && market) {
@@ -495,11 +585,188 @@ export function IdealPropertiesPanel({
           },
         };
         setMarket(merged);
-      } else {
-        setMarket(result);
+        return merged;
       }
+      setMarket(result);
+      return result;
     } finally {
       setSearching(false);
+    }
+  };
+
+  // Lot H2 — les recherches des portails pour ses communes, ouvertes dans des onglets VISIBLES à
+  // côté d'ACM (le robots.txt de SeLoger, M50, M69) ; ce qui n'est pas ouvert est dit en une ligne.
+  type Opening = { opened: boolean; notes: string[]; scope: SearchScope | null };
+  const openBuyerPortalTabs = async (): Promise<Opening> => {
+    const prep = await prepareBuyerPortalSearches(buyerId);
+    if (!prep.ok) return { opened: false, notes: [prep.error], scope: null };
+    const scope: SearchScope = { cities: prep.cities, links: prep.links, skipped: prep.skipped };
+    if (prep.links.length === 0) return { opened: false, notes: prep.notes, scope };
+    const opened = await openSearchTabsViaExtension(prep.links.map((link) => link.url));
+    if (!opened.ok) {
+      if (opened.reason === 'outdated') setExtensionIssue('outdated');
+      return { opened: false, notes: [...prep.notes, TABS_NOT_OPENED], scope };
+    }
+    return { opened: true, notes: prep.notes, scope };
+  };
+
+  // Les onglets de ses communes, lus d'un coup ; les cartes rangées au serveur dans les catégories
+  // de la fiche, sans celles qui doublent Stream Estate ou une autre carte.
+  // Les cartes lues, gardées pour les ranger de nouveau quand « Chercher encore » ajoute des biens
+  // de Stream Estate (chaque bien une fois, lot H).
+  const portalReadRef = useRef<
+    Pick<PortalSearchResult, 'portal' | 'label' | 'candidates'>[] | null
+  >(null);
+  // Au serveur, les cartes rangées dans les catégories de la fiche, sans celles qui doublent un bien
+  // de Stream Estate ; de Stream Estate ne partent que les champs qui reconnaissent un même bien.
+  const rangePortals = async (
+    stream: Market | null,
+  ): Promise<{ ok: true; categorized: IdealCategorization } | { ok: false; error: string }> => {
+    const portals = portalReadRef.current;
+    if (portals == null) return { ok: false, error: TABS_NOT_READ };
+    const ranged = await categorizeIdealPortals(
+      buyerId,
+      (stream?.portal.candidates ?? []).map(dedupFields),
+      portals,
+    ).catch(() => ({ ok: false as const, error: TABS_NOT_READ }));
+    if (!ranged.ok) return ranged;
+    setPortalMarket({
+      categorized: ranged.categorized,
+      duplicates: ranged.duplicates,
+      seenOn: ranged.seenOn,
+    });
+    return { ok: true, categorized: ranged.categorized };
+  };
+
+  const readBuyerPortals = async (
+    opening: Opening & { scope: SearchScope },
+    stream: Market | null,
+  ) => {
+    const notes = [...opening.notes];
+    setReadSummary([]);
+    setReading(true);
+    try {
+      const result = await readSearchTabsViaExtension();
+      if (!result.ok) {
+        if (result.reason === 'outdated') setExtensionIssue('outdated');
+        else notes.push(result.reason === 'none' ? NO_PORTAL_TAB : TABS_NOT_READ);
+        return;
+      }
+      const inScope = result.pages.filter((page) =>
+        inSearchScope(page.ok ? page.finalUrl : page.url, opening.scope),
+      );
+      const pages = inScope.flatMap((page) =>
+        page.ok ? [{ html: page.html, url: page.finalUrl }] : [],
+      );
+      const read = readSearchPages(pages);
+      const empty = new Set(read.emptyUrls);
+      notes.push(
+        ...readingNotes(inScope, read, {
+          opened: opening.scope.links,
+          outOfScope: result.pages.length - inScope.length,
+          errorUrls: pages
+            .filter((page) => empty.has(page.url) && showsNotFoundPage(page.html))
+            .map((page) => page.url),
+          forBuyer: true,
+        }),
+      );
+      portalReadRef.current = read.portals.map(({ portal, label, candidates }) => ({
+        portal,
+        label,
+        candidates,
+      }));
+      const ranged = await rangePortals(stream);
+      if (!ranged.ok) {
+        notes.push(ranged.error);
+        return;
+      }
+      const kept = IDEAL_CATEGORIES.flatMap((category) =>
+        ranged.categorized.byCategory[category].flatMap((entry) => {
+          try {
+            const portal = detectSearchPortal(new URL(entry.candidate.url).hostname);
+            return portal ? [{ portal }] : [];
+          } catch {
+            return [];
+          }
+        }),
+      );
+      setReadSummary(describeReadCounts(read.counts, kept, 'rangée'));
+      void rememberBuyerPortalPlaces(buyerId, read.learnInput).catch(() => undefined);
+    } finally {
+      setPortalNotes(notes);
+      setPortalsSearched(true);
+      setReading(false);
+    }
+  };
+
+  // « Chercher » : les onglets s'ouvrent d'abord (ils se construisent pendant que Stream Estate
+  // répond), puis ils sont lus. En démonstration, Stream Estate seul (simulé, M114).
+  const searchAll = async () => {
+    setConfirming(false);
+    setError(null);
+    setExtensionIssue(null);
+    setPortalNotes([]);
+    setReadSummary([]);
+    setPortalsSearched(false);
+    setPortalMarket(null);
+    setSearchingAll(true);
+    try {
+      const ping = await detect();
+      if (!ping.available) {
+        setExtensionIssue(missingExtensionIssue());
+        return;
+      }
+      // Stream Estate et l'ouverture des onglets partent ensemble : la recherche des communes au
+      // référentiel ne retient pas Stream Estate.
+      const [opening, stream] = await Promise.all([
+        demo
+          ? Promise.resolve(null)
+          : openBuyerPortalTabs().catch((): Opening => ({
+              opened: false,
+              notes: [TABS_NOT_OPENED],
+              scope: null,
+            })),
+        search(false, true).catch(() => {
+          setError('La recherche du marché a échoué. Réessayez.');
+          return null;
+        }),
+      ]);
+      if (opening?.opened && opening.scope) {
+        await readBuyerPortals({ ...opening, scope: opening.scope }, stream);
+      } else if (opening) {
+        setPortalNotes(opening.notes);
+        setPortalsSearched(true);
+      }
+    } finally {
+      setSearchingAll(false);
+    }
+  };
+
+  // « Relire les portails » : rouvre ce qui manque (l'extension ne duplique pas un onglet ouvert),
+  // puis relit ; Stream Estate ne repart pas.
+  const rereadBuyerPortals = async () => {
+    setError(null);
+    setExtensionIssue(null);
+    setPortalNotes([]);
+    setReading(true);
+    try {
+      const ping = await detect();
+      if (!ping.available) {
+        setExtensionIssue(missingExtensionIssue());
+        return;
+      }
+      const opening = await openBuyerPortalTabs().catch((): Opening => ({
+        opened: false,
+        notes: [TABS_NOT_OPENED],
+        scope: null,
+      }));
+      if (opening.scope == null) {
+        setPortalNotes(opening.notes);
+        return;
+      }
+      await readBuyerPortals({ ...opening, scope: opening.scope }, market);
+    } finally {
+      setReading(false);
     }
   };
 
@@ -545,7 +812,7 @@ export function IdealPropertiesPanel({
       const result = await saveIdealSelection(
         buyerId,
         [...selected.values()],
-        market?.seenOn ?? null,
+        marketSeenOn || null,
       ).catch(() => ({
         ok: false as const,
         error: 'La sélection n’a pas pu être enregistrée. Réessayez.',
@@ -689,13 +956,29 @@ export function IdealPropertiesPanel({
   // Un bien de la veille, déjà en tête, ne se répète pas dans les annonces du marché, même rendu
   // sous une autre annonce (`notRepeatedFrom`).
   const afterWatch = notRepeatedFrom(watchEntries.map((entry) => entry.candidate));
+  // Lot H2 — le marché d'une catégorie : Stream Estate et les portails ensemble, rangés comme
+  // « Chercher encore » les range (ce qui compte pour eux, puis le %, puis le prix).
+  const marketEntries = (category: IdealCategory): CategorizedCandidate[] => {
+    const fromStream = market?.categorized.byCategory[category] ?? [];
+    const fromPortals = portalMarket?.categorized.byCategory[category] ?? [];
+    if (fromPortals.length === 0) return fromStream;
+    return orderBySoftScore(
+      [...fromStream, ...fromPortals].sort(
+        (a, b) =>
+          (b.percent ?? -1) - (a.percent ?? -1) ||
+          (a.candidate.price ?? Number.MAX_SAFE_INTEGER) -
+            (b.candidate.price ?? Number.MAX_SAFE_INTEGER),
+      ),
+      (entry) => scoreOf(entry.candidate.url),
+    );
+  };
+  // Le jour de la recherche : « affiché le », jamais « disponible » (M118).
+  const marketSeenOn = market?.seenOn ?? portalMarket?.seenOn ?? '';
   // Les annonces du marché (la veille et la recherche, chacune une fois) qu'il a déjà vues.
   const marketSeen = new Map<string, SeenReason>();
   for (const entry of [
     ...(watch?.entries ?? []),
-    ...(market
-      ? IDEAL_CATEGORIES.flatMap((category) => market.categorized.byCategory[category])
-      : []),
+    ...IDEAL_CATEGORIES.flatMap((category) => marketEntries(category)),
   ]) {
     const reason = marketOpen(entry) ? marketSeenReason(entry) : undefined;
     if (reason) marketSeen.set(marketBienId(entry.candidate), reason);
@@ -722,11 +1005,7 @@ export function IdealPropertiesPanel({
     ({ group }) => group,
   );
   const marketShown = (category: IdealCategory): CategorizedCandidate[] =>
-    market
-      ? market.categorized.byCategory[category].filter(
-          (entry) => showMarket(entry) && afterWatch(entry.candidate),
-        )
-      : [];
+    marketEntries(category).filter((entry) => showMarket(entry) && afterWatch(entry.candidate));
   // La raison du rang d'une annonce, en une ligne, pour sa fiche complète.
   const marketRankLine = (entry: CategorizedCandidate): string =>
     [
@@ -785,9 +1064,9 @@ export function IdealPropertiesPanel({
   const allDeckEntries: DeckEntry[] = [
     ...watchDeckEntries,
     ...agencyRanked.map(({ item: { hit } }) => agencyDeckEntry(hit)),
-    ...(market
+    ...(market || portalMarket
       ? IDEAL_CATEGORIES.flatMap((category) =>
-          marketShown(category).map((entry) => marketDeckEntry(entry, market.seenOn)),
+          marketShown(category).map((entry) => marketDeckEntry(entry, marketSeenOn)),
         )
       : []),
   ];
@@ -913,6 +1192,8 @@ export function IdealPropertiesPanel({
             {[
               entry.candidate.price != null ? formatEuro(entry.candidate.price) : null,
               seenOnLabel(seenOn),
+              // Lot H2 — d'où vient le bien : Stream Estate ou le portail lu.
+              sourceOf(entry.candidate),
               entry.criteriaTotal > 0
                 ? `${entry.criteriaOk} critère${entry.criteriaOk > 1 ? 's' : ''} sur ${entry.criteriaTotal}`
                 : null,
@@ -1528,7 +1809,7 @@ export function IdealPropertiesPanel({
           </p>
         </div>
         {budgetWarning ? <p className={hintText}>{budgetWarning}</p> : null}
-        {marketSeenLine && market == null ? (
+        {marketSeenLine && market == null && portalMarket == null ? (
           <p className={hintText} data-testid="ideal-market-seen">
             {marketSeenLine}
           </p>
@@ -1565,100 +1846,178 @@ export function IdealPropertiesPanel({
               Modifier la fiche
             </Link>
           </p>
-        ) : market == null ? (
-          confirming ? (
-            <div
-              data-testid="ideal-paid-confirm"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 stage:border-amber-400/30 stage:bg-amber-500/10 stage:text-amber-200"
-            >
-              <span>{PAID_MARKET_WARNING}</span>
-              <button type="button" className={btnSecondary} onClick={() => void search(false)}>
-                Lancer la recherche
-              </button>
-              <button
-                type="button"
-                className={`${link} text-xs`}
-                onClick={() => setConfirming(false)}
-              >
-                Annuler
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={searching || seenUnread}
-                onClick={() => setConfirming(true)}
-              >
-                {searching ? 'Recherche…' : MARKET_BUTTON}
-              </button>
-            </div>
-          )
         ) : (
           <>
-            <p
-              className="text-sm text-zinc-700 stage:text-white/80"
-              data-testid="ideal-market-summary"
-            >
-              {market.portal.candidates.length} bien{market.portal.candidates.length > 1 ? 's' : ''}{' '}
-              reçu
-              {market.portal.candidates.length > 1 ? 's' : ''} sur {market.communes.join(', ')} ·{' '}
-              {market.billed} annonce{market.billed > 1 ? 's' : ''} comptée
-              {market.billed > 1 ? 's' : ''}
-              {excludedLine(market.categorized.excluded)
-                ? ` · ${excludedLine(market.categorized.excluded)}`
-                : ''}
-            </p>
-            {/* Lancement, mission 3 (suite, 25/11) — sous le compteur de la recherche : les biens
-                retirés parce qu'il les a déjà vus. */}
-            {marketSeenLine ? (
-              <p
-                className="text-sm font-semibold text-zinc-700 stage:text-white/80"
-                data-testid="ideal-market-seen"
-              >
-                {marketSeenLine}
-              </p>
-            ) : null}
-            {IDEAL_CATEGORIES.map((category) => {
-              const entries = marketShown(category);
-              return (
+            {market == null ? (
+              confirming ? (
                 <div
-                  key={category}
-                  className="flex flex-col gap-2"
-                  data-testid={`ideal-category-${category}`}
+                  data-testid="ideal-paid-confirm"
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 stage:border-amber-400/30 stage:bg-amber-500/10 stage:text-amber-200"
                 >
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="font-title text-base font-semibold text-zinc-900 stage:text-white">
-                      {IDEAL_CATEGORY_LABELS[category]}
-                    </h3>
-                    <span className={badgeBrand}>{entries.length}</span>
-                    <span className={hintText}>{IDEAL_CATEGORY_HINTS[category]}</span>
-                  </div>
-                  {entries.length === 0 ? (
-                    <p className="text-xs text-zinc-500 stage:text-white/50">
-                      Aucun bien dans cette catégorie.
+                  <span>{PAID_MARKET_WARNING}</span>
+                  <button type="button" className={btnSecondary} onClick={() => void searchAll()}>
+                    Lancer la recherche
+                  </button>
+                  <button
+                    type="button"
+                    className={`${link} text-xs`}
+                    onClick={() => setConfirming(false)}
+                  >
+                    Annuler
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    disabled={searching || searchingAll || seenUnread}
+                    onClick={() => setConfirming(true)}
+                  >
+                    {searching || searchingAll ? 'Recherche…' : MARKET_BUTTON}
+                  </button>
+                  {demo ? null : (
+                    <p className={`${hintText} w-full`} data-testid="ideal-portals-hint">
+                      Stream Estate, puis vos portails ({PORTAL_NAMES}), que l’extension ouvre dans
+                      des onglets à côté d’ACM.
                     </p>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {entries.map((entry, index) => hitRow(entry, market.seenOn, index + 1))}
-                    </ul>
                   )}
                 </div>
-              );
-            })}
-            {market.stop === 'cap' && market.cursor ? (
-              <button
-                type="button"
-                className={`${btnSecondary} self-start`}
-                disabled={searching}
-                onClick={() => void search(true)}
-              >
-                {searching ? 'Recherche…' : 'Chercher encore (20 annonces)'}
-              </button>
+              )
+            ) : null}
+            {market || portalMarket ? (
+              <>
+                {market ? (
+                  <p
+                    className="text-sm text-zinc-700 stage:text-white/80"
+                    data-testid="ideal-market-summary"
+                  >
+                    {market.portal.candidates.length} bien
+                    {market.portal.candidates.length > 1 ? 's' : ''} reçu
+                    {market.portal.candidates.length > 1 ? 's' : ''} sur{' '}
+                    {market.communes.join(', ')} · {market.billed} annonce
+                    {market.billed > 1 ? 's' : ''} comptée
+                    {market.billed > 1 ? 's' : ''}
+                    {excludedLine(market.categorized.excluded)
+                      ? ` · ${excludedLine(market.categorized.excluded)}`
+                      : ''}
+                  </p>
+                ) : null}
+                {/* Lancement, mission 3 (suite, 25/11) — sous le compteur de la recherche : les biens
+                retirés parce qu'il les a déjà vus. */}
+                {marketSeenLine ? (
+                  <p
+                    className="text-sm font-semibold text-zinc-700 stage:text-white/80"
+                    data-testid="ideal-market-seen"
+                  >
+                    {marketSeenLine}
+                  </p>
+                ) : null}
+                {IDEAL_CATEGORIES.map((category) => {
+                  const entries = marketShown(category);
+                  return (
+                    <div
+                      key={category}
+                      className="flex flex-col gap-2"
+                      data-testid={`ideal-category-${category}`}
+                    >
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="font-title text-base font-semibold text-zinc-900 stage:text-white">
+                          {IDEAL_CATEGORY_LABELS[category]}
+                        </h3>
+                        <span className={badgeBrand}>{entries.length}</span>
+                        <span className={hintText}>{IDEAL_CATEGORY_HINTS[category]}</span>
+                      </div>
+                      {entries.length === 0 ? (
+                        <p className="text-xs text-zinc-500 stage:text-white/50">
+                          Aucun bien dans cette catégorie.
+                        </p>
+                      ) : (
+                        <ul className="flex flex-col gap-2">
+                          {entries.map((entry, index) => hitRow(entry, marketSeenOn, index + 1))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+                {market?.stop === 'cap' && market.cursor ? (
+                  <button
+                    type="button"
+                    className={`${btnSecondary} self-start`}
+                    disabled={searching || searchingAll || reading}
+                    onClick={() =>
+                      void (async () => {
+                        const more = await search(true);
+                        if (more && portalReadRef.current) {
+                          const ranged = await rangePortals(more);
+                          if (!ranged.ok) setPortalNotes((notes) => [...notes, ranged.error]);
+                        }
+                      })()
+                    }
+                  >
+                    {searching ? 'Recherche…' : 'Chercher encore (20 annonces)'}
+                  </button>
+                ) : null}
+              </>
             ) : null}
           </>
         )}
+        {/* Lot H2 — les portails en une carte : le compte, ce qui a été lu par portail, une ligne
+                par portail qui ne s'est pas ouvert ou pas lu, et la relecture des onglets. */}
+        {portalsSearched ? (
+          <div
+            className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-3.5 stage:border-white/10"
+            data-testid="ideal-portals-summary"
+          >
+            <span className="font-title text-sm font-semibold text-zinc-800 stage:text-white">
+              Vos portails
+            </span>
+            {portalMarket ? (
+              <p className="text-sm font-medium text-zinc-800 stage:text-white">
+                {(() => {
+                  const fromPortals = IDEAL_CATEGORIES.reduce(
+                    (total, category) =>
+                      total + portalMarket.categorized.byCategory[category].length,
+                    0,
+                  );
+                  const parts = [
+                    `${fromPortals} bien${fromPortals > 1 ? 's' : ''} lu${fromPortals > 1 ? 's' : ''} sur les portails${market ? `, rangé${fromPortals > 1 ? 's' : ''} avec ceux de Stream Estate` : ''}`,
+                  ];
+                  if (portalMarket.duplicates > 0) {
+                    parts.push(
+                      `${portalMarket.duplicates} bien${portalMarket.duplicates > 1 ? 's' : ''} vu${portalMarket.duplicates > 1 ? 's' : ''} deux fois, gardé${portalMarket.duplicates > 1 ? 's' : ''} une fois`,
+                    );
+                  }
+                  const excluded = excludedLine(portalMarket.categorized.excluded);
+                  if (excluded) parts.push(excluded);
+                  return parts.join(' · ');
+                })()}
+              </p>
+            ) : null}
+            {readSummary.map((line) => (
+              <p key={line} className={hintText}>
+                {line}
+              </p>
+            ))}
+            {portalNotes.map((line) => (
+              <p key={line} className="text-sm text-amber-700 stage:text-amber-300">
+                {line}
+              </p>
+            ))}
+            <p className={hintText}>
+              <button
+                type="button"
+                onClick={() => void rereadBuyerPortals()}
+                disabled={reading || searching || searchingAll}
+                className={`${link} font-semibold underline`}
+              >
+                {reading ? 'Lecture en cours…' : 'Relire les portails'}
+              </button>{' '}
+              · ne compte pas dans le forfait · les onglets restent ouverts, fermez-les quand vous
+              voulez
+            </p>
+          </div>
+        ) : null}
       </section>
 
       {/* Lancement, mission 3 (suite, Jean-Guy, 25/11) — « Déjà vus avec lui » : à part, chaque bien

@@ -538,3 +538,11 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   connue (lu en entier, pour l'apprendre, M69). Les biens lus sur les portails ne sont pas gardés : après un rechargement, seul
   le résultat de Stream Estate revient (M105). Le guide de prise en main ne dit pas encore que la
   recherche ouvre les portails dans des onglets.
+- 04/12 · Lot H2 (relecteur) · Côté acquéreur : une carte de portail qui est le même bien qu'un bien
+  de « Nouveau cette semaine », publié sous une autre annonce, n'est pas reconnue (`notRepeatedFrom`
+  compare l'annonce seule, Lancement 3 suite ; le lot H fond les sources par ressemblance) — à
+  trancher. Une carte de portail sans ville est jugée « commune inconnue » (« À explorer » quand les
+  communes sont ★) alors que l'onglet porte la commune (M61). Pas de portail pour les noms d'usage de
+  M86 (Juan-les-Pins, Golfe-Juan…) ni pour un arrondissement de Paris, Lyon ou Marseille ; le premier
+  code postal d'une commune qui en a plusieurs est celui qu'ouvre Bien'ici (à vérifier sur Cannes).
+  Bien'ici sans pièces dans l'adresse : sa forme « N pièces et plus » n'est pas relevée.
