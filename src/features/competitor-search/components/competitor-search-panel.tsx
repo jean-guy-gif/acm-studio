@@ -589,7 +589,7 @@ export function CompetitorSearchPanel({
         rankedCount: rank.ranked.length,
         newBuildAdded: rank.ranked.filter((entry) => entry.newBuildComplement).length,
         newBuildHeld: rank.newBuildHeld,
-        duplicates: rank.duplicatesAcrossSources,
+        duplicates: rank.duplicatesMerged,
       });
       setLearnedNotes(rank.learnedNotes);
       setSector(rank.sector);
@@ -1711,16 +1711,31 @@ export function CompetitorSearchPanel({
         </section>
       ) : null}
 
-      {portals
-        ? portals.map((portal) => (
-            <PortalBlock
-              key={portal.portal}
-              portal={portal}
-              onImport={importFromPortal}
-              pending={busy}
-            />
-          ))
-        : null}
+      {/* Lot H (Jean-Guy, 04/12) — le conseiller ne voit que les concurrents proposés ; tout ce qui a
+          été lu, source par source (biens hors critères compris), reste derrière un pli fermé. */}
+      {portals && portals.some((portal) => portal.candidates.length > 0) ? (
+        <details className={`${card} p-4`} data-testid="all-read">
+          <summary className="cursor-pointer font-title text-sm font-semibold text-zinc-800 stage:text-white">
+            Voir tout ce qui a été lu (
+            {plural(
+              portals.reduce((total, portal) => total + portal.candidates.length, 0),
+              'annonce',
+              'annonces',
+            )}
+            )
+          </summary>
+          <div className="mt-4 flex flex-col gap-4">
+            {portals.map((portal) => (
+              <PortalBlock
+                key={portal.portal}
+                portal={portal}
+                onImport={importFromPortal}
+                pending={busy}
+              />
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }

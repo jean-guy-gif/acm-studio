@@ -178,11 +178,14 @@ describe('Mission 70 — le terrain est un critère secondaire d’ordre', () =>
       advisorPriceMin: 400000,
       advisorPriceMax: 500000,
     };
+    // Lot H — chaque carte a son prix : trois annonces identiques d'un même portail n'en feraient
+    // qu'une (Jean-Guy, 04/12) ; l'écart d'un euro ne change pas l'ordre.
+    let euros = 0;
     const card = (key: string, landArea: number | null): CompetitorCandidate => ({
       key,
       url: `https://www.seloger.com/annonces/${key}.htm`,
       title: 'Appartement à vendre - Nice',
-      price: 450000,
+      price: 450000 + euros++,
       surfaceArea: 80,
       roomsCount: 4,
       propertyType: 'apartment',

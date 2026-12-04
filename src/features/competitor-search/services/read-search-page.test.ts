@@ -63,9 +63,13 @@ const tight = (portal: SearchPortal) =>
   rank(portal).ranked.filter((entry) => !entry.loosenedSurface && !entry.loosenedRooms);
 
 describe('readSearchPage — pages de résultats filtrées par le conseiller (fixtures réelles)', () => {
+  // Lot H (Jean-Guy, 04/12) — deux annonces identiques à l'écran d'un même portail (même prix,
+  // mêmes pièces, même surface au m², même commune) ne font qu'une carte : 5 sur SeLoger
+  // (23 → 18 ; 450 000 € pour 81,7 et 82 m², 472 000 € pour 76,2 m² deux fois…), 3 sur Bien'ici
+  // (19 → 16 : le même 4 pièces publié par deux agences).
   it.each([
-    ['seloger', 30, 0, 0, 23],
-    ['bienici', 26, 2, 1, 19],
+    ['seloger', 30, 0, 0, 18],
+    ['bienici', 26, 2, 1, 16],
     ['green_acres', 24, 2, 0, 5],
     ['maisons_appartements', 15, 0, 0, 11],
   ] as const)(

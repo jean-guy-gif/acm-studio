@@ -27,7 +27,7 @@ import {
   SURFACE_FLOOR_SQM,
   WIDEST_SURFACE_TOLERANCE,
 } from '@/features/competitor-search/utils/surface-tolerance';
-import { withoutCrossSourceDuplicates } from '@/features/competitor-search/services/cross-source-duplicates';
+import { withoutDuplicateListings } from '@/features/competitor-search/services/duplicate-listings';
 import { isSameStreamEstateProperty } from '@/features/competitor-search/services/stream-estate';
 import {
   NEIGHBOUR_TIER,
@@ -320,13 +320,13 @@ export function rankCandidates(
   const prices = priceBounds(criteria);
 
   // Rassembler les candidats, en déduplicant par IDENTITÉ PUBLIÉE (mission 61 §2-C) : portail +
-  // clé de l'annonce quand elle existe, adresse sinon. Dans une même source, on ne déduplique PAS
-  // par ressemblance prix/surface (M61 §4) : deux biens distincts peuvent partager
-  // prix+surface+pièces+commune, et on préfère afficher deux fois que masquer un vrai concurrent.
-  // Lot H — entre deux sources (Stream Estate et un portail, deux portails), la ressemblance de
-  // M78 décide, une annonce par source au plus (`cross-source-duplicates.ts`). On ne déduplique PAS par la
-  // seule URL : chez M&A toutes les cartes partageaient l'adresse ficheAnnonce.php tant que la
-  // query était vidée — la clé publiée, elle, reste distincte. Le type reste un filtre dur (M54).
+  // clé de l'annonce quand elle existe, adresse sinon. On ne déduplique pas par la seule URL : chez
+  // M&A toutes les cartes partageaient l'adresse ficheAnnonce.php tant que la query était vidée —
+  // la clé publiée, elle, reste distincte. Le type reste un filtre dur (M54). Lot H — puis les
+  // doublons entre sources (ressemblance de M78) et, sur un même portail, les annonces identiques à
+  // l'écran (même prix, mêmes pièces, même surface au m², même commune ; Jean-Guy, 04/12) :
+  // `duplicate-listings.ts`. Deux biens qui ne sont identiques qu'à 2 m² près sur un même portail
+  // restent deux cartes (M61 §4).
   const received: PoolEntry[] = [];
   const seen = new Set<string>();
   for (const portal of portals) {
@@ -357,9 +357,8 @@ export function rankCandidates(
     }
   }
   // Lot H — Stream Estate et les portails lus ensemble : un bien vu par deux sources ne compte
-  // qu'une fois (`cross-source-duplicates.ts`).
-  const { kept: pool, duplicates: duplicatesAcrossSources } =
-    withoutCrossSourceDuplicates(received);
+  // qu'une fois (`duplicate-listings.ts`).
+  const { kept: pool, duplicates: duplicatesMerged } = withoutDuplicateListings(received);
 
   // Le neuf est mis de côté AVANT tout : il ne pèse ni sur le choix du cran, ni sur les comptes.
   const oldPool = pool.filter((entry) => !entry.candidate.isNewBuild);
@@ -519,6 +518,6 @@ export function rankCandidates(
     newBuildHeld: newBuildPool.length - newBuildAdded,
     target: TARGET,
     minimum: MINIMUM,
-    duplicatesAcrossSources,
+    duplicatesMerged,
   };
 }

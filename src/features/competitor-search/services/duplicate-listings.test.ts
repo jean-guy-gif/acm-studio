@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   listingKeysOf,
-  withoutCrossSourceDuplicates,
-} from '@/features/competitor-search/services/cross-source-duplicates';
+  withoutDuplicateListings,
+} from '@/features/competitor-search/services/duplicate-listings';
 import { learnFromDecisions } from '@/features/competitor-search/services/learn-from-decisions';
 import { rankCandidates } from '@/features/competitor-search/services/rank-candidates';
 import {
@@ -14,7 +14,8 @@ import {
 } from '@/features/competitor-search/types';
 
 // Lot H (Jean-Guy, 04/12) — Stream Estate et les portails lus par l'extension, en une liste : un
-// bien vu deux fois n'apparaît qu'une fois, Stream Estate gardé d'abord.
+// bien vu deux fois n'apparaît qu'une fois, Stream Estate gardé d'abord ; deux annonces
+// identiques d'un même portail aussi (correction du 04/12).
 
 const BIENICI =
   'https://www.bienici.com/annonce/vente/saint-laurent-du-var/appartement/4pieces/apimo-85508663';
@@ -62,7 +63,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
   it('la même annonce : le bien de Stream Estate est gardé, la carte du portail écartée', () => {
     const se = streamEstate({ url: BIENICI, price: 495_000 }, [BIENICI, SELOGER]);
     const card = candidate({ url: SELOGER, price: 499_000, surfaceArea: 70 });
-    const { kept, duplicates } = withoutCrossSourceDuplicates([
+    const { kept, duplicates } = withoutDuplicateListings([
       entry('seloger', card),
       entry(STREAM_ESTATE_SOURCE, se),
     ]);
@@ -74,7 +75,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
   it('sans annonce commune (la V2 sans SeLoger) : la ressemblance de la mission 78', () => {
     const se = streamEstate({ url: BIENICI });
     const twin = candidate({ url: SELOGER, surfaceArea: 82.5 });
-    const { kept, duplicates } = withoutCrossSourceDuplicates([
+    const { kept, duplicates } = withoutDuplicateListings([
       entry('seloger', twin),
       entry(STREAM_ESTATE_SOURCE, se),
     ]);
@@ -85,7 +86,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
   it('le même appartement sur SeLoger et sur Bien’ici : SeLoger d’abord', () => {
     const onBienici = candidate({});
     const onSeloger = candidate({ url: SELOGER });
-    const { kept } = withoutCrossSourceDuplicates([
+    const { kept } = withoutDuplicateListings([
       entry('bienici', onBienici),
       entry('seloger', onSeloger),
     ]);
@@ -93,7 +94,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
   });
 
   it('deux lots identiques sur Bien’ici, un seul sur SeLoger : deux biens restent', () => {
-    const { kept, duplicates } = withoutCrossSourceDuplicates([
+    const { kept, duplicates } = withoutDuplicateListings([
       entry('bienici', candidate({})),
       entry('bienici', candidate({})),
       entry('seloger', candidate({ url: SELOGER })),
@@ -102,13 +103,43 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
     expect(duplicates).toBe(1);
   });
 
-  it('jamais deux annonces d’un même portail par ressemblance (M61)', () => {
-    const { kept, duplicates } = withoutCrossSourceDuplicates([
-      entry('seloger', candidate({})),
-      entry('seloger', candidate({})),
+  it('deux annonces identiques d’un même portail : une seule carte (Jean-Guy, 04/12)', () => {
+    const first = candidate({});
+    const { kept, duplicates } = withoutDuplicateListings([
+      entry('bienici', first),
+      entry('bienici', candidate({})),
+    ]);
+    expect(kept.map((item) => item.candidate)).toEqual([first]);
+    expect(duplicates).toBe(1);
+  });
+
+  it('trois lots identiques sur un même portail : deux biens (une annonce absorbée par bien)', () => {
+    const { kept } = withoutDuplicateListings([
+      entry('bienici', candidate({})),
+      entry('bienici', candidate({})),
+      entry('bienici', candidate({})),
     ]);
     expect(kept).toHaveLength(2);
-    expect(duplicates).toBe(0);
+  });
+
+  it('deux maisons au même prix et à la même surface, mais des terrains différents : deux biens', () => {
+    const house = (landArea: number) =>
+      candidate({ propertyType: 'house', price: 800_000, surfaceArea: 145, landArea });
+    expect(
+      withoutDuplicateListings([entry('seloger', house(5300)), entry('seloger', house(800))]).kept,
+    ).toHaveLength(2);
+    expect(
+      withoutDuplicateListings([entry('seloger', house(800)), entry('bienici', house(820))]).kept,
+    ).toHaveLength(1);
+  });
+
+  it('sur un même portail, à 1 m² près ce ne sont pas des annonces identiques', () => {
+    expect(
+      withoutDuplicateListings([
+        entry('bienici', candidate({ surfaceArea: 81 })),
+        entry('bienici', candidate({ surfaceArea: 82 })),
+      ]).kept,
+    ).toHaveLength(2);
   });
 
   it('un autre prix, une autre surface, une autre commune ou sans ville : deux biens', () => {
@@ -120,8 +151,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
       candidate({ city: null }),
     ]) {
       expect(
-        withoutCrossSourceDuplicates([entry(STREAM_ESTATE_SOURCE, se), entry('bienici', other)])
-          .kept,
+        withoutDuplicateListings([entry(STREAM_ESTATE_SOURCE, se), entry('bienici', other)]).kept,
       ).toHaveLength(2);
     }
   });
@@ -171,7 +201,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
       learnFromDecisions([]),
       { subjectInseeCode: '06123' },
     );
-    expect(search.duplicatesAcrossSources).toBe(2);
+    expect(search.duplicatesMerged).toBe(2);
     expect(search.ranked.map((entry) => entry.portal)).toEqual([STREAM_ESTATE_SOURCE]);
   });
 
@@ -226,7 +256,7 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
       learnFromDecisions([]),
       { subjectInseeCode: '06123' },
     );
-    expect(search.duplicatesAcrossSources).toBe(5);
+    expect(search.duplicatesMerged).toBe(5);
     expect(search.loosening.surfaceLoosened).toBe(false);
     expect(search.loosening.roomsLoosened).toBe(false);
     expect(search.ranked).toHaveLength(6);
