@@ -18,10 +18,19 @@ import {
   aiBudgetOpen,
   getAiBudgets,
 } from '@/features/ai-budget/queries/get-ai-budgets';
-import { formatEuro } from '@/lib/format';
+import { formatEuro, formatPercent } from '@/lib/format';
 import { AgencyCapForm } from '@/features/operations/components/agency-cap-form';
 import { AgencyDemoToggle } from '@/features/operations/components/agency-demo-toggle';
 import { getAgencyBudgets } from '@/features/operations/queries/get-agency-budgets';
+import { getSourceMixReport } from '@/features/operations/queries/get-source-mix-report';
+import {
+  SOURCE_MIX_KIND_LABELS,
+  SOURCE_MIX_PORTALS_FOR_DECISION,
+  SOURCE_MIX_WINDOW_DAYS,
+  costPerStreamOnlyCents,
+  sourceShares,
+  type SourceMixCounts,
+} from '@/features/operations/services/source-mix';
 import {
   getErrorReport,
   getImportFailureReport,
@@ -48,7 +57,7 @@ export default async function ErrorsPage() {
     notFound();
   }
 
-  const [report, budgets, importFailures, aiBudgets, academiaKeys] = await Promise.all([
+  const [report, budgets, importFailures, aiBudgets, academiaKeys, sourceMix] = await Promise.all([
     getErrorReport(),
     getAgencyBudgets(),
     getImportFailureReport(),
@@ -56,7 +65,24 @@ export default async function ErrorsPage() {
     getAiBudgets(),
     // Mission 161 — ce que `GET /etat` dit des clés Academia posées dans Vercel.
     readAcademiaKeys(),
+    // Lot I — d'où viennent les biens proposés, et ce que les recherches ont coûté.
+    getSourceMixReport(),
   ]);
+  // Lot I — « 12 (43 %) » : un compte et sa part parmi les biens proposés de la ligne.
+  const mixCells = (counts: SourceMixCounts) => {
+    const shares = sourceShares(counts);
+    const cell = (value: number, share: number | undefined) =>
+      share == null ? String(value) : `${value} (${formatPercent(share, { maxDecimals: 0 })})`;
+    const perStream = costPerStreamOnlyCents(counts);
+    return [
+      String(counts.searches),
+      cell(counts.streamOnly, shares?.streamOnly),
+      cell(counts.portalsOnly, shares?.portalsOnly),
+      cell(counts.both, shares?.both),
+      formatEuro(counts.costCents / 100, { minDecimals: 2, maxDecimals: 2 }),
+      perStream == null ? '—' : formatEuro(perStream / 100, { minDecimals: 2, maxDecimals: 2 }),
+    ];
+  };
 
   return (
     <div className="flex flex-col gap-8 md:gap-10">
@@ -289,6 +315,83 @@ export default async function ErrorsPage() {
             );
           })}
         </ul>
+      </div>
+
+      {/* Lot I (Jean-Guy, 04/12) — ce qui dira si l'on peut réduire Stream Estate. */}
+      <div className="flex flex-col gap-4" data-testid="source-mix">
+        <div className="flex flex-col gap-1">
+          <h2 className={sectionTitle}>D’où viennent les biens proposés</h2>
+          <p className={hintText}>
+            Sur {SOURCE_MIX_WINDOW_DAYS} jours, à chaque recherche (concurrents, biens idéaux,
+            nouveaux venus du Point marché)&nbsp;: les biens proposés venus de Stream Estate seul,
+            des portails seuls ou des deux, et ce que les recherches ont coûté. «&nbsp;Stream Estate
+            seul&nbsp;» compte aussi les portails qui n’ont pas été lus&nbsp;: la ligne «&nbsp;dont
+            au moins {SOURCE_MIX_PORTALS_FOR_DECISION} portails lus&nbsp;» est celle qui se lit pour
+            décider. La démonstration n’y entre pas.
+          </p>
+        </div>
+        {sourceMix == null ? (
+          <p className={hintText}>La mesure n’a pas pu être lue. Rechargez la page.</p>
+        ) : sourceMix.length === 0 ? (
+          <p className={hintText}>Aucune recherche sur la période.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {sourceMix.map((agency) => (
+              <li key={agency.agencyId} className={`${card} flex flex-col gap-2 p-4`}>
+                <span className="font-title font-semibold break-words text-zinc-900 stage:text-white">
+                  {agency.agencyName}
+                </span>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm text-zinc-700 stage:text-white/75">
+                    <thead>
+                      <tr className="text-xs text-zinc-500 stage:text-white/55">
+                        {[
+                          'Recherche',
+                          'Recherches',
+                          'Stream Estate seul',
+                          'Portails seuls',
+                          'Les deux',
+                          'Coût',
+                          'Par bien de Stream Estate seul',
+                        ].map((label) => (
+                          <th key={label} className="py-1 pr-3 font-medium">
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {agency.lines.flatMap((line) => [
+                        <tr key={line.kind} className="border-t border-zinc-100">
+                          <td className="py-1 pr-3 font-semibold">
+                            {SOURCE_MIX_KIND_LABELS[line.kind]}
+                          </td>
+                          {mixCells(line).map((value, index) => (
+                            <td key={index} className="py-1 pr-3 tabular-nums">
+                              {value}
+                            </td>
+                          ))}
+                        </tr>,
+                        line.kind !== 'newcomers' && line.withPortals.searches > 0 ? (
+                          <tr key={`${line.kind}-portals`} className="text-zinc-500">
+                            <td className="py-1 pr-3 pl-3">
+                              dont au moins {SOURCE_MIX_PORTALS_FOR_DECISION} portails lus
+                            </td>
+                            {mixCells(line.withPortals).map((value, index) => (
+                              <td key={index} className="py-1 pr-3 tabular-nums">
+                                {value}
+                              </td>
+                            ))}
+                          </tr>
+                        ) : null,
+                      ])}
+                    </tbody>
+                  </table>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

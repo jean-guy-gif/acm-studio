@@ -23,6 +23,8 @@ import {
 import { DEMO_LISTINGS } from '@/features/demo/data/scenarios';
 import { demoStreamEstatePage } from '@/features/demo/services/demo-stream-estate';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
+import { streamEstateVersion } from '@/features/competitor-search/services/stream-estate-config';
 import {
   categorizeIdeal,
   type IdealCategorization,
@@ -132,6 +134,9 @@ export async function searchIdealProperties(
   // Mission 151 (partie B) — les biens de l'agence affichés, classés avec le marché à la première
   // recherche (Jean-Guy, 12/11) ; leurs textes sont relus au serveur, dans l'agence.
   agencyKeys: readonly string[] = [],
+  // Lot I — l'identifiant du clic « Trouver sur le marché » : ce que la recherche a facturé s'ajoute
+  // à sa ligne (`search_source_mix`) ; les comptes viennent du rangement (`buyer-portals.ts`).
+  mixId?: string | null,
 ): Promise<IdealSearchResult> {
   const parsedResume = resume == null ? null : resumeSchema.safeParse(resume);
   if (parsedResume != null && !parsedResume.success) return { ok: false, error: GENERIC_ERROR };
@@ -223,6 +228,16 @@ export async function searchIdealProperties(
         : null,
   });
   if (reservation?.ok) await settleSearchBudget(reservation.reservationId, billed);
+  const mix = mixIdOf(mixId);
+  if (mix && !demo) {
+    await recordSearchMix({
+      id: mix,
+      agencyId: profile.agency_id,
+      kind: 'ideal',
+      billed,
+      streamVersion: streamEstateVersion(),
+    });
+  }
   if (!outcome.ok) {
     return {
       ok: false,

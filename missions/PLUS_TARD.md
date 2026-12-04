@@ -546,3 +546,8 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   M86 (Juan-les-Pins, Golfe-Juan…) ni pour un arrondissement de Paris, Lyon ou Marseille ; le premier
   code postal d'une commune qui en a plusieurs est celui qu'ouvre Bien'ici (à vérifier sur Cannes).
   Bien'ici sans pièces dans l'adresse : sa forme « N pièces et plus » n'est pas relevée.
+- 04/12 · Lot I · La mesure des sources (`search_source_mix`) : une ligne de plus d'une heure ne
+  bouge plus, si bien qu'un « Chercher encore » fait plus d'une heure après son clic n'y ajoute pas
+  son coût (il reste compté dans `stream_estate_usage`) ; « Relire les portails » le lendemain ne
+  réécrit pas les comptes. Le nombre de portails lus est borné à 4 (les quatre portails lus par
+  l'extension aujourd'hui) : un cinquième portail demanderait d'élargir la borne.

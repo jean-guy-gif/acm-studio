@@ -331,6 +331,8 @@ export type RankedSearch = {
   // Lot H — les biens vus à la fois par Stream Estate et sur un portail, ou sur deux portails :
   // gardés une fois, comptés ici.
   duplicatesMerged: number;
+  // Lot I — d'où viennent les biens proposés (Stream Estate seul, portails seuls, les deux).
+  sourceSplit: { streamOnly: number; portalsOnly: number; both: number };
 };
 
 export type CompetitorSearchResult =

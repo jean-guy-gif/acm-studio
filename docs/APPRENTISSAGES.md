@@ -1022,6 +1022,13 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
   (M69), jamais par la fenêtre discrète de l'extension, et jamais par un navigateur automatisé du
   chef pour « mesurer ». La base d'essai ne sert pas à essayer les portails : elle n'a que le compte
   de démonstration (Stream Estate simulé) et celui des tests ; Jean-Guy essaie en production.
+- (04/12) Lot H, corrections — « SeLoger : aucune annonce lue » venait d'un dossier sans code postal :
+  la page de commune de SeLoger sans département est une page d'erreur. Avant de chercher dans le
+  lecteur, regarder ce que le portail a reçu (l'adresse ouverte) ; le chef ne peut pas ouvrir
+  SeLoger lui-même, c'est l'essai de Jean-Guy qui a tranché.
+- (04/12) Lot H2 — un `safeParse` avec `.max()` sur ce que lit l'extension refuse tout le lot dès
+  qu'un portail rend plus que prévu (SeLoger : 60 cartes par commune, quatre communes) : tronquer,
+  jamais refuser en bloc (bloquant du relecteur).
 
 ## La base
 

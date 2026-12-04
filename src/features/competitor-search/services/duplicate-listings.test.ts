@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   listingKeysOf,
+  sourceSplit,
   withoutDuplicateListings,
 } from '@/features/competitor-search/services/duplicate-listings';
 import { learnFromDecisions } from '@/features/competitor-search/services/learn-from-decisions';
@@ -260,5 +261,31 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
     expect(search.loosening.surfaceLoosened).toBe(false);
     expect(search.loosening.roomsLoosened).toBe(false);
     expect(search.ranked).toHaveLength(6);
+  });
+
+  it('d’où viennent les biens gardés : Stream Estate seul, portails seuls, les deux (lot I)', () => {
+    const seOnly = streamEstate({ price: 501_000 });
+    const seTwin = streamEstate({ url: BIENICI, price: 495_000 }, [BIENICI]);
+    const bieniciTwin = candidate({ url: BIENICI, price: 495_000 });
+    const seloger = candidate({ url: SELOGER, price: 470_000 });
+    const selogerTwinOnBienici = candidate({ price: 470_000 });
+    const { kept, sourcesOf } = withoutDuplicateListings([
+      entry(STREAM_ESTATE_SOURCE, seOnly),
+      entry(STREAM_ESTATE_SOURCE, seTwin),
+      entry('bienici', bieniciTwin),
+      entry('seloger', seloger),
+      entry('bienici', selogerTwinOnBienici),
+    ]);
+    expect(kept).toHaveLength(3);
+    expect(sourceSplit(kept, sourcesOf)).toEqual({ streamOnly: 1, portalsOnly: 1, both: 1 });
+    // Un bien qui n'est pas passé par le dédoublonnage compte sa propre source, rien d'autre.
+    expect(sourceSplit([entry('seloger', candidate({ price: 1 }))], new Map())).toEqual({
+      streamOnly: 0,
+      portalsOnly: 1,
+      both: 0,
+    });
+    expect(
+      sourceSplit([entry(STREAM_ESTATE_SOURCE, streamEstate({ price: 1 }))], new Map()),
+    ).toEqual({ streamOnly: 1, portalsOnly: 0, both: 0 });
   });
 });
