@@ -92,6 +92,16 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
     expect(kept.map((item) => item.portal)).toEqual(['seloger']);
   });
 
+  it('deux lots identiques sur Bien’ici, un seul sur SeLoger : deux biens restent', () => {
+    const { kept, duplicates } = withoutCrossSourceDuplicates([
+      entry('bienici', candidate({})),
+      entry('bienici', candidate({})),
+      entry('seloger', candidate({ url: SELOGER })),
+    ]);
+    expect(kept.map((item) => item.portal).sort()).toEqual(['bienici', 'seloger']);
+    expect(duplicates).toBe(1);
+  });
+
   it('jamais deux annonces d’un même portail par ressemblance (M61)', () => {
     const { kept, duplicates } = withoutCrossSourceDuplicates([
       entry('seloger', candidate({})),
@@ -163,5 +173,62 @@ describe('un bien vu par deux sources n’apparaît qu’une fois', () => {
     );
     expect(search.duplicatesAcrossSources).toBe(2);
     expect(search.ranked.map((entry) => entry.portal)).toEqual([STREAM_ESTATE_SOURCE]);
+  });
+
+  it('les portails s’élargissent comme lus seuls : leurs doublons de Stream Estate comptent pour la cible', () => {
+    const urls = Array.from(
+      { length: 6 },
+      (_, index) =>
+        `https://www.bienici.com/annonce/vente/saint-laurent-du-var/appartement/4pieces/apimo-${9000 + index}`,
+    );
+    const cards = urls.map((url, index) =>
+      candidate({
+        url,
+        key: `apimo-${9000 + index}`,
+        price: 500_000 + index * 1_000,
+        surfaceArea: 80,
+      }),
+    );
+    const streamTwins = urls
+      .slice(0, 5)
+      .map((url, index) =>
+        streamEstate({ url, price: 500_000 + index * 1_000, surfaceArea: 80 }, [url]),
+      );
+    const search = rankCandidates(
+      {
+        city: 'Saint-Laurent-du-Var',
+        postalCode: '06700',
+        propertyType: 'apartment',
+        district: null,
+        surfaceArea: 80,
+        roomsCount: 4,
+        advisorPriceMin: null,
+        advisorPriceMax: null,
+      },
+      [
+        {
+          portal: 'bienici',
+          label: 'Bien’ici',
+          searchUrl: 'https://www.bienici.com/x',
+          status: 'ok',
+          message: null,
+          candidates: cards,
+        },
+        {
+          portal: STREAM_ESTATE_SOURCE,
+          label: 'Stream Estate',
+          searchUrl: 'https://api.stream.estate',
+          status: 'ok',
+          message: null,
+          candidates: streamTwins,
+        },
+      ],
+      learnFromDecisions([]),
+      { subjectInseeCode: '06123' },
+    );
+    expect(search.duplicatesAcrossSources).toBe(5);
+    expect(search.loosening.surfaceLoosened).toBe(false);
+    expect(search.loosening.roomsLoosened).toBe(false);
+    expect(search.ranked).toHaveLength(6);
   });
 });

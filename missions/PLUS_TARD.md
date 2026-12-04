@@ -533,9 +533,8 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   de lecteur de ses cartes ; le lire demande une nouvelle version de l'extension (validation de
   Google, décision de Jean-Guy) et un lecteur mesuré sur ses pages. « Trouver les biens idéaux »
   (les portails pour un acquéreur, plusieurs communes, des minimums) est le lot H2. Les onglets
-  des portails restent ouverts après la recherche (l'extension ne sait pas les fermer) et la
-  lecture lit tous les onglets de portail ouverts, ceux d'un autre dossier compris : une carte
-  d'une autre commune est écartée par sa ville, une carte sans ville serait prise pour la commune
-  du dossier (M61). Les biens lus sur les portails ne sont pas gardés : après un rechargement, seul
+  des portails restent ouverts après la recherche (l'extension ne sait pas les fermer) ; seuls
+  ceux de la commune du dossier sont lus, sauf pour un portail dont la commune n'est pas encore
+  connue (lu en entier, pour l'apprendre, M69). Les biens lus sur les portails ne sont pas gardés : après un rechargement, seul
   le résultat de Stream Estate revient (M105). Le guide de prise en main ne dit pas encore que la
   recherche ouvre les portails dans des onglets.

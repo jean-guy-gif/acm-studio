@@ -114,6 +114,7 @@ import { surfaceToleranceLabel } from '@/features/competitor-search/services/des
 import { SECTOR_NEUTRAL_MESSAGES } from '@/features/competitor-search/services/geocode-subject';
 import { splitVisible, VISIBLE_CANDIDATES } from '@/features/competitor-search/services/proximity';
 import {
+  inSearchScope,
   NO_PORTAL_TAB,
   openingNotes,
   PORTAL_NAMES,
@@ -121,6 +122,7 @@ import {
   searchHeadline,
   TABS_NOT_OPENED,
   TABS_NOT_READ,
+  type SearchScope,
 } from '@/features/competitor-search/services/portal-notes';
 import {
   describeReadCounts,
@@ -725,13 +727,15 @@ export function CompetitorSearchPanel({
     }
   }
 
-  async function searchViaStreamEstate(more = false, settingsSaved = false) {
+  // Lot H — `withinSearch` : appelé par « Chercher les concurrents », qui a déjà enregistré les
+  // réglages et préparé l'écran (ce que l'ouverture des portails a dit reste affiché).
+  async function searchViaStreamEstate(more = false, withinSearch = false) {
     if (!streamEstateAction) {
       return;
     }
     // Mission 99 — des réglages saisis mais pas enregistrés le sont d'abord : la recherche lit les
     // réglages en base, jamais ceux de l'écran. Un réglage refusé retient la recherche.
-    if (!more && !settingsSaved && settingsDirty && !(await saveSettings(true))) {
+    if (!more && !withinSearch && settingsDirty && !(await saveSettings(true))) {
       return;
     }
     // Mission 111 — reprendre part des biens REÇUS (tous), pas de ceux que l'écran montre.
@@ -740,8 +744,10 @@ export function CompetitorSearchPanel({
     if (more && (previousNote?.cursor == null || previousPortal == null)) {
       return;
     }
-    setError(null);
-    setExtensionIssue(null);
+    if (!withinSearch) {
+      setError(null);
+      setExtensionIssue(null);
+    }
     setStreamSearching(true);
     try {
       // Mission 93 — seule l'extension permet d'importer ce que la recherche trouve : sans elle,
@@ -774,7 +780,9 @@ export function CompetitorSearchPanel({
       }
       setAdvisorRange({ min: prep.criteria.advisorPriceMin, max: prep.criteria.advisorPriceMax });
       setStreamRange(prep.settings.price);
-      const others = (portals ?? []).filter((portal) => portal.portal !== STREAM_ESTATE_SOURCE);
+      const others = (portalsRef.current ?? portals ?? []).filter(
+        (portal) => portal.portal !== STREAM_ESTATE_SOURCE,
+      );
       const candidates = [...(previousPortal?.candidates ?? []), ...result.portal.candidates];
       const streamPortal: PortalSearchResult = {
         ...result.portal,
@@ -861,15 +869,18 @@ export function CompetitorSearchPanel({
   // Mission 69 — les adresses filtrées depuis le bien vendeur, ouvertes par l'extension dans des
   // onglets VISIBLES, à côté d'ACM : c'est le conseiller qui navigue, comme s'il avait réglé les
   // filtres à la main (le robots.txt de SeLoger interdit qu'on lise ces recherches en arrière-plan,
-  // M50). Lot H — dit en une ligne ce qu'il n'ouvre pas ; ne retient jamais le reste.
-  async function openPortalTabs(): Promise<{ opened: boolean; notes: string[] }> {
+  // M50). Un onglet déjà ouvert sur la même adresse n'est pas dupliqué. Lot H — dit en une ligne ce
+  // qu'il n'ouvre pas ; ne retient jamais le reste.
+  type Opening = { opened: boolean; notes: string[]; scope: SearchScope | null };
+  async function openPortalTabs(): Promise<Opening> {
     const prep = await prepareOpenAction();
     if (!prep.ok) {
-      return { opened: false, notes: [prep.error] };
+      return { opened: false, notes: [prep.error], scope: null };
     }
+    const scope: SearchScope = { city: prep.city, links: prep.links, skipped: prep.skipped };
     const notes = openingNotes(prep.city, prep.links, prep.skipped);
     if (prep.links.length === 0) {
-      return { opened: false, notes };
+      return { opened: false, notes, scope };
     }
     const opened = await openSearchTabsViaExtension(prep.links.map((link) => link.url));
     if (!opened.ok) {
@@ -877,32 +888,20 @@ export function CompetitorSearchPanel({
         setExtensionIssue('outdated');
       }
       notes.push(TABS_NOT_OPENED);
-      return { opened: false, notes };
+      return { opened: false, notes, scope };
     }
-    return { opened: true, notes };
+    return { opened: true, notes, scope };
   }
 
-  // Mission 69 — TOUS les onglets de recherche, d'un coup. L'extension active chaque onglet le
-  // temps qu'il se construise, puis revient à ACM ; un onglet resté sur l'écran d'attente est
-  // NOMMÉ, jamais lu comme une page vide. Lot H — les biens lus rejoignent ceux de Stream Estate
-  // dans le même classement ; `fromSearch` : appelé par « Chercher les concurrents », qui a déjà
-  // préparé l'écran et dit ce qu'il n'a pas ouvert.
-  async function readPortals(fromSearch: boolean, notesSoFar: string[] = []): Promise<void> {
-    const notes = [...notesSoFar];
-    if (!fromSearch) {
-      setError(null);
-      setExtensionIssue(null);
-    }
+  // Mission 69 — les onglets de recherche, d'un coup. L'extension active chaque onglet le temps
+  // qu'il se construise, puis revient à ACM ; un onglet resté sur l'écran d'attente est NOMMÉ,
+  // jamais lu comme une page vide. Lot H — seuls les onglets de CETTE recherche sont lus
+  // (`inSearchScope`) ; les biens lus rejoignent ceux de Stream Estate dans le même classement.
+  async function readPortals(opening: Opening & { scope: SearchScope }): Promise<void> {
+    const notes = [...opening.notes];
     setReadSummary([]);
     setReading(true);
     try {
-      if (!fromSearch) {
-        const ping = await detect();
-        if (!ping.available) {
-          setExtensionIssue(missingExtensionIssue());
-          return;
-        }
-      }
       const result = await readSearchTabsViaExtension();
       if (!result.ok) {
         if (result.reason === 'outdated') {
@@ -914,11 +913,19 @@ export function CompetitorSearchPanel({
         }
         return;
       }
-      const pages = result.pages.flatMap((page) =>
+      const inScope = result.pages.filter((page) =>
+        inSearchScope(page.ok ? page.finalUrl : page.url, opening.scope),
+      );
+      const pages = inScope.flatMap((page) =>
         page.ok ? [{ html: page.html, url: page.finalUrl }] : [],
       );
       const read = readSearchPages(pages);
-      notes.push(...readingNotes(result.pages, read));
+      notes.push(
+        ...readingNotes(inScope, read, {
+          opened: opening.scope.links,
+          outOfScope: result.pages.length - inScope.length,
+        }),
+      );
       const prep = await prepareAction();
       if (!prep.ok) {
         setError(prep.error);
@@ -937,6 +944,30 @@ export function CompetitorSearchPanel({
     } finally {
       setPortalNotes(notes);
       setPortalsSearched(true);
+      setReading(false);
+    }
+  }
+
+  // Lot H — « Relire les portails » : rouvre les recherches qui manquent (l'extension ne duplique
+  // pas un onglet ouvert), puis relit ; Stream Estate ne repart pas : rien n'est compté.
+  async function rereadPortals() {
+    setError(null);
+    setExtensionIssue(null);
+    setPortalNotes([]);
+    setReading(true);
+    try {
+      const ping = await detect();
+      if (!ping.available) {
+        setExtensionIssue(missingExtensionIssue());
+        return;
+      }
+      const opening = await openPortalTabs();
+      if (opening.scope == null) {
+        setPortalNotes(opening.notes);
+        return;
+      }
+      await readPortals({ ...opening, scope: opening.scope });
+    } finally {
       setReading(false);
     }
   }
@@ -962,24 +993,23 @@ export function CompetitorSearchPanel({
         setExtensionIssue(missingExtensionIssue());
         return;
       }
-      // Une nouvelle recherche remplace les biens lus sur les portails ; le résultat payé de
-      // Stream Estate reste tant qu'une nouvelle recherche Stream Estate n'a pas réussi (M107).
-      portalsRef.current = (portalsRef.current ?? portals ?? []).filter(
-        (portal) => portal.portal === STREAM_ESTATE_SOURCE,
+      // Une nouvelle recherche remplace les biens lus sur les portails, tout de suite : rien d'une
+      // recherche précédente ne reste affiché. Le résultat payé de Stream Estate reste tant qu'une
+      // nouvelle recherche Stream Estate n'a pas réussi (M107).
+      await refreshRanking(
+        (portalsRef.current ?? portals ?? []).filter(
+          (portal) => portal.portal === STREAM_ESTATE_SOURCE,
+        ),
       );
-      const tabs = demo ? null : await openPortalTabs();
+      const opening = demo ? null : await openPortalTabs();
       if (streamEstateAction) {
         await searchViaStreamEstate(false, true);
       }
-      if (tabs?.opened) {
-        await readPortals(true, tabs.notes);
-      } else if (tabs) {
-        setPortalNotes(tabs.notes);
+      if (opening?.opened && opening.scope) {
+        await readPortals({ ...opening, scope: opening.scope });
+      } else if (opening) {
+        setPortalNotes(opening.notes);
         setPortalsSearched(true);
-        // Les biens lus lors d'une recherche précédente ne restent pas affichés.
-        if (!streamEstateAction) {
-          await refreshRanking(portalsRef.current ?? []);
-        }
       }
     } finally {
       setSearchingAll(false);
@@ -1380,8 +1410,8 @@ export function CompetitorSearchPanel({
           <p className={hintText}>Critères&nbsp;: {criteriaLabel}</p>
           {demo ? null : (
             <p className={`${hintText} w-full`}>
-              {streamEstateAction ? 'Stream Estate et vos portails' : 'Vos portails'} (
-              {PORTAL_NAMES}), ouverts dans des onglets à côté d’ACM.
+              {streamEstateAction ? 'Stream Estate, puis vos portails' : 'Vos portails'} (
+              {PORTAL_NAMES}), que l’extension ouvre dans des onglets à côté d’ACM.
             </p>
           )}
           {budgetNotice ? (
@@ -1448,7 +1478,11 @@ export function CompetitorSearchPanel({
               className="text-sm font-medium text-zinc-800 stage:text-white"
               data-testid="portals-headline"
             >
-              {searchHeadline(ranked, admissibility?.duplicates ?? 0)}
+              {searchHeadline(
+                ranked,
+                admissibility?.duplicates ?? 0,
+                streamEstateAction != null || streamNote != null,
+              )}
             </p>
           ) : null}
           {readSummary.map((line) => (
@@ -1464,7 +1498,7 @@ export function CompetitorSearchPanel({
           <p className={hintText}>
             <button
               type="button"
-              onClick={() => void readPortals(false)}
+              onClick={() => void rereadPortals()}
               disabled={busy}
               className={`${linkCls} font-semibold underline`}
             >
