@@ -46,7 +46,8 @@ begin
   if not v.stream_called or v.stream_version <> 'v1' then
     raise exception 'FAIL 1: Stream Estate appelé et sa version ne sont pas gardés';
   end if;
-  if (select count(*) from public.search_source_mix) <> 1 then
+  if (select count(*) from public.search_source_mix
+      where agency_id = '220aaaaa-0000-0000-0000-000000000000') <> 1 then
     raise exception 'FAIL 1: un clic fait plus d''une ligne';
   end if;
 end $$;
@@ -138,6 +139,68 @@ begin
   raise exception 'FAIL 3: plus de quatre portails lus';
 end $$;
 
+do $$
+begin
+  begin
+    perform public.record_search_mix(null, '220aaaaa-0000-0000-0000-000000000000', 'competitors');
+  exception when raise_exception then
+    return;
+  end;
+  raise exception 'FAIL 3: une ligne sans identifiant';
+end $$;
+do $$
+begin
+  begin
+    perform public.record_search_mix('220c0000-0000-0000-0000-000000000006', null, 'competitors');
+  exception when raise_exception then
+    return;
+  end;
+  raise exception 'FAIL 3: une ligne sans agence';
+end $$;
+do $$
+begin
+  begin
+    perform public.record_search_mix('220c0000-0000-0000-0000-000000000006',
+      '220aaaaa-0000-0000-0000-000000000000', null);
+  exception when raise_exception then
+    return;
+  end;
+  raise exception 'FAIL 3: une ligne sans sorte de recherche';
+end $$;
+do $$
+begin
+  begin
+    perform public.record_search_mix('220c0000-0000-0000-0000-000000000007',
+      '220aaaaa-0000-0000-0000-000000000000', 'competitors', 20, 20, 'v3');
+  exception when check_violation then
+    return;
+  end;
+  raise exception 'FAIL 3: une version de Stream Estate hors liste';
+end $$;
+do $$
+begin
+  begin
+    perform public.record_search_mix('220c0000-0000-0000-0000-000000000008',
+      '220aaaaa-0000-0000-0000-000000000000', 'competitors', null, null, null, -1, 0, 0, 0);
+  exception when check_violation then
+    return;
+  end;
+  raise exception 'FAIL 3: un compte négatif';
+end $$;
+
+-- Deux premières étapes d'un même clic : la seconde complète la ligne, jamais d'erreur de clé.
+select public.record_search_mix('220c0000-0000-0000-0000-000000000009',
+  '220aaaaa-0000-0000-0000-000000000000', 'competitors', 30, 30, 'v2');
+select public.record_search_mix('220c0000-0000-0000-0000-000000000009',
+  '220aaaaa-0000-0000-0000-000000000000', 'competitors', 10, 10);
+do $$
+begin
+  if (select billed_adverts <> 40 or stream_version <> 'v2'
+      from public.search_source_mix where id = '220c0000-0000-0000-0000-000000000009') then
+    raise exception 'FAIL 3: la seconde étape ne complète pas la ligne';
+  end if;
+end $$;
+
 -- §4 — les droits.
 do $$
 begin
@@ -146,7 +209,11 @@ begin
      or has_table_privilege('authenticated', 'public.search_source_mix', 'SELECT')
      or has_table_privilege('authenticated', 'public.search_source_mix', 'INSERT')
      or has_table_privilege('authenticated', 'public.search_source_mix', 'UPDATE')
-     or has_table_privilege('authenticated', 'public.search_source_mix', 'DELETE') then
+     or has_table_privilege('authenticated', 'public.search_source_mix', 'DELETE')
+     or has_table_privilege('authenticated', 'public.search_source_mix', 'TRUNCATE')
+     or has_table_privilege('anon', 'public.search_source_mix', 'UPDATE')
+     or has_table_privilege('anon', 'public.search_source_mix', 'DELETE')
+     or has_table_privilege('anon', 'public.search_source_mix', 'TRUNCATE') then
     raise exception 'FAIL 4: la table s''ouvre au navigateur';
   end if;
   if not has_table_privilege('service_role', 'public.search_source_mix', 'SELECT') then
@@ -166,6 +233,19 @@ begin
     raise exception 'FAIL 4: le serveur n''écrit pas par la fonction';
   end if;
 end $$;
+
+-- Le serveur, sous son propre rôle : il écrit par la fonction et lit la table.
+set local role service_role;
+select public.record_search_mix('220c0000-0000-0000-0000-00000000000a',
+  '220aaaaa-0000-0000-0000-000000000000', 'newcomers', 20, 20, 'v1', 3, 0, 0, 0);
+do $$
+begin
+  if (select stream_only <> 3 from public.search_source_mix
+      where id = '220c0000-0000-0000-0000-00000000000a') then
+    raise exception 'FAIL 4: le serveur n''écrit pas sous son rôle';
+  end if;
+end $$;
+reset role;
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "22011111-1111-1111-1111-111111111111", "role": "authenticated"}';

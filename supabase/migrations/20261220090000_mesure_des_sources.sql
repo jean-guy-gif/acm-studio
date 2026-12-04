@@ -88,19 +88,23 @@ begin
     raise exception 'record_search_mix : les trois comptes vont ensemble';
   end if;
 
-  select * into v_row from public.search_source_mix where id = p_id for update;
-  if not found then
-    insert into public.search_source_mix (
-      id, agency_id, kind, stream_called, stream_version, billed_adverts, cost_cents,
-      stream_only, portals_only, both_sources, portals_read
-    ) values (
-      p_id, p_agency_id, p_kind, p_billed is not null, p_stream_version,
-      coalesce(p_billed, 0), coalesce(p_cost_cents, 0),
-      coalesce(p_stream_only, 0), coalesce(p_portals_only, 0), coalesce(p_both, 0),
-      coalesce(p_portals_read, 0)
-    );
+  -- La première étape crée la ligne. Deux premières étapes au même instant (un double clic) : la
+  -- seconde ne trouve rien à insérer et complète la ligne de la première, sous son verrou.
+  insert into public.search_source_mix (
+    id, agency_id, kind, stream_called, stream_version, billed_adverts, cost_cents,
+    stream_only, portals_only, both_sources, portals_read
+  ) values (
+    p_id, p_agency_id, p_kind, p_billed is not null, p_stream_version,
+    coalesce(p_billed, 0), coalesce(p_cost_cents, 0),
+    coalesce(p_stream_only, 0), coalesce(p_portals_only, 0), coalesce(p_both, 0),
+    coalesce(p_portals_read, 0)
+  )
+  on conflict (id) do nothing;
+  if found then
     return;
   end if;
+
+  select * into v_row from public.search_source_mix where id = p_id for update;
 
   if v_row.agency_id <> p_agency_id or v_row.kind <> p_kind then
     raise exception 'record_search_mix : cette ligne n''est pas celle de cette recherche';
