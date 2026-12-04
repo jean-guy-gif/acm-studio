@@ -8,6 +8,8 @@ import {
 } from '@/features/competitor-search/services/learn-from-decisions';
 import { geoProviderFor } from '@/features/competitor-search/services/geo-provider';
 import { rankCandidates } from '@/features/competitor-search/services/rank-candidates';
+import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
 import { parseSearchSettings } from '@/features/competitor-search/services/search-settings-schema';
 import {
   arrondissementInsee,
@@ -37,6 +39,10 @@ const GENERIC_ERROR = 'Le classement a échoué.';
 export async function rankCompetitorCandidates(
   projectId: string,
   portals: PortalSearchResult[],
+  // Lot I — l'identifiant du clic et le nombre de portails lus : ce classement réécrit les comptes
+  // de sa ligne (`search_source_mix`) ; sans identifiant (ouverture de la page, décisions), rien.
+  mixId?: string | null,
+  portalsRead?: number,
 ): Promise<RankSearchResult> {
   const profile = await getProfile();
   if (!profile) {
@@ -46,7 +52,7 @@ export async function rankCompetitorCandidates(
   const supabase = await createClient();
   const { data: project } = await supabase
     .from('projects')
-    .select('id, search_settings')
+    .select('id, search_settings, is_example')
     .eq('id', projectId)
     .eq('agency_id', profile.agency_id)
     .maybeSingle();
@@ -130,5 +136,15 @@ export async function rankCompetitorCandidates(
         ? neighbourArrondissements(commune.arrondissement).map(arrondissementInsee)
         : [],
   });
+  const mix = mixIdOf(mixId);
+  if (mix && !project.is_example && !(await isDemoAgency(profile.agency_id))) {
+    await recordSearchMix({
+      id: mix,
+      agencyId: profile.agency_id,
+      kind: 'competitors',
+      split: search.sourceSplit,
+      portalsRead: typeof portalsRead === 'number' ? portalsRead : 0,
+    });
+  }
   return { ok: true, ...search, learnedNotes: preferences.notes, sector: geocode.sector };
 }

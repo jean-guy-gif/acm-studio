@@ -80,7 +80,12 @@ export function sameListingOrLookAlike(a: Entry, b: Entry): boolean {
 // restent deux biens, deux sur Bien'ici et un sur SeLoger aussi (relecteur, 04/12).
 export function withoutDuplicateListings<T extends Entry>(
   entries: readonly T[],
-): { kept: T[]; duplicates: number } {
+): {
+  kept: T[];
+  duplicates: number;
+  // Lot I — les sources que chaque bien gardé réunit : la sienne, et celles des annonces absorbées.
+  sourcesOf: Map<CompetitorCandidate, Set<CandidateSource>>;
+} {
   const rank = (portal: CandidateSource) => {
     const index = PRIORITY.indexOf(portal);
     return index === -1 ? PRIORITY.length : index;
@@ -89,7 +94,8 @@ export function withoutDuplicateListings<T extends Entry>(
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => rank(a.entry.portal) - rank(b.entry.portal) || a.index - b.index);
   const keptIndexes = new Set<number>();
-  const kept: { entry: Entry; absorbed: Set<CandidateSource> }[] = [];
+  const kept: { entry: Entry; absorbed: Set<CandidateSource>; sources: Set<CandidateSource> }[] =
+    [];
   let duplicates = 0;
   for (const { entry, index } of byPriority) {
     const byListing = kept.find(
@@ -100,11 +106,38 @@ export function withoutDuplicateListings<T extends Entry>(
       kept.find((other) => !other.absorbed.has(entry.portal) && lookAlike(other.entry, entry));
     if (twin) {
       twin.absorbed.add(entry.portal);
+      twin.sources.add(entry.portal);
       duplicates += 1;
       continue;
     }
-    kept.push({ entry, absorbed: new Set() });
+    kept.push({ entry, absorbed: new Set(), sources: new Set([entry.portal]) });
     keptIndexes.add(index);
   }
-  return { kept: entries.filter((_, index) => keptIndexes.has(index)), duplicates };
+  return {
+    kept: entries.filter((_, index) => keptIndexes.has(index)),
+    duplicates,
+    sourcesOf: new Map(kept.map((item) => [item.entry.candidate, item.sources])),
+  };
+}
+
+// Lot I (Jean-Guy, 04/12) — d'où viennent les biens proposés : Stream Estate seul, les portails
+// seuls (un ou plusieurs), ou les deux. Ce qui dira si l'on peut réduire Stream Estate.
+export type SourceSplit = { streamOnly: number; portalsOnly: number; both: number };
+
+// Un bien absent de la carte des sources (il n'est pas passé par le dédoublonnage) ne compte que
+// sa propre source : jamais deviner.
+export function sourceSplit(
+  entries: readonly Entry[],
+  sourcesOf: ReadonlyMap<CompetitorCandidate, ReadonlySet<CandidateSource>>,
+): SourceSplit {
+  const split: SourceSplit = { streamOnly: 0, portalsOnly: 0, both: 0 };
+  for (const entry of entries) {
+    const sources = sourcesOf.get(entry.candidate) ?? new Set<CandidateSource>([entry.portal]);
+    const stream = sources.has(STREAM_ESTATE_SOURCE);
+    const portal = [...sources].some((source) => source !== STREAM_ESTATE_SOURCE);
+    if (stream && portal) split.both += 1;
+    else if (stream) split.streamOnly += 1;
+    else split.portalsOnly += 1;
+  }
+  return split;
 }

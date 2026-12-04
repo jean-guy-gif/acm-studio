@@ -49,7 +49,7 @@ $$;
 
 -- Les tables à `agency_id` que PERSONNE ne lit depuis le navigateur, pas même leur agence.
 create function pg_temp.closed_to_browser(p_table text) returns boolean language sql immutable as $$
-  select p_table in ('app_errors', 'live_reopenings')
+  select p_table in ('app_errors', 'live_reopenings', 'search_source_mix')
 $$;
 
 -- Une valeur d'essai imposée par une contrainte CHECK, que le générateur ne peut pas deviner.
@@ -59,6 +59,8 @@ create function pg_temp.fixture(p_table text, p_column text) returns text langua
     when 'agency_invitations.role' then $v$'advisor'$v$
     when 'app_errors.source' then $v$'server'$v$
     when 'app_errors.page' then $v$'/essai'$v$
+    -- Lot I — la sorte d'une recherche mesurée.
+    when 'search_source_mix.kind' then $v$'competitors'$v$
     when 'competitor_decisions.decision' then $v$'rejected'$v$
     when 'competitor_prospecting_files.version' then $v$'owner'$v$
     when 'project_price_positionings.confidence_level' then $v$'medium'$v$

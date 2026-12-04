@@ -3610,6 +3610,63 @@ export type Database = {
           },
         ];
       };
+      search_source_mix: {
+        Row: {
+          agency_id: string;
+          billed_adverts: number;
+          both_sources: number;
+          cost_cents: number;
+          created_at: string;
+          id: string;
+          kind: string;
+          portals_only: number;
+          portals_read: number;
+          stream_called: boolean;
+          stream_only: number;
+          stream_version: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_id: string;
+          billed_adverts?: number;
+          both_sources?: number;
+          cost_cents?: number;
+          created_at?: string;
+          id: string;
+          kind: string;
+          portals_only?: number;
+          portals_read?: number;
+          stream_called?: boolean;
+          stream_only?: number;
+          stream_version?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          agency_id?: string;
+          billed_adverts?: number;
+          both_sources?: number;
+          cost_cents?: number;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          portals_only?: number;
+          portals_read?: number;
+          stream_called?: boolean;
+          stream_only?: number;
+          stream_version?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'search_source_mix_agency_id_fkey';
+            columns: ['agency_id'];
+            isOneToOne: false;
+            referencedRelation: 'agencies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       seller_synthesis_links: {
         Row: {
           agency_id: string;
@@ -4205,6 +4262,21 @@ export type Database = {
       purge_stale_listing_copies: { Args: Record<PropertyKey, never>; Returns: number };
       purge_stale_listing_texts: { Args: Record<PropertyKey, never>; Returns: number };
       purge_stale_owner_addresses: { Args: Record<PropertyKey, never>; Returns: number };
+      record_search_mix: {
+        Args: {
+          p_agency_id: string;
+          p_billed?: number;
+          p_both?: number;
+          p_cost_cents?: number;
+          p_id: string;
+          p_kind: string;
+          p_portals_only?: number;
+          p_portals_read?: number;
+          p_stream_only?: number;
+          p_stream_version?: string;
+        };
+        Returns: undefined;
+      };
       reopen_live: {
         Args: {
           p_operator_email: string;

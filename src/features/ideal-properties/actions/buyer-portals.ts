@@ -25,6 +25,9 @@ import {
 } from '@/features/competitor-search/types';
 import { normalizePropertyType } from '@/features/competitor-search/utils/normalize-property-type';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
+import { idealSourceSplit } from '@/features/search-mix/ideal-source-split';
+import { IDEAL_CATEGORIES } from '@/features/ideal-properties/types';
 import {
   categorizeIdeal,
   type IdealCategorization,
@@ -213,8 +216,25 @@ const streamSchema = z
   .max(2000)
   .transform((cards) => cards.slice(0, 300));
 
+// Lot I — la mesure des sources d'un clic « Trouver sur le marché » : son identifiant, les biens de
+// Stream Estate rangés dans les catégories (leur lien, revalidés : parmi ceux envoyés), le nombre
+// de portails lus.
+const mixSchema = z.object({
+  id: z.string().max(64),
+  proposedStream: z.array(z.string().max(2000)).max(2000),
+  portalsRead: z.number().int().min(0).max(4),
+});
+export type IdealPortalsMix = z.infer<typeof mixSchema>;
+
 export type CategorizeIdealPortalsResult =
-  | { ok: true; categorized: IdealCategorization; duplicates: number; seenOn: string }
+  | {
+      ok: true;
+      categorized: IdealCategorization;
+      duplicates: number;
+      seenOn: string;
+      // Lot I — les biens de Stream Estate (leur lien) que les portails ont aussi montrés.
+      streamAlsoOnPortals: string[];
+    }
   | { ok: false; error: string };
 
 // Les cartes lues sur les portails, rangées dans les catégories de la fiche (M118), après avoir
@@ -223,6 +243,7 @@ export async function categorizeIdealPortals(
   buyerId: string,
   streamCandidates: CompetitorCandidate[],
   portals: Pick<PortalSearchResult, 'portal' | 'label' | 'candidates'>[],
+  mix?: IdealPortalsMix | null,
 ): Promise<CategorizeIdealPortalsResult> {
   const parsedPortals = portalsSchema.safeParse(portals);
   const parsedStream = streamSchema.safeParse(streamCandidates);
@@ -248,16 +269,47 @@ export async function categorizeIdealPortals(
       })),
     ),
   ];
-  const { kept, duplicates } = withoutDuplicateListings(entries);
+  const { kept, duplicates, sourcesOf } = withoutDuplicateListings(entries);
+  const streamAlsoOnPortals = kept
+    .filter(
+      (entry) =>
+        entry.portal === STREAM_ESTATE_SOURCE &&
+        [...(sourcesOf.get(entry.candidate) ?? [])].some(
+          (source) => source !== STREAM_ESTATE_SOURCE,
+        ),
+    )
+    .map((entry) => entry.candidate.url);
   const fromPortals = kept
     .filter((entry) => entry.portal !== STREAM_ESTATE_SOURCE)
     .map((entry) => entry.candidate);
+  const categorized = categorizeIdeal(buyer, fromPortals, deduced.criteria);
+  // Lot I — d'où viennent les biens proposés (rangés dans les catégories) : jamais la démonstration.
+  const parsedMix = mix == null ? null : mixSchema.safeParse(mix);
+  const mixId = parsedMix?.success ? mixIdOf(parsedMix.data.id) : null;
+  if (parsedMix?.success && mixId && !(await isDemoAgency(profile.agency_id))) {
+    await recordSearchMix({
+      id: mixId,
+      agencyId: profile.agency_id,
+      kind: 'ideal',
+      split: idealSourceSplit({
+        sentStream: (parsedStream.data as CompetitorCandidate[]).map((candidate) => candidate.url),
+        proposedStream: parsedMix.data.proposedStream,
+        streamAlsoOnPortals,
+        portalsProposed: IDEAL_CATEGORIES.reduce(
+          (sum, category) => sum + categorized.byCategory[category].length,
+          0,
+        ),
+      }),
+      portalsRead: parsedMix.data.portalsRead,
+    });
+  }
   return {
     ok: true,
-    categorized: categorizeIdeal(buyer, fromPortals, deduced.criteria),
+    categorized,
     duplicates,
     // Le jour de la lecture : « affiché le », jamais « disponible » (M118).
     seenOn: new Date().toISOString().slice(0, 10),
+    streamAlsoOnPortals,
   };
 }
 

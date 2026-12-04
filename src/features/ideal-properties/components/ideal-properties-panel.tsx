@@ -180,6 +180,16 @@ export const RETAIN_BUTTON = 'Retenir la sélection';
 
 type Market = IdealSearchResult & { ok: true };
 
+// Lot I — les biens de Stream Estate rangés dans ses catégories : leurs liens, pour la mesure des
+// sources (rien d'autre ne part).
+function proposedStreamOf(stream: Market | null): string[] {
+  return stream
+    ? IDEAL_CATEGORIES.flatMap((category) =>
+        stream.categorized.byCategory[category].map((entry) => entry.candidate.url),
+      )
+    : [];
+}
+
 // Lot H2 — d'un bien de Stream Estate, les seuls champs qui le reconnaissent sur un portail : ni
 // texte, ni photos ne repartent vers le serveur (correctif d'import du 12/10).
 function dedupFields(candidate: CompetitorCandidate): CompetitorCandidate {
@@ -534,7 +544,7 @@ export function IdealPropertiesPanel({
         ? []
         : BUYER_GROUPS.flatMap((group) => agency.matches[group].map((hit) => hit.candidate.key));
       const outcome = await runPaidSearch(detect, () =>
-        searchIdealProperties(buyerId, resume, agencyKeys),
+        searchIdealProperties(buyerId, resume, agencyKeys, mixRef.current?.id ?? null),
       );
       if (!outcome.ran) {
         setExtensionIssue(missingExtensionIssue());
@@ -617,6 +627,25 @@ export function IdealPropertiesPanel({
   const portalReadRef = useRef<
     Pick<PortalSearchResult, 'portal' | 'label' | 'candidates'>[] | null
   >(null);
+  // Lot I — le clic « Trouver sur le marché » en cours : son identifiant et les portails lus ;
+  // « Chercher encore » et « Relire les portails » complètent sa ligne de la mesure des sources.
+  const mixRef = useRef<{ id: string; portalsRead: number } | null>(null);
+  const mixOf = (stream: Market | null) =>
+    mixRef.current
+      ? {
+          id: mixRef.current.id,
+          proposedStream: proposedStreamOf(stream),
+          portalsRead: mixRef.current.portalsRead,
+        }
+      : null;
+  // Sans portail lu, les comptes de Stream Estate seul : la mesure, rien à l'écran.
+  const countStreamOnly = (stream: Market | null) => {
+    if (stream == null || mixRef.current == null) return;
+    void categorizeIdealPortals(buyerId, stream.portal.candidates.map(dedupFields), [], {
+      ...mixOf(stream)!,
+      portalsRead: 0,
+    }).catch(() => undefined);
+  };
   // Au serveur, les cartes rangées dans les catégories de la fiche, sans celles qui doublent un bien
   // de Stream Estate ; de Stream Estate ne partent que les champs qui reconnaissent un même bien.
   const rangePortals = async (
@@ -628,6 +657,7 @@ export function IdealPropertiesPanel({
       buyerId,
       (stream?.portal.candidates ?? []).map(dedupFields),
       portals,
+      mixOf(stream),
     ).catch(() => ({ ok: false as const, error: TABS_NOT_READ }));
     if (!ranged.ok) return ranged;
     setPortalMarket({
@@ -641,7 +671,7 @@ export function IdealPropertiesPanel({
   const readBuyerPortals = async (
     opening: Opening & { scope: SearchScope },
     stream: Market | null,
-  ) => {
+  ): Promise<boolean> => {
     const notes = [...opening.notes];
     setReadSummary([]);
     setReading(true);
@@ -650,7 +680,7 @@ export function IdealPropertiesPanel({
       if (!result.ok) {
         if (result.reason === 'outdated') setExtensionIssue('outdated');
         else notes.push(result.reason === 'none' ? NO_PORTAL_TAB : TABS_NOT_READ);
-        return;
+        return false;
       }
       const inScope = result.pages.filter((page) =>
         inSearchScope(page.ok ? page.finalUrl : page.url, opening.scope),
@@ -675,10 +705,20 @@ export function IdealPropertiesPanel({
         label,
         candidates,
       }));
+      if (mixRef.current) {
+        mixRef.current.portalsRead = Math.min(
+          4,
+          new Set(
+            read.portals
+              .filter((portal) => portal.candidates.length > 0)
+              .map((portal) => portal.portal),
+          ).size,
+        );
+      }
       const ranged = await rangePortals(stream);
       if (!ranged.ok) {
         notes.push(ranged.error);
-        return;
+        return false;
       }
       const kept = IDEAL_CATEGORIES.flatMap((category) =>
         ranged.categorized.byCategory[category].flatMap((entry) => {
@@ -692,6 +732,7 @@ export function IdealPropertiesPanel({
       );
       setReadSummary(describeReadCounts(read.counts, kept, 'rangée'));
       void rememberBuyerPortalPlaces(buyerId, read.learnInput).catch(() => undefined);
+      return true;
     } finally {
       setPortalNotes(notes);
       setPortalsSearched(true);
@@ -710,6 +751,8 @@ export function IdealPropertiesPanel({
     setPortalsSearched(false);
     setPortalMarket(null);
     setSearchingAll(true);
+    portalReadRef.current = null;
+    mixRef.current = demo ? null : { id: crypto.randomUUID(), portalsRead: 0 };
     try {
       const ping = await detect();
       if (!ping.available) {
@@ -731,9 +774,12 @@ export function IdealPropertiesPanel({
           return null;
         }),
       ]);
-      if (opening?.opened && opening.scope) {
-        await readBuyerPortals({ ...opening, scope: opening.scope }, stream);
-      } else if (opening) {
+      const ranged =
+        opening?.opened && opening.scope
+          ? await readBuyerPortals({ ...opening, scope: opening.scope }, stream)
+          : false;
+      if (!ranged) countStreamOnly(stream);
+      if (opening && !(opening.opened && opening.scope)) {
         setPortalNotes(opening.notes);
         setPortalsSearched(true);
       }
@@ -1951,7 +1997,7 @@ export function IdealPropertiesPanel({
                         if (more && portalReadRef.current) {
                           const ranged = await rangePortals(more);
                           if (!ranged.ok) setPortalNotes((notes) => [...notes, ranged.error]);
-                        }
+                        } else countStreamOnly(more);
                       })()
                     }
                   >

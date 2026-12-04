@@ -171,7 +171,13 @@ type Props = {
   // Le serveur prépare les critères et classe (avec l'apprentissage) ; la LECTURE des onglets
   // de recherche se fait par l'extension, dans le navigateur.
   prepareAction: () => Promise<PrepareSearchResult>;
-  rankAction: (portals: PortalSearchResult[]) => Promise<RankSearchResult>;
+  // Lot I — `mixId` et `portalsRead` : les étapes d'un clic « Chercher les concurrents » écrivent
+  // d'où viennent les biens proposés (`search_source_mix`) ; sans eux, rien n'est écrit.
+  rankAction: (
+    portals: PortalSearchResult[],
+    mixId?: string | null,
+    portalsRead?: number,
+  ) => Promise<RankSearchResult>;
   recordDecisionAction: (formData: FormData) => Promise<RecordDecisionResult>;
   // §8 — import d'un concurrent depuis le HTML lu par l'extension, et écriture des
   // décisions du lot (retenues + écartées) en un appel.
@@ -183,7 +189,10 @@ type Props = {
   // Essai Stream Estate — fourni par la page SEULEMENT si la clé est définie côté serveur ;
   // absent, le bouton n'existe pas.
   // Mission 71 — `resume` : « Chercher encore », reprise au plafond.
-  streamEstateAction?: (resume?: StreamEstateResume | null) => Promise<StreamEstateSearchResult>;
+  streamEstateAction?: (
+    resume?: StreamEstateResume | null,
+    mixId?: string | null,
+  ) => Promise<StreamEstateSearchResult>;
   // Mission 100 — le budget de recherche du mois est atteint : le bouton est remplacé.
   budgetReached?: boolean;
   // Mission 107 — la recherche Stream Estate existe pour ce dossier (clé définie, pas un
@@ -497,6 +506,9 @@ export function CompetitorSearchPanel({
   // La liste des portails la plus récente, lue sans attendre un nouveau rendu : la recherche
   // enchaîne Stream Estate puis la lecture des onglets dans le même geste.
   const portalsRef = useRef<PortalSearchResult[] | null>(null);
+  // Lot I — le clic « Chercher les concurrents » en cours : son identifiant et les portails lus ;
+  // « Chercher encore » et « Relire les portails » complètent sa ligne de la mesure des sources.
+  const mixRef = useRef<{ id: string; portalsRead: number } | null>(null);
   // Essai Stream Estate — recherche en cours, et ce qu'elle a coûté / rapporté.
   const [streamSearching, setStreamSearching] = useState(false);
   const [streamNote, setStreamNote] = useState<StreamEstateSearchNote | null>(null);
@@ -581,10 +593,13 @@ export function CompetitorSearchPanel({
 
   // Reclasse (serveur, avec l'apprentissage) après toute mise à jour de la liste des
   // portails. Le classement est la seule vue « du plus au moins ressemblant ».
-  async function refreshRanking(next: PortalSearchResult[]) {
+  // Lot I — `measured` : une étape du clic (Stream Estate, lecture des portails), dont le classement
+  // dit d'où viennent les biens proposés ; les autres reclassements n'écrivent rien.
+  async function refreshRanking(next: PortalSearchResult[], measured = false) {
     portalsRef.current = next;
     setPortals(next);
-    const rank = await rankAction(next);
+    const mix = measured && !demo ? mixRef.current : null;
+    const rank = mix ? await rankAction(next, mix.id, mix.portalsRead) : await rankAction(next);
     if (rank.ok) {
       setRanked(rank.ranked);
       setAdmissibility({
@@ -755,6 +770,10 @@ export function CompetitorSearchPanel({
       setError(null);
       setExtensionIssue(null);
     }
+    // « Chercher encore » sur un résultat rouvert (aucun clic en cours) : une recherche à part.
+    if (mixRef.current == null && !demo) {
+      mixRef.current = { id: crypto.randomUUID(), portalsRead: 0 };
+    }
     setStreamSearching(true);
     try {
       // Mission 93 — seule l'extension permet d'importer ce que la recherche trouve : sans elle,
@@ -767,6 +786,7 @@ export function CompetitorSearchPanel({
                 memory: resumeMemory(previousPortal.candidates, savedSettings?.filters ?? null),
               }
             : null,
+          demo ? null : (mixRef.current?.id ?? null),
         ),
       );
       if (!outcome.ran) {
@@ -801,7 +821,7 @@ export function CompetitorSearchPanel({
       // vigueur admettent.
       const sorted = sortReceived(candidates, prep.settings.filters);
       setStreamRaw(streamPortal);
-      await refreshRanking([...others, { ...streamPortal, candidates: sorted.candidates }]);
+      await refreshRanking([...others, { ...streamPortal, candidates: sorted.candidates }], true);
       const merged = mergeStreamEstateNote(previousNote, {
         billed: result.billed,
         stop: result.stop,
@@ -949,7 +969,17 @@ export function CompetitorSearchPanel({
       setSelection({});
       setImportProgress(null);
       setImportFailures([]);
-      const rank = await refreshRanking(withStreamEstate(read.portals));
+      if (mixRef.current) {
+        mixRef.current.portalsRead = Math.min(
+          4,
+          new Set(
+            read.portals
+              .filter((portal) => portal.candidates.length > 0)
+              .map((portal) => portal.portal),
+          ).size,
+        );
+      }
+      const rank = await refreshRanking(withStreamEstate(read.portals), true);
       if (rank.ok) {
         setReadSummary(describeReadCounts(read.counts, rank.ranked));
       }
@@ -1000,6 +1030,7 @@ export function CompetitorSearchPanel({
     setPortalNotes([]);
     setPortalsSearched(false);
     setSearchingAll(true);
+    mixRef.current = demo ? null : { id: crypto.randomUUID(), portalsRead: 0 };
     try {
       const ping = await detect();
       if (!ping.available) {

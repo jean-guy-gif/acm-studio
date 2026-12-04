@@ -9,6 +9,8 @@ import { geoProvider } from '@/features/competitor-search/services/geo-provider'
 import { DEMO_LISTINGS } from '@/features/demo/data/scenarios';
 import { demoStreamEstatePage } from '@/features/demo/services/demo-stream-estate';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
+import { streamEstateVersion } from '@/features/competitor-search/services/stream-estate-config';
 import {
   baseStreamEstateQuery,
   withoutSheetExtras,
@@ -125,6 +127,9 @@ const GENERIC_ERROR = 'La recherche Stream Estate a échoué. Réessayez.';
 export async function searchStreamEstate(
   projectId: string,
   resume?: StreamEstateResume | null,
+  // Lot I — l'identifiant du clic « Chercher les concurrents » : ce que la recherche a facturé
+  // s'ajoute à sa ligne (`search_source_mix`).
+  mixId?: string | null,
 ): Promise<StreamEstateSearchResult> {
   const parsedResume = resume == null ? null : resumeSchema.safeParse(resume);
   if (parsedResume != null && !parsedResume.success) {
@@ -316,6 +321,17 @@ export async function searchStreamEstate(
   // Comptée que la recherche ait abouti ou non : ce qui est facturé est dépensé ; le reste de la
   // réservation est rendu.
   if (reservation?.ok) await settleSearchBudget(reservation.reservationId, billed);
+  // Lot I — la mesure des sources : l'agence de démonstration n'y entre pas (tout y est simulé).
+  const mix = mixIdOf(mixId);
+  if (mix && !demo) {
+    await recordSearchMix({
+      id: mix,
+      agencyId: profile.agency_id,
+      kind: 'competitors',
+      billed,
+      streamVersion: streamEstateVersion(),
+    });
+  }
   if (!outcome.ok) {
     return {
       ok: false,

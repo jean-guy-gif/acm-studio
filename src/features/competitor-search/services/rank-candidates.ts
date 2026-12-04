@@ -27,7 +27,10 @@ import {
   SURFACE_FLOOR_SQM,
   WIDEST_SURFACE_TOLERANCE,
 } from '@/features/competitor-search/utils/surface-tolerance';
-import { withoutDuplicateListings } from '@/features/competitor-search/services/duplicate-listings';
+import {
+  sourceSplit,
+  withoutDuplicateListings,
+} from '@/features/competitor-search/services/duplicate-listings';
 import { isSameStreamEstateProperty } from '@/features/competitor-search/services/stream-estate';
 import {
   NEIGHBOUR_TIER,
@@ -358,7 +361,11 @@ export function rankCandidates(
   }
   // Lot H — Stream Estate et les portails lus ensemble : un bien vu par deux sources ne compte
   // qu'une fois (`duplicate-listings.ts`).
-  const { kept: pool, duplicates: duplicatesMerged } = withoutDuplicateListings(received);
+  const {
+    kept: pool,
+    duplicates: duplicatesMerged,
+    sourcesOf,
+  } = withoutDuplicateListings(received);
 
   // Le neuf est mis de côté AVANT tout : il ne pèse ni sur le choix du cran, ni sur les comptes.
   const oldPool = pool.filter((entry) => !entry.candidate.isNewBuild);
@@ -519,5 +526,6 @@ export function rankCandidates(
     target: TARGET,
     minimum: MINIMUM,
     duplicatesMerged,
+    sourceSplit: sourceSplit(ranked, sourcesOf),
   };
 }
