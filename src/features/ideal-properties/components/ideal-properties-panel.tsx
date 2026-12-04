@@ -544,7 +544,7 @@ export function IdealPropertiesPanel({
         ? []
         : BUYER_GROUPS.flatMap((group) => agency.matches[group].map((hit) => hit.candidate.key));
       const outcome = await runPaidSearch(detect, () =>
-        searchIdealProperties(buyerId, resume, agencyKeys, mixRef.current?.id ?? null),
+        searchIdealProperties(buyerId, resume, agencyKeys, mixRef.current),
       );
       if (!outcome.ran) {
         setExtensionIssue(missingExtensionIssue());
@@ -627,24 +627,19 @@ export function IdealPropertiesPanel({
   const portalReadRef = useRef<
     Pick<PortalSearchResult, 'portal' | 'label' | 'candidates'>[] | null
   >(null);
-  // Lot I — le clic « Trouver sur le marché » en cours : son identifiant et les portails lus ;
-  // « Chercher encore » et « Relire les portails » complètent sa ligne de la mesure des sources.
-  const mixRef = useRef<{ id: string; portalsRead: number } | null>(null);
+  // Lot I — l'identifiant du clic « Trouver sur le marché » en cours : « Chercher encore » et
+  // « Relire les portails » complètent sa ligne de la mesure des sources (le serveur exclut la
+  // démonstration).
+  const mixRef = useRef<string | null>(null);
   const mixOf = (stream: Market | null) =>
-    mixRef.current
-      ? {
-          id: mixRef.current.id,
-          proposedStream: proposedStreamOf(stream),
-          portalsRead: mixRef.current.portalsRead,
-        }
-      : null;
+    mixRef.current ? { id: mixRef.current, proposedStream: proposedStreamOf(stream) } : null;
   // Sans portail lu, les comptes de Stream Estate seul : la mesure, rien à l'écran.
   const countStreamOnly = (stream: Market | null) => {
-    if (stream == null || mixRef.current == null) return;
-    void categorizeIdealPortals(buyerId, stream.portal.candidates.map(dedupFields), [], {
-      ...mixOf(stream)!,
-      portalsRead: 0,
-    }).catch(() => undefined);
+    const mix = mixOf(stream);
+    if (stream == null || mix == null) return;
+    void categorizeIdealPortals(buyerId, stream.portal.candidates.map(dedupFields), [], mix).catch(
+      () => undefined,
+    );
   };
   // Au serveur, les cartes rangées dans les catégories de la fiche, sans celles qui doublent un bien
   // de Stream Estate ; de Stream Estate ne partent que les champs qui reconnaissent un même bien.
@@ -705,16 +700,6 @@ export function IdealPropertiesPanel({
         label,
         candidates,
       }));
-      if (mixRef.current) {
-        mixRef.current.portalsRead = Math.min(
-          4,
-          new Set(
-            read.portals
-              .filter((portal) => portal.candidates.length > 0)
-              .map((portal) => portal.portal),
-          ).size,
-        );
-      }
       const ranged = await rangePortals(stream);
       if (!ranged.ok) {
         notes.push(ranged.error);
@@ -752,7 +737,7 @@ export function IdealPropertiesPanel({
     setPortalMarket(null);
     setSearchingAll(true);
     portalReadRef.current = null;
-    mixRef.current = demo ? null : { id: crypto.randomUUID(), portalsRead: 0 };
+    mixRef.current = crypto.randomUUID();
     try {
       const ping = await detect();
       if (!ping.available) {

@@ -45,7 +45,17 @@ describe('summarizeSourceMix (lot I)', () => {
       both: 6,
       withPortals: { searches: 1, costCents: 60, streamOnly: 4, portalsOnly: 10, both: 6 },
     });
-    expect(ideal).toMatchObject({ kind: 'ideal', searches: 1, streamSearches: 0, costCents: 0 });
+    // Sans Stream Estate dans ce clic, ses biens affichés viennent d'une recherche précédente :
+    // seuls comptent les portails, « les deux » compris.
+    expect(ideal).toMatchObject({
+      kind: 'ideal',
+      searches: 1,
+      streamSearches: 0,
+      costCents: 0,
+      streamOnly: 0,
+      portalsOnly: 16,
+      both: 0,
+    });
     expect(ideal!.withPortals.searches).toBe(0);
   });
 

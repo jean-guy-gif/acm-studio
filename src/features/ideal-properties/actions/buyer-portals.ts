@@ -27,6 +27,7 @@ import { normalizePropertyType } from '@/features/competitor-search/utils/normal
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
 import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
 import { idealSourceSplit } from '@/features/search-mix/ideal-source-split';
+import { portalsReadOf } from '@/features/search-mix/portals-read';
 import { IDEAL_CATEGORIES } from '@/features/ideal-properties/types';
 import {
   categorizeIdeal,
@@ -216,13 +217,13 @@ const streamSchema = z
   .max(2000)
   .transform((cards) => cards.slice(0, 300));
 
-// Lot I — la mesure des sources d'un clic « Trouver sur le marché » : son identifiant, les biens de
-// Stream Estate rangés dans les catégories (leur lien, revalidés : parmi ceux envoyés), le nombre
-// de portails lus.
+// Lot I — la mesure des sources d'un clic « Trouver sur le marché » : son identifiant et les liens
+// des biens de Stream Estate que l'écran a rangés dans les catégories. Ces liens viennent du
+// navigateur : le serveur ne les compte que parmi ceux envoyés, sans doublon ; il ne les reclasse
+// pas (ils lui arrivent sans leurs champs). Les portails lus, il les compte lui-même.
 const mixSchema = z.object({
   id: z.string().max(64),
   proposedStream: z.array(z.string().max(2000)).max(2000),
-  portalsRead: z.number().int().min(0).max(4),
 });
 export type IdealPortalsMix = z.infer<typeof mixSchema>;
 
@@ -232,8 +233,6 @@ export type CategorizeIdealPortalsResult =
       categorized: IdealCategorization;
       duplicates: number;
       seenOn: string;
-      // Lot I — les biens de Stream Estate (leur lien) que les portails ont aussi montrés.
-      streamAlsoOnPortals: string[];
     }
   | { ok: false; error: string };
 
@@ -300,7 +299,7 @@ export async function categorizeIdealPortals(
           0,
         ),
       }),
-      portalsRead: parsedMix.data.portalsRead,
+      portalsRead: portalsReadOf(parsedPortals.data),
     });
   }
   return {
@@ -309,7 +308,6 @@ export async function categorizeIdealPortals(
     duplicates,
     // Le jour de la lecture : « affiché le », jamais « disponible » (M118).
     seenOn: new Date().toISOString().slice(0, 10),
-    streamAlsoOnPortals,
   };
 }
 

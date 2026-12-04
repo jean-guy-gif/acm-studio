@@ -79,8 +79,8 @@ export default async function ErrorsPage() {
       cell(counts.streamOnly, shares?.streamOnly),
       cell(counts.portalsOnly, shares?.portalsOnly),
       cell(counts.both, shares?.both),
-      formatEuro(counts.costCents / 100),
-      perStream == null ? '—' : formatEuro(perStream / 100, { maxDecimals: 2 }),
+      formatEuro(counts.costCents / 100, { minDecimals: 2, maxDecimals: 2 }),
+      perStream == null ? '—' : formatEuro(perStream / 100, { minDecimals: 2, maxDecimals: 2 }),
     ];
   };
 

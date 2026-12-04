@@ -54,13 +54,20 @@ const empty = (): SourceMixCounts => ({
   both: 0,
 });
 
+// Une recherche qui n'a pas appelé Stream Estate (forfait atteint, refus, panne) montre encore le
+// résultat payé d'une recherche précédente (M107) : ces biens-là ne sont pas les siens. Elle ne
+// compte que ce que les portails ont apporté, « les deux » compris.
 function add(into: SourceMixCounts, row: SourceMixRow): void {
   into.searches += 1;
-  if (row.streamCalled) into.streamSearches += 1;
   into.costCents += row.costCents;
-  into.streamOnly += row.streamOnly;
-  into.portalsOnly += row.portalsOnly;
-  into.both += row.both;
+  if (row.streamCalled) {
+    into.streamSearches += 1;
+    into.streamOnly += row.streamOnly;
+    into.portalsOnly += row.portalsOnly;
+    into.both += row.both;
+  } else {
+    into.portalsOnly += row.portalsOnly + row.both;
+  }
 }
 
 export function summarizeSourceMix(
