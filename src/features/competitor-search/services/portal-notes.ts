@@ -54,6 +54,16 @@ export function openingNotes(
   ];
 }
 
+// Lot H (Jean-Guy, 04/12) — sans code postal, les portails ne trouvent pas la commune (SeLoger
+// affichait une page d'erreur pour « Saint laurent du var » sans code postal) : ils ne sont pas
+// ouverts, et l'écran le dit avant même la recherche.
+export const POSTAL_CODE_MISSING =
+  'Le bien vendeur n’a pas de code postal\u00a0: sans lui, les portails ne trouvent pas la commune. Ajoutez-le dans «\u00a0Bien vendeur\u00a0», puis relancez la recherche.';
+
+export function hasPostalCode(postalCode: string | null | undefined): boolean {
+  return /^\d{5}$/.test(postalCode?.trim() ?? '');
+}
+
 export const TABS_NOT_OPENED = 'Les onglets des portails n’ont pas pu s’ouvrir.';
 export const NO_PORTAL_TAB = `Aucun onglet de ${PORTAL_NAMES} n’a pu être lu.`;
 export const TABS_NOT_READ = `Les onglets des portails n’ont pas pu être lus — ${RELIRE} pour réessayer.`;
@@ -110,7 +120,12 @@ export function inSearchScope(url: string, scope: SearchScope): boolean {
 export function readingNotes(
   pages: readonly { ok: boolean; url: string; reason?: string }[],
   read: Pick<SearchPagesRead, 'counts' | 'emptyUrls'>,
-  options: { opened?: readonly FilteredSearchLink[]; outOfScope?: number } = {},
+  options: {
+    opened?: readonly FilteredSearchLink[];
+    outOfScope?: number;
+    // Les pages sans carte qui écrivent une erreur (`showsNotFoundPage`).
+    errorUrls?: readonly string[];
+  } = {},
 ): string[] {
   const notes: string[] = [];
   const said = new Set(read.counts.map((count) => count.label));
@@ -130,6 +145,13 @@ export function readingNotes(
   for (const page of failed) {
     const label = tabPortalLabel(page);
     sayOnce(label, `${label} : l’onglet n’a pas pu être lu — ${RELIRE} pour réessayer.`);
+  }
+  for (const url of options.errorUrls ?? []) {
+    const label = tabPortalLabel({ url });
+    sayOnce(
+      label,
+      `${label}\u00a0: le portail affiche une page d’erreur — vérifiez la ville et le code postal du bien vendeur, puis relancez la recherche.`,
+    );
   }
   for (const url of read.emptyUrls) {
     const label = tabPortalLabel({ url });

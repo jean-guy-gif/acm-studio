@@ -15,10 +15,12 @@ import {
 //      surface à 2 m² près) : la V2 de Stream Estate rend les annonces SeLoger sans lien, et un
 //      même appartement est souvent publié sur SeLoger et sur Bien'ici. Exception à M61 (« jamais
 //      sur une ressemblance »), étendue des doublons de Stream Estate (M78) aux sources mêlées,
-//      comme pour les biens déjà vus d'un acquéreur (Lancement 3, 25/11). Deux annonces d'une MÊME
-//      source ne se fondent jamais ainsi (M61), hors Stream Estate (M78, déjà appliqué).
+//      comme pour les biens déjà vus d'un acquéreur (Lancement 3, 25/11), gardée par Jean-Guy le
+//      04/12. Correction du 04/12 (Jean-Guy, essai en production) : deux annonces identiques d'un
+//      MÊME portail ne font qu'une carte aussi (le même appartement publié sur Bien'ici par deux
+//      agences), au m² près — Stream Estate entre ses biens l'était déjà (M78, appliqué avant).
 // Le bien gardé est celui de la source la plus riche : Stream Estate (dates, baisses, DPE), puis
-// les portails dans l'ordre de la recherche.
+// les portails dans l'ordre de la recherche ; à source égale, le premier lu.
 
 const PRIORITY: CandidateSource[] = [
   STREAM_ESTATE_SOURCE,
@@ -45,20 +47,38 @@ function sameListing(a: Entry, b: Entry): boolean {
   return listingKeysOf(b.candidate).some((key) => keys.has(key));
 }
 
+// Sur un même portail, « identiques » (Jean-Guy, 04/12) : même prix, mêmes pièces, même surface au
+// m² près, même commune. Mesuré sur les pages réelles du dépôt (Nice, 4 pièces) : la tolérance de
+// 2 m² y fondait aussi des appartements différents au même prix rond (450 000 € pour 81,7, 82 et
+// 83,1 m²) ; au m² près, seuls restent les vrais doublons.
+const sameSquareMeters = (a: CompetitorCandidate, b: CompetitorCandidate): boolean =>
+  a.surfaceArea != null &&
+  b.surfaceArea != null &&
+  Math.round(a.surfaceArea) === Math.round(b.surfaceArea);
+
+// Un terrain connu des deux côtés et différent de plus de 10 % : deux maisons différentes, même au
+// même prix et à la même surface habitable.
+const differentLand = (a: CompetitorCandidate, b: CompetitorCandidate): boolean =>
+  a.landArea != null &&
+  b.landArea != null &&
+  Math.abs(a.landArea - b.landArea) > 0.1 * Math.max(a.landArea, b.landArea);
+
 function lookAlike(a: Entry, b: Entry): boolean {
   // Un programme neuf n'est jamais le même bien qu'une annonce de l'ancien.
   if (a.candidate.isNewBuild !== b.candidate.isNewBuild) return false;
+  if (differentLand(a.candidate, b.candidate)) return false;
+  if (a.portal === b.portal && !sameSquareMeters(a.candidate, b.candidate)) return false;
   return isSameStreamEstateProperty(a.candidate, b.candidate);
 }
 
-export function sameAcrossSources(a: Entry, b: Entry): boolean {
-  return a.portal !== b.portal && (sameListing(a, b) || lookAlike(a, b));
+export function sameListingOrLookAlike(a: Entry, b: Entry): boolean {
+  return (a.portal !== b.portal && sameListing(a, b)) || lookAlike(a, b);
 }
 
 // Garde chaque bien une fois ; dit combien de doublons ont été écartés. Par ressemblance, un bien
-// gardé n'absorbe qu'UNE annonce de chaque autre source : deux lots identiques publiés sur Bien'ici
-// et un seul sur SeLoger restent deux biens (relecteur, 04/12).
-export function withoutCrossSourceDuplicates<T extends Entry>(
+// gardé n'absorbe qu'UNE annonce de chaque source : trois lots identiques publiés sur Bien'ici
+// restent deux biens, deux sur Bien'ici et un sur SeLoger aussi (relecteur, 04/12).
+export function withoutDuplicateListings<T extends Entry>(
   entries: readonly T[],
 ): { kept: T[]; duplicates: number } {
   const rank = (portal: CandidateSource) => {
@@ -77,12 +97,7 @@ export function withoutCrossSourceDuplicates<T extends Entry>(
     );
     const twin =
       byListing ??
-      kept.find(
-        (other) =>
-          other.entry.portal !== entry.portal &&
-          !other.absorbed.has(entry.portal) &&
-          lookAlike(other.entry, entry),
-      );
+      kept.find((other) => !other.absorbed.has(entry.portal) && lookAlike(other.entry, entry));
     if (twin) {
       twin.absorbed.add(entry.portal);
       duplicates += 1;

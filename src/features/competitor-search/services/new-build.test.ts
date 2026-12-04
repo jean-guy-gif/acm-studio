@@ -47,7 +47,9 @@ function c(over: Partial<CompetitorCandidate>): CompetitorCandidate {
     key: `k${n}`,
     url: `https://www.seloger.com/annonces/achat/appartement/nice-06/${n}.htm`,
     title: null,
-    price: 450000,
+    // Lot H — chaque carte a son prix : deux annonces identiques d'un même portail n'en font
+    // qu'une (Jean-Guy, 04/12).
+    price: 450000 + n,
     surfaceArea: 80,
     roomsCount: 4,
     propertyType: 'apartment',

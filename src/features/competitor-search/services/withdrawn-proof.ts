@@ -70,6 +70,13 @@ export function provesWithdrawn(html: string, hostname: string): boolean {
   return NOT_FOUND.test(text) || mentionsFor(hostname).some((mention) => text.includes(mention));
 }
 
+// Lot H (Jean-Guy, 04/12) — une page de RÉSULTATS sans aucune carte qui écrit une erreur 404 ou
+// « page introuvable » : le portail n'a pas trouvé la recherche (souvent une commune sans code
+// postal). Mêmes formules que pour une annonce, jamais « 404 » seul.
+export function showsNotFoundPage(html: string): boolean {
+  return NOT_FOUND.test(plainText(html));
+}
+
 // Le code d'une page lue sans prix ni donnée : annonce retirée sur preuve, échec de lecture sinon.
 export function emptyPageCode(
   html: string,
