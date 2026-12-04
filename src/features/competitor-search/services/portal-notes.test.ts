@@ -107,7 +107,7 @@ describe('les portails, une ligne chacun', () => {
 
 describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', () => {
   const scope = {
-    city: 'Saint-Laurent-du-Var',
+    cities: ['Saint-Laurent-du-Var'],
     links: [
       {
         portal: 'seloger' as const,

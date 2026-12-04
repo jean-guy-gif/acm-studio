@@ -884,7 +884,7 @@ export function CompetitorSearchPanel({
     if (!prep.ok) {
       return { opened: false, notes: [prep.error], scope: null };
     }
-    const scope: SearchScope = { city: prep.city, links: prep.links, skipped: prep.skipped };
+    const scope: SearchScope = { cities: [prep.city], links: prep.links, skipped: prep.skipped };
     const notes = openingNotes(prep.city, prep.links, prep.skipped);
     if (prep.links.length === 0) {
       return { opened: false, notes, scope };

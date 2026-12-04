@@ -72,7 +72,10 @@ export function readSearchPages(pages: SearchPageInput[]): SearchPagesRead {
 }
 
 // Le récapitulatif par portail, après classement : « SeLoger : 30 annonces lues, 4 retenues ».
-export function describeReadCounts(counts: PortalReadCount[], ranked: RankedCandidate[]): string[] {
+export function describeReadCounts(
+  counts: PortalReadCount[],
+  ranked: readonly Pick<RankedCandidate, 'portal'>[],
+): string[] {
   return counts.map(({ portal, label, cardsRead }) => {
     const kept = ranked.filter((entry) => entry.portal === portal).length;
     return `${label}\u00a0: ${cardsRead} annonce${cardsRead > 1 ? 's' : ''} lue${cardsRead > 1 ? 's' : ''}, ${kept} retenue${kept > 1 ? 's' : ''}`;
