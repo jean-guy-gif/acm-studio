@@ -27,6 +27,7 @@ import {
   SURFACE_FLOOR_SQM,
   WIDEST_SURFACE_TOLERANCE,
 } from '@/features/competitor-search/utils/surface-tolerance';
+import { withoutCrossSourceDuplicates } from '@/features/competitor-search/services/cross-source-duplicates';
 import { isSameStreamEstateProperty } from '@/features/competitor-search/services/stream-estate';
 import {
   NEIGHBOUR_TIER,
@@ -319,12 +320,14 @@ export function rankCandidates(
   const prices = priceBounds(criteria);
 
   // Rassembler les candidats, en déduplicant par IDENTITÉ PUBLIÉE (mission 61 §2-C) : portail +
-  // clé de l'annonce quand elle existe, adresse sinon. On ne déduplique PLUS par ressemblance
-  // prix/surface (M61 §4) : deux biens distincts peuvent partager prix+surface+pièces+commune, et
-  // on préfère afficher deux fois que masquer un vrai concurrent. On ne déduplique PAS par la
+  // clé de l'annonce quand elle existe, adresse sinon. Dans une même source, on ne déduplique PAS
+  // par ressemblance prix/surface (M61 §4) : deux biens distincts peuvent partager
+  // prix+surface+pièces+commune, et on préfère afficher deux fois que masquer un vrai concurrent.
+  // Lot H — entre deux sources (Stream Estate et un portail, deux portails), la ressemblance de
+  // M78 décide, une annonce par source au plus (`cross-source-duplicates.ts`). On ne déduplique PAS par la
   // seule URL : chez M&A toutes les cartes partageaient l'adresse ficheAnnonce.php tant que la
   // query était vidée — la clé publiée, elle, reste distincte. Le type reste un filtre dur (M54).
-  const pool: PoolEntry[] = [];
+  const received: PoolEntry[] = [];
   const seen = new Set<string>();
   for (const portal of portals) {
     for (const candidate of portal.candidates) {
@@ -335,7 +338,7 @@ export function rankCandidates(
       // commune, même prix, mêmes pièces, surface à 2 m² près) n'apparaît qu'une fois.
       if (
         portal.portal === STREAM_ESTATE_SOURCE &&
-        pool.some(
+        received.some(
           (entry) =>
             entry.portal === STREAM_ESTATE_SOURCE &&
             isSameStreamEstateProperty(entry.candidate, candidate),
@@ -350,9 +353,13 @@ export function rankCandidates(
         continue;
       }
       seen.add(identity);
-      pool.push({ candidate, portal: portal.portal, portalLabel: portal.label, host });
+      received.push({ candidate, portal: portal.portal, portalLabel: portal.label, host });
     }
   }
+  // Lot H — Stream Estate et les portails lus ensemble : un bien vu par deux sources ne compte
+  // qu'une fois (`cross-source-duplicates.ts`).
+  const { kept: pool, duplicates: duplicatesAcrossSources } =
+    withoutCrossSourceDuplicates(received);
 
   // Le neuf est mis de côté AVANT tout : il ne pèse ni sur le choix du cran, ni sur les comptes.
   const oldPool = pool.filter((entry) => !entry.candidate.isNewBuild);
@@ -361,7 +368,9 @@ export function rankCandidates(
 
   // Choisir le premier cran qui atteint la cible ; sinon le dernier (STOP). Mission 71 — sur les
   // seuls PORTAILS : ils gardent exactement leurs filtres, Stream Estate a ses propres crans.
-  const portalOldPool = oldPool.filter((entry) => !isStream(entry));
+  // Lot H — sur les cartes REÇUES des portails, avant le dédoublonnage avec Stream Estate : les
+  // portails s'élargissent exactement comme quand ils étaient lus seuls.
+  const portalOldPool = received.filter((entry) => !entry.candidate.isNewBuild && !isStream(entry));
   let chosen = LEVELS[0];
   if (portalOldPool.length > 0) {
     for (const level of LEVELS) {
@@ -510,5 +519,6 @@ export function rankCandidates(
     newBuildHeld: newBuildPool.length - newBuildAdded,
     target: TARGET,
     minimum: MINIMUM,
+    duplicatesAcrossSources,
   };
 }

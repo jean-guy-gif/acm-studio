@@ -111,6 +111,10 @@ describe('parseStreamEstateResponse', () => {
         bedrooms: 3,
         priceChanges: [{ at: '2026-09-22', from: 449000, to: 429000, percent: -4.45 }],
         inseeCode: '06088',
+        // Lot H — ses annonces relisibles, pour le reconnaître sur un portail lu par l'extension.
+        listingUrls: expect.arrayContaining([
+          expect.stringMatching(/^https:\/\/www\.bienici\.com\//),
+        ]),
       },
       // Cette fixture ne porte ni position ni équipements : tout reste inconnu, donc neutre.
       features: {

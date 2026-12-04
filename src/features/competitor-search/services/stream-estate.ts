@@ -429,6 +429,15 @@ export function toCandidate(
       bedrooms: positive(property.bedroom),
       priceChanges: priceChanges(property.adverts),
       inseeCode: property.city?.insee?.trim() || null,
+      // Lot H — ses annonces relisibles, pour le reconnaître sur un portail lu par l'extension.
+      listingUrls: [
+        ...new Set(
+          property.adverts
+            .filter(isImportableAdvert)
+            .map((advert) => cleanAdvertUrl(advert.url))
+            .filter((value): value is string => value != null),
+        ),
+      ].slice(0, 10),
       ...(stale != null ? { staleOriginDays: stale } : {}),
       ...sheetExtras(property, origin),
     },

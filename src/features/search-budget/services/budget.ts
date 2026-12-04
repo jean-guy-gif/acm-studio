@@ -14,7 +14,7 @@ export const BUDGET_WARNING_RATIO = 0.8;
 export const BUDGET_REACHED_LABEL =
   'Votre forfait du mois est atteint\u00a0: contactez votre agence';
 export const BUDGET_REACHED_HINT =
-  '«\u00a0Ouvrir mes recherches\u00a0» et l’import par l’extension restent possibles.';
+  'La lecture de vos portails et l’import par l’extension restent possibles.';
 export const BUDGET_UNREADABLE_MESSAGE =
   'Le forfait du mois n’a pas pu être vérifié\u00a0: aucune recherche lancée. Réessayez.';
 
