@@ -10,6 +10,10 @@ import {
   type PlacePortal,
 } from '@/features/competitor-search/services/build-filtered-search-urls';
 import { loadSearchCriteria } from '@/features/competitor-search/queries/load-search-criteria';
+import {
+  hasPostalCode,
+  POSTAL_CODE_MISSING,
+} from '@/features/competitor-search/services/portal-notes';
 import { createClient } from '@/lib/supabase/server';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
 
@@ -36,6 +40,10 @@ export async function prepareOpenSearches(projectId: string): Promise<PrepareOpe
     };
   }
   const { criteria } = loaded;
+  // Lot H — sans code postal, les portails ne trouvent pas la commune : rien n'est ouvert.
+  if (!hasPostalCode(criteria.postalCode)) {
+    return { ok: false, error: POSTAL_CODE_MISSING };
+  }
 
   const placeIds: KnownPlaceIds = {};
   const cityKey = placeCityKey(criteria.city, criteria.postalCode);

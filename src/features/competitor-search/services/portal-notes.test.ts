@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  hasPostalCode,
   inSearchScope,
   openingNotes,
   readingNotes,
   searchHeadline,
 } from '@/features/competitor-search/services/portal-notes';
+import { showsNotFoundPage } from '@/features/competitor-search/services/withdrawn-proof';
 import { STREAM_ESTATE_SOURCE, type RankedCandidate } from '@/features/competitor-search/types';
 
 // Lot H (Jean-Guy, 04/12) — « Chercher les concurrents » dit en une ligne chaque portail qui ne
@@ -163,5 +165,31 @@ describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', (
         scope,
       ),
     ).toBe(true);
+  });
+});
+
+describe('le code postal et la page d’erreur (essai de Jean-Guy, 04/12)', () => {
+  it('sans code postal à cinq chiffres, pas de portail', () => {
+    expect(hasPostalCode('06700')).toBe(true);
+    expect(hasPostalCode(' 06700 ')).toBe(true);
+    expect(hasPostalCode(null)).toBe(false);
+    expect(hasPostalCode('')).toBe(false);
+    expect(hasPostalCode('6700')).toBe(false);
+  });
+
+  it('une page de résultats qui écrit une erreur : dite comme telle, jamais « aucune annonce »', () => {
+    const errorPage =
+      '<html><head><title>SeLoger</title></head><body><h1>Oups</h1><p>Cette page n’existe pas.</p></body></html>';
+    expect(showsNotFoundPage(errorPage)).toBe(true);
+    expect(showsNotFoundPage('<h1>Erreur 404</h1>')).toBe(true);
+    expect(
+      showsNotFoundPage('<title>Achat appartement — 404 annonces</title><p>404 000 €</p>'),
+    ).toBe(false);
+    const url = 'https://www.seloger.com/immobilier/achat/immo-saint-laurent-du-var/';
+    expect(
+      readingNotes([{ ok: true, url }], { counts: [], emptyUrls: [url] }, { errorUrls: [url] }),
+    ).toEqual([
+      'SeLoger\u00a0: le portail affiche une page d’erreur — vérifiez la ville et le code postal du bien vendeur, puis relancez la recherche.',
+    ]);
   });
 });

@@ -19,6 +19,7 @@ import { recordCompetitorDecisions } from '@/features/competitor-search/actions/
 import { saveSearchSettings } from '@/features/competitor-search/actions/save-search-settings';
 import { searchStreamEstate } from '@/features/competitor-search/actions/search-stream-estate';
 import { CompetitorSearchPanel } from '@/features/competitor-search/components/competitor-search-panel';
+import { hasPostalCode } from '@/features/competitor-search/services/portal-notes';
 import { loadSearchCriteria } from '@/features/competitor-search/queries/load-search-criteria';
 import { geoProvider } from '@/features/competitor-search/services/geo-provider';
 import { displayCommune } from '@/features/competitor-search/utils/arrondissements';
@@ -152,6 +153,7 @@ export default async function FindCompetitorsPage({ params }: FindCompetitorsPag
           searchSettings={searchSettings}
           expertMode={sessionProfile?.expert_mode === true}
           demo={demo}
+          postalCodeMissing={!hasPostalCode(property?.postal_code)}
         />
       ) : (
         <div

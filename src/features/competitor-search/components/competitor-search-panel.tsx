@@ -5,6 +5,7 @@ import type {
   SavedSearchesResult,
 } from '@/features/competitor-search/actions/saved-searches';
 import type { SavedSearch } from '@/features/competitor-search/services/saved-searches';
+import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { RemoteImage } from '@/components/ui/remote-image';
@@ -113,11 +114,13 @@ import { RELAUNCH_CONFIRM_TEXT } from '@/features/competitor-search/services/kep
 import { surfaceToleranceLabel } from '@/features/competitor-search/services/describe-loosening';
 import { SECTOR_NEUTRAL_MESSAGES } from '@/features/competitor-search/services/geocode-subject';
 import { splitVisible, VISIBLE_CANDIDATES } from '@/features/competitor-search/services/proximity';
+import { showsNotFoundPage } from '@/features/competitor-search/services/withdrawn-proof';
 import {
   inSearchScope,
   NO_PORTAL_TAB,
   openingNotes,
   PORTAL_NAMES,
+  POSTAL_CODE_MISSING,
   readingNotes,
   searchHeadline,
   TABS_NOT_OPENED,
@@ -208,6 +211,9 @@ type Props = {
   // Mission 114 — l'agence de démonstration : l'écran ne sonde pas l'extension, n'ouvre aucune
   // fenêtre de portail, ne parle ni de coût ni de portails ; les données viennent du serveur.
   demo?: boolean;
+  // Lot H — le bien vendeur n'a pas de code postal : les portails ne s'ouvrent pas, et l'écran le
+  // dit avant la recherche.
+  postalCodeMissing?: boolean;
 };
 
 // Seuil de ressemblance : sans fourchette saisie, une annonce en dessous n'est pas cochée d'office.
@@ -426,6 +432,7 @@ export function CompetitorSearchPanel({
   searchSettings,
   expertMode = false,
   demo = false,
+  postalCodeMissing = false,
 }: Props) {
   const [pending, startTransition] = useTransition();
   // Mission 114 — en démonstration, l'extension est tenue pour présente sans être sondée : la
@@ -920,10 +927,16 @@ export function CompetitorSearchPanel({
         page.ok ? [{ html: page.html, url: page.finalUrl }] : [],
       );
       const read = readSearchPages(pages);
+      // Lot H — une page sans carte qui écrit une erreur : le portail n'a pas trouvé la recherche.
+      const empty = new Set(read.emptyUrls);
+      const errorUrls = pages
+        .filter((page) => empty.has(page.url) && showsNotFoundPage(page.html))
+        .map((page) => page.url);
       notes.push(
         ...readingNotes(inScope, read, {
           opened: opening.scope.links,
           outOfScope: result.pages.length - inScope.length,
+          errorUrls,
         }),
       );
       const prep = await prepareAction();
@@ -1412,6 +1425,18 @@ export function CompetitorSearchPanel({
             <p className={`${hintText} w-full`}>
               {streamEstateAction ? 'Stream Estate, puis vos portails' : 'Vos portails'} (
               {PORTAL_NAMES}), que l’extension ouvre dans des onglets à côté d’ACM.
+            </p>
+          )}
+          {demo || !postalCodeMissing ? null : (
+            <p
+              role="status"
+              className="w-full text-sm font-medium text-amber-700 stage:text-amber-300"
+              data-testid="postal-code-missing"
+            >
+              {POSTAL_CODE_MISSING}{' '}
+              <Link href={`/builder/${projectId}/property`} className={`${linkCls} underline`}>
+                Ouvrir le bien vendeur
+              </Link>
             </p>
           )}
           {budgetNotice ? (
