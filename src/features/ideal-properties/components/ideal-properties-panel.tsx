@@ -726,7 +726,10 @@ export function IdealPropertiesPanel({
               notes: [TABS_NOT_OPENED],
               scope: null,
             })),
-        search(false, true),
+        search(false, true).catch(() => {
+          setError('La recherche du marché a échoué. Réessayez.');
+          return null;
+        }),
       ]);
       if (opening?.opened && opening.scope) {
         await readBuyerPortals({ ...opening, scope: opening.scope }, stream);
@@ -1945,7 +1948,10 @@ export function IdealPropertiesPanel({
                     onClick={() =>
                       void (async () => {
                         const more = await search(true);
-                        if (more && portalReadRef.current) await rangePortals(more);
+                        if (more && portalReadRef.current) {
+                          const ranged = await rangePortals(more);
+                          if (!ranged.ok) setPortalNotes((notes) => [...notes, ranged.error]);
+                        }
                       })()
                     }
                   >
