@@ -330,7 +330,7 @@ export type RankedSearch = {
   minimum: number; // plancher en dessous duquel l'écran le dit (3)
   // Lot H — les biens vus à la fois par Stream Estate et sur un portail, ou sur deux portails :
   // gardés une fois, comptés ici.
-  duplicatesAcrossSources: number;
+  duplicatesMerged: number;
 };
 
 export type CompetitorSearchResult =
