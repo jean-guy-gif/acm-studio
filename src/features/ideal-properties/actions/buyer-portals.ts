@@ -46,6 +46,9 @@ import { createServiceRoleClient } from '@/lib/supabase/service-role';
 const MAX_BUYER_PORTAL_COMMUNES = 4;
 
 const GENERIC_ERROR = 'Les portails n’ont pas pu être préparés. Réessayez.';
+// Une panne du service des communes n'est jamais lue comme une commune inconnue (M98, M103).
+const GEO_DOWN =
+  'Le service des communes ne répond pas\u00a0: les portails ne sont pas ouverts. Stream Estate cherche\u202f; réessayez dans un instant.';
 
 async function activeBuyer(buyerId: string, agencyId: string): Promise<Buyer | null> {
   if (!/^[0-9a-f-]{36}$/i.test(buyerId)) return null;
@@ -74,10 +77,18 @@ async function buyerCommunes(
   for (const city of buyer.cities.slice(0, MAX_BUYER_PORTAL_COMMUNES)) {
     const resolved = await geo.resolveCommune(city, null);
     if (!resolved.ok) {
-      notes.push(`${city} : commune non reconnue, les portails n’y sont pas ouverts.`);
+      if (resolved.reason === 'unavailable') {
+        notes.push(GEO_DOWN);
+        break;
+      }
+      notes.push(`${city}\u00a0: commune non reconnue, les portails n’y sont pas ouverts.`);
       continue;
     }
     const known = await geo.fetchCommunes({ name: resolved.name });
+    if (known == null) {
+      notes.push(GEO_DOWN);
+      break;
+    }
     const postalCode =
       known?.find((commune) => commune.code === resolved.code)?.codesPostaux?.[0] ?? null;
     if (postalCode == null || !/^\d{5}$/.test(postalCode)) {
@@ -175,7 +186,11 @@ const candidateSchema = z
     pricePerSqm: z.number().nonnegative().max(1e7).nullable(),
     landArea: z.number().nonnegative().max(1e7).nullable(),
     city: z.string().max(120).nullable(),
-    photoUrls: z.array(z.string().max(2000)).max(40),
+    // Tronqué, jamais refusé : une carte n'a besoin que de ses premières photos.
+    photoUrls: z
+      .array(z.string().max(2000))
+      .max(500)
+      .transform((urls) => urls.slice(0, 20)),
     isNewBuild: z.boolean(),
   })
   .loose();
@@ -184,11 +199,19 @@ const portalsSchema = z
     z.object({
       portal: z.enum(['seloger', 'bienici', 'green_acres', 'maisons_appartements']),
       label: z.string().max(60),
-      candidates: z.array(candidateSchema).max(150),
+      // SeLoger rend jusqu'à 60 cartes par commune, et l'extension réunit les onglets d'un même
+      // portail : quatre communes font 240 cartes. Au-delà de 300, les premières seulement.
+      candidates: z
+        .array(candidateSchema)
+        .max(2000)
+        .transform((cards) => cards.slice(0, 300)),
     }),
   )
   .max(16);
-const streamSchema = z.array(candidateSchema).max(300);
+const streamSchema = z
+  .array(candidateSchema)
+  .max(2000)
+  .transform((cards) => cards.slice(0, 300));
 
 export type CategorizeIdealPortalsResult =
   | { ok: true; categorized: IdealCategorization; duplicates: number; seenOn: string }

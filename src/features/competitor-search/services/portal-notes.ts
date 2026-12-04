@@ -129,6 +129,8 @@ export function readingNotes(
     outOfScope?: number;
     // Les pages sans carte qui écrivent une erreur (`showsNotFoundPage`).
     errorUrls?: readonly string[];
+    // Lot H2 — sur la page d'un acquéreur, ses communes viennent du référentiel, pas d'un bien.
+    forBuyer?: boolean;
   } = {},
 ): string[] {
   const notes: string[] = [];
@@ -154,7 +156,9 @@ export function readingNotes(
     const label = tabPortalLabel({ url });
     sayOnce(
       label,
-      `${label}\u00a0: le portail affiche une page d’erreur — vérifiez la ville et le code postal du bien vendeur, puis relancez la recherche.`,
+      options.forBuyer
+        ? `${label}\u00a0: le portail affiche une page d’erreur pour l’une de ses communes — vérifiez les communes de la fiche, puis relancez la recherche.`
+        : `${label}\u00a0: le portail affiche une page d’erreur — vérifiez la ville et le code postal du bien vendeur, puis relancez la recherche.`,
     );
   }
   for (const url of read.emptyUrls) {
