@@ -55,6 +55,7 @@ import {
   SEARCH_PORTAL_LABELS,
   STREAM_ESTATE_LABEL,
   type CompetitorCandidate,
+  type PortalSearchResult,
 } from '@/features/competitor-search/types';
 import { readPageViaExtension } from '@/features/competitor-search/services/read-page-via-extension';
 import { resumeMemory } from '@/features/competitor-search/services/stream-estate-summary';
@@ -178,6 +179,38 @@ export const MARKET_BUTTON = 'Trouver sur le marché';
 export const RETAIN_BUTTON = 'Retenir la sélection';
 
 type Market = IdealSearchResult & { ok: true };
+
+// Lot H2 — d'un bien de Stream Estate, les seuls champs qui le reconnaissent sur un portail : ni
+// texte, ni photos ne repartent vers le serveur (correctif d'import du 12/10).
+function dedupFields(candidate: CompetitorCandidate): CompetitorCandidate {
+  return {
+    key: candidate.key,
+    url: candidate.url,
+    title: null,
+    price: candidate.price,
+    surfaceArea: candidate.surfaceArea,
+    roomsCount: candidate.roomsCount,
+    propertyType: candidate.propertyType,
+    pricePerSqm: null,
+    landArea: candidate.landArea,
+    city: candidate.city,
+    photoUrls: [],
+    isNewBuild: candidate.isNewBuild,
+    ...(candidate.streamEstate
+      ? {
+          streamEstate: {
+            propertyId: candidate.streamEstate.propertyId,
+            originSite: candidate.streamEstate.originSite,
+            onlineSince: null,
+            lastSeenAt: null,
+            priceDrops: [],
+            inseeCode: candidate.streamEstate.inseeCode ?? null,
+            listingUrls: candidate.streamEstate.listingUrls ?? [],
+          },
+        }
+      : {}),
+  };
+}
 
 // Lot H2 — d'où vient un bien du marché : Stream Estate, ou le portail lu par l'extension.
 function sourceOf(candidate: CompetitorCandidate): string {
@@ -483,11 +516,11 @@ export function IdealPropertiesPanel({
 
   const detect = demo ? async () => ({ available: true }) : () => pingExtension();
 
-  const search = async (more: boolean): Promise<Market | null> => {
+  // Lot H2 — `withinSearch` : appelé par « Chercher », qui a déjà préparé l'écran (ce que
+  // l'ouverture des portails a dit reste affiché).
+  const search = async (more: boolean, withinSearch = false): Promise<Market | null> => {
     setConfirming(false);
-    if (!more && searchingAll) {
-      // Dans « Chercher », l'écran est déjà préparé : ce que l'ouverture des portails a dit reste.
-    } else {
+    if (!withinSearch) {
       setError(null);
       setExtensionIssue(null);
     }
@@ -579,6 +612,32 @@ export function IdealPropertiesPanel({
 
   // Les onglets de ses communes, lus d'un coup ; les cartes rangées au serveur dans les catégories
   // de la fiche, sans celles qui doublent Stream Estate ou une autre carte.
+  // Les cartes lues, gardées pour les ranger de nouveau quand « Chercher encore » ajoute des biens
+  // de Stream Estate (chaque bien une fois, lot H).
+  const portalReadRef = useRef<
+    Pick<PortalSearchResult, 'portal' | 'label' | 'candidates'>[] | null
+  >(null);
+  // Au serveur, les cartes rangées dans les catégories de la fiche, sans celles qui doublent un bien
+  // de Stream Estate ; de Stream Estate ne partent que les champs qui reconnaissent un même bien.
+  const rangePortals = async (
+    stream: Market | null,
+  ): Promise<{ ok: true; categorized: IdealCategorization } | { ok: false; error: string }> => {
+    const portals = portalReadRef.current;
+    if (portals == null) return { ok: false, error: TABS_NOT_READ };
+    const ranged = await categorizeIdealPortals(
+      buyerId,
+      (stream?.portal.candidates ?? []).map(dedupFields),
+      portals,
+    ).catch(() => ({ ok: false as const, error: TABS_NOT_READ }));
+    if (!ranged.ok) return ranged;
+    setPortalMarket({
+      categorized: ranged.categorized,
+      duplicates: ranged.duplicates,
+      seenOn: ranged.seenOn,
+    });
+    return { ok: true, categorized: ranged.categorized };
+  };
+
   const readBuyerPortals = async (
     opening: Opening & { scope: SearchScope },
     stream: Market | null,
@@ -608,22 +667,19 @@ export function IdealPropertiesPanel({
           errorUrls: pages
             .filter((page) => empty.has(page.url) && showsNotFoundPage(page.html))
             .map((page) => page.url),
+          forBuyer: true,
         }),
       );
-      const ranged = await categorizeIdealPortals(
-        buyerId,
-        stream?.portal.candidates ?? [],
-        read.portals.map(({ portal, label, candidates }) => ({ portal, label, candidates })),
-      );
+      portalReadRef.current = read.portals.map(({ portal, label, candidates }) => ({
+        portal,
+        label,
+        candidates,
+      }));
+      const ranged = await rangePortals(stream);
       if (!ranged.ok) {
         notes.push(ranged.error);
         return;
       }
-      setPortalMarket({
-        categorized: ranged.categorized,
-        duplicates: ranged.duplicates,
-        seenOn: ranged.seenOn,
-      });
       const kept = IDEAL_CATEGORIES.flatMap((category) =>
         ranged.categorized.byCategory[category].flatMap((entry) => {
           try {
@@ -634,7 +690,7 @@ export function IdealPropertiesPanel({
           }
         }),
       );
-      setReadSummary(describeReadCounts(read.counts, kept));
+      setReadSummary(describeReadCounts(read.counts, kept, 'rangée'));
       void rememberBuyerPortalPlaces(buyerId, read.learnInput).catch(() => undefined);
     } finally {
       setPortalNotes(notes);
@@ -660,8 +716,18 @@ export function IdealPropertiesPanel({
         setExtensionIssue(missingExtensionIssue());
         return;
       }
-      const opening = demo ? null : await openBuyerPortalTabs();
-      const stream = await search(false);
+      // Stream Estate et l'ouverture des onglets partent ensemble : la recherche des communes au
+      // référentiel ne retient pas Stream Estate.
+      const [opening, stream] = await Promise.all([
+        demo
+          ? Promise.resolve(null)
+          : openBuyerPortalTabs().catch((): Opening => ({
+              opened: false,
+              notes: [TABS_NOT_OPENED],
+              scope: null,
+            })),
+        search(false, true),
+      ]);
       if (opening?.opened && opening.scope) {
         await readBuyerPortals({ ...opening, scope: opening.scope }, stream);
       } else if (opening) {
@@ -686,7 +752,11 @@ export function IdealPropertiesPanel({
         setExtensionIssue(missingExtensionIssue());
         return;
       }
-      const opening = await openBuyerPortalTabs();
+      const opening = await openBuyerPortalTabs().catch((): Opening => ({
+        opened: false,
+        notes: [TABS_NOT_OPENED],
+        scope: null,
+      }));
       if (opening.scope == null) {
         setPortalNotes(opening.notes);
         return;
@@ -739,7 +809,7 @@ export function IdealPropertiesPanel({
       const result = await saveIdealSelection(
         buyerId,
         [...selected.values()],
-        market?.seenOn ?? null,
+        marketSeenOn || null,
       ).catch(() => ({
         ok: false as const,
         error: 'La sélection n’a pas pu être enregistrée. Réessayez.',
@@ -1773,164 +1843,175 @@ export function IdealPropertiesPanel({
               Modifier la fiche
             </Link>
           </p>
-        ) : market == null && portalMarket == null ? (
-          confirming ? (
-            <div
-              data-testid="ideal-paid-confirm"
-              className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 stage:border-amber-400/30 stage:bg-amber-500/10 stage:text-amber-200"
-            >
-              <span>{PAID_MARKET_WARNING}</span>
-              <button type="button" className={btnSecondary} onClick={() => void searchAll()}>
-                Lancer la recherche
-              </button>
-              <button
-                type="button"
-                className={`${link} text-xs`}
-                onClick={() => setConfirming(false)}
-              >
-                Annuler
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={searching || searchingAll || seenUnread}
-                onClick={() => setConfirming(true)}
-              >
-                {searching || searchingAll ? 'Recherche…' : MARKET_BUTTON}
-              </button>
-              {demo ? null : (
-                <p className={`${hintText} w-full`} data-testid="ideal-portals-hint">
-                  Stream Estate, puis vos portails ({PORTAL_NAMES}), que l’extension ouvre dans des
-                  onglets à côté d’ACM.
-                </p>
-              )}
-            </div>
-          )
         ) : (
           <>
-            {market ? (
-              <p
-                className="text-sm text-zinc-700 stage:text-white/80"
-                data-testid="ideal-market-summary"
-              >
-                {market.portal.candidates.length} bien
-                {market.portal.candidates.length > 1 ? 's' : ''} reçu
-                {market.portal.candidates.length > 1 ? 's' : ''} sur {market.communes.join(', ')} ·{' '}
-                {market.billed} annonce{market.billed > 1 ? 's' : ''} comptée
-                {market.billed > 1 ? 's' : ''}
-                {excludedLine(market.categorized.excluded)
-                  ? ` · ${excludedLine(market.categorized.excluded)}`
-                  : ''}
-              </p>
-            ) : null}
-            {/* Lot H2 — les portails en une carte : le compte, ce qui a été lu par portail, une ligne
-                par portail qui ne s'est pas ouvert ou pas lu, et la relecture des onglets. */}
-            {portalsSearched ? (
-              <div
-                className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-3.5 stage:border-white/10"
-                data-testid="ideal-portals-summary"
-              >
-                <span className="font-title text-sm font-semibold text-zinc-800 stage:text-white">
-                  Vos portails
-                </span>
-                {portalMarket ? (
-                  <p className="text-sm font-medium text-zinc-800 stage:text-white">
-                    {(() => {
-                      const fromPortals = IDEAL_CATEGORIES.reduce(
-                        (total, category) =>
-                          total + portalMarket.categorized.byCategory[category].length,
-                        0,
-                      );
-                      const parts = [
-                        `${fromPortals} bien${fromPortals > 1 ? 's' : ''} lu${fromPortals > 1 ? 's' : ''} sur les portails, rangé${fromPortals > 1 ? 's' : ''} avec ceux de Stream Estate`,
-                      ];
-                      if (portalMarket.duplicates > 0) {
-                        parts.push(
-                          `${portalMarket.duplicates} bien${portalMarket.duplicates > 1 ? 's' : ''} vu${portalMarket.duplicates > 1 ? 's' : ''} deux fois, gardé${portalMarket.duplicates > 1 ? 's' : ''} une fois`,
-                        );
-                      }
-                      const excluded = excludedLine(portalMarket.categorized.excluded);
-                      if (excluded) parts.push(excluded);
-                      return parts.join(' · ');
-                    })()}
-                  </p>
-                ) : null}
-                {readSummary.map((line) => (
-                  <p key={line} className={hintText}>
-                    {line}
-                  </p>
-                ))}
-                {portalNotes.map((line) => (
-                  <p key={line} className="text-sm text-amber-700 stage:text-amber-300">
-                    {line}
-                  </p>
-                ))}
-                <p className={hintText}>
+            {market == null ? (
+              confirming ? (
+                <div
+                  data-testid="ideal-paid-confirm"
+                  className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 stage:border-amber-400/30 stage:bg-amber-500/10 stage:text-amber-200"
+                >
+                  <span>{PAID_MARKET_WARNING}</span>
+                  <button type="button" className={btnSecondary} onClick={() => void searchAll()}>
+                    Lancer la recherche
+                  </button>
                   <button
                     type="button"
-                    onClick={() => void rereadBuyerPortals()}
-                    disabled={reading || searching || searchingAll}
-                    className={`${link} font-semibold underline`}
+                    className={`${link} text-xs`}
+                    onClick={() => setConfirming(false)}
                   >
-                    {reading ? 'Lecture en cours…' : 'Relire les portails'}
-                  </button>{' '}
-                  · ne compte pas dans le forfait · les onglets restent ouverts, fermez-les quand
-                  vous voulez
-                </p>
-              </div>
-            ) : null}
-            {/* Lancement, mission 3 (suite, 25/11) — sous le compteur de la recherche : les biens
-                retirés parce qu'il les a déjà vus. */}
-            {marketSeenLine ? (
-              <p
-                className="text-sm font-semibold text-zinc-700 stage:text-white/80"
-                data-testid="ideal-market-seen"
-              >
-                {marketSeenLine}
-              </p>
-            ) : null}
-            {IDEAL_CATEGORIES.map((category) => {
-              const entries = marketShown(category);
-              return (
-                <div
-                  key={category}
-                  className="flex flex-col gap-2"
-                  data-testid={`ideal-category-${category}`}
-                >
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="font-title text-base font-semibold text-zinc-900 stage:text-white">
-                      {IDEAL_CATEGORY_LABELS[category]}
-                    </h3>
-                    <span className={badgeBrand}>{entries.length}</span>
-                    <span className={hintText}>{IDEAL_CATEGORY_HINTS[category]}</span>
-                  </div>
-                  {entries.length === 0 ? (
-                    <p className="text-xs text-zinc-500 stage:text-white/50">
-                      Aucun bien dans cette catégorie.
+                    Annuler
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    className={btnSecondary}
+                    disabled={searching || searchingAll || seenUnread}
+                    onClick={() => setConfirming(true)}
+                  >
+                    {searching || searchingAll ? 'Recherche…' : MARKET_BUTTON}
+                  </button>
+                  {demo ? null : (
+                    <p className={`${hintText} w-full`} data-testid="ideal-portals-hint">
+                      Stream Estate, puis vos portails ({PORTAL_NAMES}), que l’extension ouvre dans
+                      des onglets à côté d’ACM.
                     </p>
-                  ) : (
-                    <ul className="flex flex-col gap-2">
-                      {entries.map((entry, index) => hitRow(entry, marketSeenOn, index + 1))}
-                    </ul>
                   )}
                 </div>
-              );
-            })}
-            {market?.stop === 'cap' && market.cursor ? (
-              <button
-                type="button"
-                className={`${btnSecondary} self-start`}
-                disabled={searching}
-                onClick={() => void search(true)}
-              >
-                {searching ? 'Recherche…' : 'Chercher encore (20 annonces)'}
-              </button>
+              )
+            ) : null}
+            {market || portalMarket ? (
+              <>
+                {market ? (
+                  <p
+                    className="text-sm text-zinc-700 stage:text-white/80"
+                    data-testid="ideal-market-summary"
+                  >
+                    {market.portal.candidates.length} bien
+                    {market.portal.candidates.length > 1 ? 's' : ''} reçu
+                    {market.portal.candidates.length > 1 ? 's' : ''} sur{' '}
+                    {market.communes.join(', ')} · {market.billed} annonce
+                    {market.billed > 1 ? 's' : ''} comptée
+                    {market.billed > 1 ? 's' : ''}
+                    {excludedLine(market.categorized.excluded)
+                      ? ` · ${excludedLine(market.categorized.excluded)}`
+                      : ''}
+                  </p>
+                ) : null}
+                {/* Lancement, mission 3 (suite, 25/11) — sous le compteur de la recherche : les biens
+                retirés parce qu'il les a déjà vus. */}
+                {marketSeenLine ? (
+                  <p
+                    className="text-sm font-semibold text-zinc-700 stage:text-white/80"
+                    data-testid="ideal-market-seen"
+                  >
+                    {marketSeenLine}
+                  </p>
+                ) : null}
+                {IDEAL_CATEGORIES.map((category) => {
+                  const entries = marketShown(category);
+                  return (
+                    <div
+                      key={category}
+                      className="flex flex-col gap-2"
+                      data-testid={`ideal-category-${category}`}
+                    >
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="font-title text-base font-semibold text-zinc-900 stage:text-white">
+                          {IDEAL_CATEGORY_LABELS[category]}
+                        </h3>
+                        <span className={badgeBrand}>{entries.length}</span>
+                        <span className={hintText}>{IDEAL_CATEGORY_HINTS[category]}</span>
+                      </div>
+                      {entries.length === 0 ? (
+                        <p className="text-xs text-zinc-500 stage:text-white/50">
+                          Aucun bien dans cette catégorie.
+                        </p>
+                      ) : (
+                        <ul className="flex flex-col gap-2">
+                          {entries.map((entry, index) => hitRow(entry, marketSeenOn, index + 1))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+                {market?.stop === 'cap' && market.cursor ? (
+                  <button
+                    type="button"
+                    className={`${btnSecondary} self-start`}
+                    disabled={searching || searchingAll || reading}
+                    onClick={() =>
+                      void (async () => {
+                        const more = await search(true);
+                        if (more && portalReadRef.current) await rangePortals(more);
+                      })()
+                    }
+                  >
+                    {searching ? 'Recherche…' : 'Chercher encore (20 annonces)'}
+                  </button>
+                ) : null}
+              </>
             ) : null}
           </>
         )}
+        {/* Lot H2 — les portails en une carte : le compte, ce qui a été lu par portail, une ligne
+                par portail qui ne s'est pas ouvert ou pas lu, et la relecture des onglets. */}
+        {portalsSearched ? (
+          <div
+            className="flex flex-col gap-1 rounded-xl border border-zinc-200 p-3.5 stage:border-white/10"
+            data-testid="ideal-portals-summary"
+          >
+            <span className="font-title text-sm font-semibold text-zinc-800 stage:text-white">
+              Vos portails
+            </span>
+            {portalMarket ? (
+              <p className="text-sm font-medium text-zinc-800 stage:text-white">
+                {(() => {
+                  const fromPortals = IDEAL_CATEGORIES.reduce(
+                    (total, category) =>
+                      total + portalMarket.categorized.byCategory[category].length,
+                    0,
+                  );
+                  const parts = [
+                    `${fromPortals} bien${fromPortals > 1 ? 's' : ''} lu${fromPortals > 1 ? 's' : ''} sur les portails${market ? `, rangé${fromPortals > 1 ? 's' : ''} avec ceux de Stream Estate` : ''}`,
+                  ];
+                  if (portalMarket.duplicates > 0) {
+                    parts.push(
+                      `${portalMarket.duplicates} bien${portalMarket.duplicates > 1 ? 's' : ''} vu${portalMarket.duplicates > 1 ? 's' : ''} deux fois, gardé${portalMarket.duplicates > 1 ? 's' : ''} une fois`,
+                    );
+                  }
+                  const excluded = excludedLine(portalMarket.categorized.excluded);
+                  if (excluded) parts.push(excluded);
+                  return parts.join(' · ');
+                })()}
+              </p>
+            ) : null}
+            {readSummary.map((line) => (
+              <p key={line} className={hintText}>
+                {line}
+              </p>
+            ))}
+            {portalNotes.map((line) => (
+              <p key={line} className="text-sm text-amber-700 stage:text-amber-300">
+                {line}
+              </p>
+            ))}
+            <p className={hintText}>
+              <button
+                type="button"
+                onClick={() => void rereadBuyerPortals()}
+                disabled={reading || searching || searchingAll}
+                className={`${link} font-semibold underline`}
+              >
+                {reading ? 'Lecture en cours…' : 'Relire les portails'}
+              </button>{' '}
+              · ne compte pas dans le forfait · les onglets restent ouverts, fermez-les quand vous
+              voulez
+            </p>
+          </div>
+        ) : null}
       </section>
 
       {/* Lancement, mission 3 (suite, Jean-Guy, 25/11) — « Déjà vus avec lui » : à part, chaque bien

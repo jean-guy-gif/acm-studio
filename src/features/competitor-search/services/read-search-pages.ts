@@ -72,12 +72,15 @@ export function readSearchPages(pages: SearchPageInput[]): SearchPagesRead {
 }
 
 // Le récapitulatif par portail, après classement : « SeLoger : 30 annonces lues, 4 retenues ».
+// Lot H2 — côté acquéreur, « retenir » veut dire « mettre dans la sélection » (M130 B) : les
+// cartes gardées y sont « rangées ».
 export function describeReadCounts(
   counts: PortalReadCount[],
   ranked: readonly Pick<RankedCandidate, 'portal'>[],
+  word: 'retenue' | 'rangée' = 'retenue',
 ): string[] {
   return counts.map(({ portal, label, cardsRead }) => {
     const kept = ranked.filter((entry) => entry.portal === portal).length;
-    return `${label}\u00a0: ${cardsRead} annonce${cardsRead > 1 ? 's' : ''} lue${cardsRead > 1 ? 's' : ''}, ${kept} retenue${kept > 1 ? 's' : ''}`;
+    return `${label}\u00a0: ${cardsRead} annonce${cardsRead > 1 ? 's' : ''} lue${cardsRead > 1 ? 's' : ''}, ${kept} ${word}${kept > 1 ? 's' : ''}`;
   });
 }

@@ -30,6 +30,7 @@ const POSTAL: Record<string, { code: string; postal: string }> = {
 vi.mock('@/features/competitor-search/services/geo-provider', () => ({
   geoProviderFor: async () => ({
     resolveCommune: async (city: string) => {
+      if (city === 'Panne') return { ok: false, reason: 'unavailable' };
       const name = city === 'saint laurent du var' ? 'Saint-Laurent-du-Var' : city;
       const known = POSTAL[name];
       return known
@@ -208,6 +209,16 @@ describe('prepareBuyerPortalSearches', () => {
     );
   });
 
+  it('le service des communes en panne : dit comme une panne, jamais « commune non reconnue »', async () => {
+    state.buyer = { ...rossi, cities: ['Panne'] };
+    const result = await prepareBuyerPortalSearches(BUYER);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.links).toEqual([]);
+    expect(result.notes).toEqual([
+      'Le service des communes ne répond pas\u00a0: les portails ne sont pas ouverts. Stream Estate cherche\u202f; réessayez dans un instant.',
+    ]);
+  });
+
   it('au-delà de quatre communes, une commune inconnue : dites, laissées à Stream Estate', async () => {
     state.buyer = {
       ...rossi,
@@ -288,6 +299,25 @@ describe('categorizeIdealPortals', () => {
       entries.map((entry) => entry.candidate.url),
     );
     expect(urls).toEqual([other.url]);
+  });
+
+  it('quatre communes de SeLoger (240 cartes) : rangées, jamais refusées en bloc', async () => {
+    const many = Array.from({ length: 240 }, (_, index) =>
+      card({
+        url: `https://www.seloger.com/annonces/achat/appartement/antibes-06/26B${String(index).padStart(9, '0')}`,
+        price: 300_000 + index * 100,
+        photoUrls: Array.from(
+          { length: 60 },
+          (__, photo) => `https://img.example/${index}/${photo}.jpg`,
+        ),
+      }),
+    );
+    const result = await categorizeIdealPortals(
+      BUYER,
+      [],
+      [{ portal: 'seloger', label: 'SeLoger', candidates: many }],
+    );
+    expect(result.ok).toBe(true);
   });
 
   it('ce qui arrive du navigateur est revalidé : une forme inattendue est refusée', async () => {

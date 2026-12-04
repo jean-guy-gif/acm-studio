@@ -7,6 +7,7 @@ import {
   readingNotes,
   searchHeadline,
 } from '@/features/competitor-search/services/portal-notes';
+import { describeReadCounts } from '@/features/competitor-search/services/read-search-pages';
 import { showsNotFoundPage } from '@/features/competitor-search/services/withdrawn-proof';
 import { STREAM_ESTATE_SOURCE, type RankedCandidate } from '@/features/competitor-search/types';
 
@@ -191,5 +192,27 @@ describe('le code postal et la page d’erreur (essai de Jean-Guy, 04/12)', () =
     ).toEqual([
       'SeLoger\u00a0: le portail affiche une page d’erreur — vérifiez la ville et le code postal du bien vendeur, puis relancez la recherche.',
     ]);
+  });
+});
+
+describe('côté acquéreur (lot H2)', () => {
+  it('une page d’erreur parle de ses communes, et les cartes gardées sont « rangées »', () => {
+    const url = 'https://www.bienici.com/recherche/achat/antibes-06600/appartement';
+    expect(
+      readingNotes(
+        [{ ok: true, url }],
+        { counts: [], emptyUrls: [url] },
+        { errorUrls: [url], forBuyer: true },
+      ),
+    ).toEqual([
+      'Bien’ici\u00a0: le portail affiche une page d’erreur pour l’une de ses communes — vérifiez les communes de la fiche, puis relancez la recherche.',
+    ]);
+    expect(
+      describeReadCounts(
+        [{ portal: 'seloger', label: 'SeLoger', cardsRead: 60 }],
+        [{ portal: 'seloger' }, { portal: 'seloger' }],
+        'rangée',
+      ),
+    ).toEqual(['SeLoger\u00a0: 60 annonces lues, 2 rangées']);
   });
 });
