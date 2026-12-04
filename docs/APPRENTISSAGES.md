@@ -1013,6 +1013,15 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - (03/12) Une migration appliquée aux bases avant que son code soit dans `main` casse le nettoyage de
   l'agence de test des autres branches (`nettoyer-test.mjs` refuse une table qu'il ne classe pas) :
   la même ligne de classement va dans chaque branche qui joue les specs.
+- (04/12) Lot H — une spec qui finit sur « la connexion a été perdue » à la remise à zéro de la
+  démo, puis échoue sur la page de connexion pour chaque test suivant, c'est le réseau du poste :
+  rejouée, 8 sur 8. Aucune spec ne joue la lecture des portails (pas d'extension dans les tests) :
+  elle se prouve par des tests unitaires et par l'essai de Jean-Guy sur son agence.
+- (04/12) Lot H — le robots.txt de SeLoger interdit `/classified-search?` à une lecture
+  automatique (M50) : lire ses recherches passe toujours par des onglets que le conseiller voit
+  (M69), jamais par la fenêtre discrète de l'extension, et jamais par un navigateur automatisé du
+  chef pour « mesurer ». La base d'essai ne sert pas à essayer les portails : elle n'a que le compte
+  de démonstration (Stream Estate simulé) et celui des tests ; Jean-Guy essaie en production.
 
 ## La base
 
