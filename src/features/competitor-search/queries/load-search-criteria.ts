@@ -15,6 +15,9 @@ export type LoadedSearchCriteria =
       ok: true;
       criteria: CompetitorSearchCriteria;
       profileId: string;
+      // Lot J — l'agence du conseiller : le référentiel des communes de la démo n'est jamais le vrai
+      // (M114, `geoProviderFor`).
+      agencyId: string;
       address: string | null;
       settings: SearchSettings;
     }
@@ -50,6 +53,7 @@ export async function loadSearchCriteria(projectId: string): Promise<LoadedSearc
   return {
     ok: true,
     profileId: profile.id,
+    agencyId: profile.agency_id,
     address: property.address,
     settings: parseSearchSettings(project.search_settings),
     criteria: {

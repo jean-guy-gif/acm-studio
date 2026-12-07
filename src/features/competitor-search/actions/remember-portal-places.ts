@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 import { placeCityKey } from '@/features/competitor-search/services/build-filtered-search-urls';
 import { learnablePlaceId } from '@/features/competitor-search/services/learn-place-id';
+import { geoProviderFor } from '@/features/competitor-search/services/geo-provider';
+import { isUniqueCommuneName } from '@/features/competitor-search/services/unique-commune-name';
 import { loadSearchCriteria } from '@/features/competitor-search/queries/load-search-criteria';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
@@ -40,15 +42,28 @@ export async function rememberPortalPlaces(
   if (!loaded.ok) {
     return { ok: false };
   }
-  const { criteria, profileId } = loaded;
+  const { criteria, profileId, agencyId } = loaded;
   const cityKey = placeCityKey(criteria.city, criteria.postalCode);
   if (cityKey == null) {
     return { ok: true, learned: [] }; // sans code postal, rien n'est appris (homonymes)
   }
 
-  const candidates = parsed.data.flatMap((page) => {
-    const found = learnablePlaceId(page.url, page.cardCities, criteria.city, page.pagePlaceId);
-    return found == null
+  // Lot J — un identifiant lu dans la page de commune de Green Acres ne s'apprend que pour un nom
+  // qu'une seule commune de France porte, dans le département du bien : le référentiel n'est
+  // interrogé que si une telle page a été lue.
+  const learned = parsed.data.map((page) => ({
+    page,
+    found: learnablePlaceId(page.url, page.cardCities, criteria.city, page.pagePlaceId),
+  }));
+  const pageUnique = learned.some((entry) => entry.found?.fromPage)
+    ? isUniqueCommuneName(
+        await (await geoProviderFor(agencyId)).fetchCommunes({ name: criteria.city }),
+        criteria.city,
+        criteria.postalCode,
+      )
+    : false;
+  const candidates = learned.flatMap(({ page, found }) => {
+    return found == null || (found.fromPage && !pageUnique)
       ? []
       : [
           {

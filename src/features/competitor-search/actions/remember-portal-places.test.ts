@@ -6,10 +6,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = {
   upserts: [] as unknown[],
   criteria: { city: 'Vence', postalCode: '06140' } as { city: string; postalCode: string | null },
+  // Ce que le référentiel dit des communes qui portent ce nom ; null : il ne répond pas.
+  communes: [{ nom: 'Vence', code: '06157' }] as { nom: string; code: string }[] | null,
+  geoCalls: 0,
 };
 
 vi.mock('@/features/competitor-search/queries/load-search-criteria', () => ({
-  loadSearchCriteria: async () => ({ ok: true, criteria: state.criteria, profileId: 'profil-1' }),
+  loadSearchCriteria: async () => ({
+    ok: true,
+    criteria: state.criteria,
+    profileId: 'profil-1',
+    agencyId: 'agence-1',
+  }),
+}));
+vi.mock('@/features/competitor-search/services/geo-provider', () => ({
+  geoProviderFor: async () => ({
+    fetchCommunes: async () => {
+      state.geoCalls += 1;
+      return state.communes;
+    },
+  }),
 }));
 vi.mock('@/lib/supabase/service-role', () => ({
   createServiceRoleClient: () => ({
@@ -31,6 +47,8 @@ const VENCE = 'https://www.green-acres.fr/immobilier/vence';
 beforeEach(() => {
   state.upserts = [];
   state.criteria = { city: 'Vence', postalCode: '06140' };
+  state.communes = [{ nom: 'Vence', code: '06157' }];
+  state.geoCalls = 0;
 });
 
 describe('rememberPortalPlaces', () => {
@@ -81,5 +99,52 @@ describe('rememberPortalPlaces', () => {
       ]),
     ).toEqual({ ok: false });
     expect(state.upserts).toEqual([]);
+  });
+
+  // Le relecteur, 07/12 — la page de commune ne dit pas le département dans son adresse.
+  it('une commune homonyme n’apprend rien par sa page de commune', async () => {
+    state.criteria = { city: 'Gourdon', postalCode: '06620' };
+    state.communes = [
+      { nom: 'Gourdon', code: '06068' },
+      { nom: 'Gourdon', code: '46127' },
+    ];
+    expect(
+      await rememberPortalPlaces('dossier-1', [
+        {
+          url: 'https://www.green-acres.fr/immobilier/gourdon',
+          cardCities: ['Gourdon', 'Gourdon'],
+          pagePlaceId: 'city_9999',
+        },
+      ]),
+    ).toEqual({ ok: true, learned: [] });
+    expect(state.upserts).toEqual([]);
+  });
+
+  it('le référentiel muet n’est pas lu comme « aucun homonyme » : rien n’est appris', async () => {
+    state.communes = null;
+    expect(
+      await rememberPortalPlaces('dossier-1', [
+        { url: VENCE, cardCities: ['Vence'], pagePlaceId: 'city_7098' },
+      ]),
+    ).toEqual({ ok: true, learned: [] });
+    expect(state.upserts).toEqual([]);
+  });
+
+  it('un identifiant lu dans l’adresse s’apprend comme avant, sans interroger le référentiel', async () => {
+    state.criteria = { city: 'Gourdon', postalCode: '06620' };
+    state.communes = [
+      { nom: 'Gourdon', code: '06068' },
+      { nom: 'Gourdon', code: '46127' },
+    ];
+    expect(
+      await rememberPortalPlaces('dossier-1', [
+        {
+          url: 'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-lg-fr-city_id-city_9999',
+          cardCities: ['Gourdon'],
+          pagePlaceId: 'city_9999',
+        },
+      ]),
+    ).toEqual({ ok: true, learned: ['green_acres'] });
+    expect(state.geoCalls).toBe(0);
   });
 });

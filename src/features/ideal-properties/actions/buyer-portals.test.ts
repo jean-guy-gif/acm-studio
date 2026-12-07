@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   buyer: null as Record<string, unknown> | null,
   placeRows: [] as { portal: string; city_key: string; place_id: string }[],
   upserts: [] as unknown[],
+  // Lot J — le référentiel rend une seconde commune du même nom, dans un autre département.
+  homonyms: false,
   rpcs: [] as unknown[][],
 }));
 vi.mock('@/lib/auth/get-profile', () => ({ getProfile: async () => state.profile }));
@@ -48,7 +50,10 @@ vi.mock('@/features/competitor-search/services/geo-provider', () => ({
     },
     fetchCommunes: async ({ name }: { name: string }) =>
       POSTAL[name]
-        ? [{ nom: name, code: POSTAL[name].code, codesPostaux: [POSTAL[name].postal] }]
+        ? [
+            { nom: name, code: POSTAL[name].code, codesPostaux: [POSTAL[name].postal] },
+            ...(state.homonyms ? [{ nom: name, code: '46127', codesPostaux: ['46300'] }] : []),
+          ]
         : [],
   }),
 }));
@@ -114,6 +119,7 @@ beforeEach(() => {
   state.buyer = rossi;
   state.placeRows = [];
   state.upserts = [];
+  state.homonyms = false;
   state.rpcs = [];
 });
 
@@ -457,6 +463,18 @@ describe('rememberBuyerPortalPlaces', () => {
       },
     ]);
     expect(result.ok).toBe(false);
+    expect(state.upserts).toEqual([]);
+  });
+
+  it('une commune homonyme n’apprend rien par sa page de commune (relecteur, 07/12)', async () => {
+    state.homonyms = true;
+    await rememberBuyerPortalPlaces(BUYER, [
+      {
+        url: 'https://www.green-acres.fr/immobilier/antibes',
+        cardCities: ['Antibes', 'Antibes'],
+        pagePlaceId: 'gr_7365',
+      },
+    ]);
     expect(state.upserts).toEqual([]);
   });
 });

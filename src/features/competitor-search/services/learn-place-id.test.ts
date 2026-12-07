@@ -10,6 +10,7 @@ import {
   placeIdFromSearchUrl,
 } from '@/features/competitor-search/services/learn-place-id';
 import { readSearchPage } from '@/features/competitor-search/services/read-search-page';
+import { readSearchPages } from '@/features/competitor-search/services/read-search-pages';
 
 const FIXTURES = path.resolve(__dirname, '../__fixtures__/filtre');
 const fixture = (name: string) => readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -201,7 +202,7 @@ describe('Green Acres, la page de commune', () => {
   it('appris sur la page de commune quand les cartes confirment la commune', () => {
     expect(
       learnablePlaceId(VENCE, ['Vence', 'Vence', 'Saint-Paul-de-Vence'], 'Vence', 'city_7098'),
-    ).toEqual({ portal: 'green_acres', placeId: 'city_7098' });
+    ).toEqual({ portal: 'green_acres', placeId: 'city_7098', fromPage: true });
     expect(
       learnablePlaceId(
         'https://www.green-acres.fr/immobilier/saint-laurent-du-var',
@@ -209,7 +210,7 @@ describe('Green Acres, la page de commune', () => {
         'Saint-Laurent-du-Var',
         'city_7228',
       ),
-    ).toEqual({ portal: 'green_acres', placeId: 'city_7228' });
+    ).toEqual({ portal: 'green_acres', placeId: 'city_7228', fromPage: true });
   });
 
   it('rien sans cartes qui confirment, ni hors de Green Acres, ni avec un identifiant forgé', () => {
@@ -233,5 +234,30 @@ describe('Green Acres, la page de commune', () => {
       portal: 'green_acres',
       placeId: 'gr_3668',
     });
+  });
+});
+
+// Lot J (relecteur) — la preuve sur une vraie page : la recherche de Nice enregistrée dans le dépôt
+// a pour adresse canonique la page de commune `/immobilier/nice` et porte `city_id` = gr_3668.
+describe('Green Acres, la page de commune réelle de Nice', () => {
+  const NICE = 'https://www.green-acres.fr/immobilier/nice';
+  const html = readFileSync(
+    path.resolve(__dirname, '../__fixtures__/green-acres-resultats-nice.html'),
+    'utf8',
+  );
+
+  it('la lecture garde l’identifiant de la page et ses cartes confirment Nice', () => {
+    const read = readSearchPages([{ html, url: NICE }]);
+    expect(read.learnInput).toHaveLength(1);
+    const [entry] = read.learnInput;
+    expect(entry!.pagePlaceId).toBe('gr_3668');
+    expect(learnablePlaceId(entry!.url, entry!.cardCities, 'Nice', entry!.pagePlaceId)).toEqual({
+      portal: 'green_acres',
+      placeId: 'gr_3668',
+      fromPage: true,
+    });
+    expect(
+      learnablePlaceId(entry!.url, entry!.cardCities, 'Antibes', entry!.pagePlaceId),
+    ).toBeNull();
   });
 });
