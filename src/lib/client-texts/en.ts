@@ -1337,4 +1337,21 @@ export const ENGLISH_TEXTS: ClientTexts = {
     closing: 'I will get back to you very soon.',
     subject: 'The viewing of your property',
   },
+  sellerVisitRequest: {
+    line: 'A buyer would like to view your property.',
+    proposals: (list) => `They suggest ${list}.`,
+    slotsToo: (list) => `They are also available ${list}.`,
+    slotsOnly: (list) => `They are available ${list}.`,
+    slots: {
+      sat_morning: 'on Saturday morning',
+      sat_afternoon: 'on Saturday afternoon',
+      sunday: 'on Sunday',
+      weekday_day: 'on weekdays during the day',
+      weekday_evening: 'on weekday evenings',
+    },
+    proposalOn: (moment) => moment,
+    askSuit: 'Would any of these times suit you?',
+    askWhen: 'When would you be available for a viewing?',
+    subject: 'A viewing of your property',
+  },
 };

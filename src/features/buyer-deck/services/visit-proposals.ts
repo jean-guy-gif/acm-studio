@@ -112,3 +112,29 @@ export function proposalsAsOf(
 ): { at: string; past: boolean }[] {
   return moments.map((at) => ({ at, past: Date.parse(at) < now.getTime() }));
 }
+
+// Lot K (07/12) — celles qui ne sont pas passées (pour « Confirmer la visite » et le message au
+// vendeur).
+export function upcomingProposals(moments: readonly string[], now: Date = new Date()): string[] {
+  return moments.filter((at) => Date.parse(at) >= now.getTime());
+}
+
+// Le jour (AAAA-MM-JJ) et l'heure (HH:MM) d'un instant, à Paris : de quoi remplir « Confirmer la
+// visite ».
+export function parisDayAndTime(iso: string): { day: string; time: string } | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  const time = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+  return { day, time };
+}

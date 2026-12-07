@@ -2083,6 +2083,24 @@ async function expectDemoBuyers(page: Page): Promise<void> {
   await expect(visitA.getByTestId('visit-seller-action')).toHaveText(
     'Proposer une visite au vendeur',
   );
+  // Lot K (07/12) — le message prêt pour le vendeur reprend sa proposition du lien, jamais son nom ;
+  // son dossier reste à un toucher.
+  await visitA.getByTestId('visit-seller-action').click();
+  const sellerMessage = visitA.getByTestId('visit-seller-message-text');
+  await expect(sellerMessage).toHaveValue(new RegExp(`Il propose le ${linkDay.client} à 18 h`));
+  await expect(sellerMessage).not.toHaveValue(/Keller/);
+  await expect(visitA.getByTestId('visit-seller-file')).toHaveAttribute('href', /^\/builder\//);
+  await visitA.getByTestId('visit-seller-action').click();
+  // « Confirmer la visite » : le jour et l'heure qu'il a proposés, déjà remplis ; rien n'est écrit
+  // avant « Préparer le message ».
+  await visitA.getByTestId('visit-confirm-open').first().click();
+  await expect(visitA.getByTestId('visit-confirm-day')).toHaveValue(linkDay.field);
+  await expect(visitA.getByTestId('visit-confirm-time')).toHaveValue('18:00');
+  await expect(visitA.getByTestId('visit-confirm-proposal').first()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await visitA.getByTestId('visit-confirm-open').first().click();
   await expect(visitA.getByTestId('visit-actions')).toHaveAttribute('data-step', 'confirm');
   await expect(visitA.getByTestId('visit-track')).toContainText('Bon de visite');
   // Mission 153 — hors mandat, sans courrier : le chemin court (confirmer, bon de visite, visite

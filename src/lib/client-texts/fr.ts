@@ -1260,4 +1260,21 @@ export const FRENCH_TEXTS: ClientTexts = {
     closing: 'Je reviens vers vous très vite.',
     subject: 'La visite de votre bien',
   },
+  sellerVisitRequest: {
+    line: 'Un acquéreur souhaite visiter votre bien.',
+    proposals: (list) => `Il propose ${list}.`,
+    slotsToo: (list) => `Il est aussi disponible ${list}.`,
+    slotsOnly: (list) => `Il est disponible ${list}.`,
+    slots: {
+      sat_morning: 'le samedi matin',
+      sat_afternoon: 'le samedi après-midi',
+      sunday: 'le dimanche',
+      weekday_day: 'en semaine en journée',
+      weekday_evening: 'en semaine en soirée',
+    },
+    proposalOn: (moment) => `le ${moment}`,
+    askSuit: 'Ces horaires vous conviennent-ils\u202f?',
+    askWhen: 'Quand seriez-vous disponible pour une visite\u202f?',
+    subject: 'Une visite de votre bien',
+  },
 };

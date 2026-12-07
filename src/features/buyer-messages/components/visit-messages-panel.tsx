@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { errorText, hintText, inputBase, socleBtnQuiet } from '@/components/ui/styles';
+import Link from 'next/link';
+
 import {
+  prepareSellerVisitRequest,
   prepareVisitMessages,
   type VisitMessage,
 } from '@/features/buyer-messages/actions/visit-messages';
@@ -119,6 +122,54 @@ export function VisitMessagesPanel({ requestId }: { requestId: string }) {
         </>
       ) : (
         <p className={hintText}>Préparation des messages…</p>
+      )}
+    </div>
+  );
+}
+
+// Lot K (07/12) — « Proposer une visite au vendeur » : le message prêt, modifiable, avec les jours et
+// heures que l'acquéreur propose, à ses coordonnées (Copier / SMS / WhatsApp / E-mail) ; l'outil
+// n'envoie rien ; son dossier reste à un toucher.
+export function VisitSellerRequestPanel({ requestId }: { requestId: string }) {
+  const [prepared, setPrepared] = useState<{ seller: VisitMessage; projectId: string } | null>(
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void prepareSellerVisitRequest(requestId)
+      .then((result) => {
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        setPrepared({ seller: result.seller, projectId: result.projectId });
+      })
+      .catch(() => setError('Connexion perdue\u00a0: réessayez.'));
+  }, [requestId]);
+
+  return (
+    <div className="flex w-full flex-col gap-3" data-testid="visit-seller-request">
+      {error ? (
+        <p role="alert" className={errorText}>
+          {error}
+        </p>
+      ) : prepared ? (
+        <>
+          <MessageBox title="Au vendeur" testId="visit-seller-message" initial={prepared.seller} />
+          <Link
+            href={`/builder/${prepared.projectId}`}
+            className="self-start text-sm font-semibold text-brand-deep underline underline-offset-4"
+            data-testid="visit-seller-file"
+          >
+            Ouvrir son dossier
+          </Link>
+        </>
+      ) : (
+        <p className={hintText}>Préparation du message…</p>
       )}
     </div>
   );
