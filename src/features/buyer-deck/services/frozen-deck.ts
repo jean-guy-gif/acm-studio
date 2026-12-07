@@ -1,4 +1,5 @@
 import { AVAILABILITY_SLOTS, type BuyerDeck, type DeckItem } from '@/features/buyer-deck/types';
+import { PROPOSAL_MAX } from '@/features/buyer-deck/services/visit-proposals';
 import { allowedItem } from '@/features/buyer-presentation/services/build-presentation';
 
 // Un déroulé figé, relu de la base : écrit par le serveur seul (`finish_buyer_presentation`), il
@@ -18,6 +19,14 @@ export function allowedDeck(deck: BuyerDeck): BuyerDeck {
   const slots: readonly unknown[] = Array.isArray(deck.meetingAvailability)
     ? deck.meetingAvailability
     : [];
+  // Lot K (07/12) — ses propositions du rendez-vous : des instants valables, triés, trois au plus.
+  const proposals = (Array.isArray(deck.meetingProposals) ? deck.meetingProposals : [])
+    .filter(
+      (value): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value)),
+    )
+    .map((value) => new Date(value).toISOString())
+    .sort()
+    .slice(0, PROPOSAL_MAX);
   return {
     // Mission 140 — la langue du déroulé : un code de la liste, sinon le français (un déroulé figé
     // avant la mission est en français).
@@ -57,6 +66,7 @@ export function allowedDeck(deck: BuyerDeck): BuyerDeck {
     lead: deck.lead,
     leadLetter: deck.leadLetter,
     meetingAvailability: AVAILABILITY_SLOTS.filter((slot) => slots.includes(slot)),
+    meetingProposals: [...new Set(proposals)],
   };
 }
 

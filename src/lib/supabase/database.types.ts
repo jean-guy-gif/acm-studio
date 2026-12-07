@@ -1450,6 +1450,7 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           dossier_availability: string[];
+          dossier_proposals: string[];
           id: string;
           presented_at: string | null;
           presented_deck: Json | null;
@@ -1462,6 +1463,7 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           dossier_availability?: string[];
+          dossier_proposals?: string[];
           id?: string;
           presented_at?: string | null;
           presented_deck?: Json | null;
@@ -1473,6 +1475,7 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           dossier_availability?: string[];
+          dossier_proposals?: string[];
           id?: string;
           presented_at?: string | null;
           presented_deck?: Json | null;
@@ -1516,6 +1519,7 @@ export type Database = {
           next_step: string | null;
           opinion: string | null;
           outcome: string;
+          proposed_moments: string[];
           requested_at: string;
           requested_during: string;
           scheduled_at: string | null;
@@ -1536,6 +1540,7 @@ export type Database = {
           next_step?: string | null;
           opinion?: string | null;
           outcome?: string;
+          proposed_moments?: string[];
           requested_at?: string;
           requested_during: string;
           scheduled_at?: string | null;
@@ -1555,6 +1560,7 @@ export type Database = {
           next_step?: string | null;
           opinion?: string | null;
           outcome?: string;
+          proposed_moments?: string[];
           requested_at?: string;
           requested_during?: string;
           scheduled_at?: string | null;
@@ -4201,6 +4207,7 @@ export type Database = {
         };
         Returns: boolean;
       };
+      clean_proposed_moments: { Args: { p_proposals: string[] }; Returns: string[] };
       conclude_meeting: {
         Args: {
           p_advisor_analysis: number;
@@ -4240,6 +4247,7 @@ export type Database = {
           p_agency_id: string;
           p_availability: string[];
           p_deck: Json;
+          p_proposals?: string[];
           p_selection_id: string;
         };
         Returns: boolean;
@@ -4257,6 +4265,7 @@ export type Database = {
         Args: { p_comparable_id: string; p_direction: string };
         Returns: undefined;
       };
+      proposed_moments_ok: { Args: { p_max: number; p_moments: string[] }; Returns: boolean };
       purge_old_app_errors: { Args: Record<PropertyKey, never>; Returns: number };
       purge_stale_buyer_prospect_addresses: { Args: Record<PropertyKey, never>; Returns: number };
       purge_stale_listing_copies: { Args: Record<PropertyKey, never>; Returns: number };
@@ -4370,6 +4379,7 @@ export type Database = {
           p_agency_id: string;
           p_answers: Json;
           p_availability: string[];
+          p_proposals?: string[];
           p_selection_id: string;
         };
         Returns: number;

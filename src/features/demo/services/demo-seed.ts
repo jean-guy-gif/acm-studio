@@ -611,6 +611,8 @@ export type DemoJourneyVisit = {
   requestedDaysAgo: number;
   // Une visite confirmée : demain à 10 h (Paris, à l'heure près).
   confirmedTomorrow?: boolean;
+  // Lot K (07/12) — les jours qu'il a proposés, dans N jours à 18 h (Paris).
+  proposedInDays?: number[];
   visitedDaysAgo?: number;
   report?: {
     opinion: VisitOpinion;
@@ -662,7 +664,7 @@ export const DEMO_JOURNEYS: readonly DemoJourney[] = [
     answers: ['visit', 'visit', { no: ['surface'] }],
     visits: [
       { item: 0, during: 'presentation', requestedDaysAgo: 6, confirmedTomorrow: true },
-      { item: 1, during: 'presentation', requestedDaysAgo: 6 },
+      { item: 1, during: 'presentation', requestedDaysAgo: 6, proposedInDays: [3] },
     ],
   },
   // Présentée il y a 10 jours ; le mandat de Juan-les-Pins visité avant-hier, un coup de cœur : une
