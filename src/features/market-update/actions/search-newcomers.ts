@@ -24,6 +24,8 @@ import {
 import { DEMO_LISTINGS } from '@/features/demo/data/scenarios';
 import { demoStreamEstatePage } from '@/features/demo/services/demo-stream-estate';
 import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { recordSearchMix } from '@/features/search-mix/record-search-mix';
+import { streamEstateVersion } from '@/features/competitor-search/services/stream-estate-config';
 import {
   filterNewcomers,
   newcomerPriceRanges,
@@ -303,8 +305,27 @@ export async function searchNewcomers(projectId: string): Promise<SearchNewcomer
           ? 'La recherche a été refusée par le fournisseur des annonces\u00a0: prévenez l’équipe ACM Studio. Aucun bien n’a été trouvé.'
           : GENERIC_ERROR;
 
+  // Lot I — la mesure des sources : une ligne par recherche, son identifiant tiré ici ; les
+  // nouveaux venus ne viennent que de Stream Estate. Jamais l'agence de démonstration (simulée).
+  const mixId = crypto.randomUUID();
+  const recordMix = (found: number | null) =>
+    demo
+      ? Promise.resolve()
+      : recordSearchMix({
+          id: mixId,
+          agencyId,
+          kind: 'newcomers',
+          billed,
+          streamVersion: streamEstateVersion(),
+          split: found == null ? undefined : { streamOnly: found, portalsOnly: 0, both: 0 },
+        });
+
   const first = await runPass(ranges.first);
-  if (!first.ok) return { ok: false, error: passError(first.reason) };
+  if (!first.ok) {
+    // Une passe refusée après avoir facturé reste une dépense (M100).
+    if (billed > 0) await recordMix(null);
+    return { ok: false, error: passError(first.reason) };
+  }
 
   // Les annonces déjà dans le dossier : concurrents, écartés, imports en attente.
   const [known1, known2, known3] = await Promise.all([
@@ -370,6 +391,7 @@ export async function searchNewcomers(projectId: string): Promise<SearchNewcomer
   };
   // Le compteur de toutes les pages payées, celles d'une passe en échec comprises (M100).
   const billedCount = demo ? 0 : billed;
+  await recordMix(filtered.newcomers.length);
   // Le point du jour, réécrit avec « recherche faite » (décision de Jean-Guy, 29/10).
   const written = await writeMarketUpdate({
     supabase,

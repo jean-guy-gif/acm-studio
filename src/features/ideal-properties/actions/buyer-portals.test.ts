@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   buyer: null as Record<string, unknown> | null,
   placeRows: [] as { portal: string; city_key: string; place_id: string }[],
   upserts: [] as unknown[],
+  rpcs: [] as unknown[][],
 }));
 vi.mock('@/lib/auth/get-profile', () => ({ getProfile: async () => state.profile }));
 vi.mock('@/features/demo/services/is-demo-agency', () => ({
@@ -54,6 +55,11 @@ vi.mock('@/features/competitor-search/services/geo-provider', () => ({
 vi.mock('@/lib/supabase/service-role', () => ({
   createServiceRoleClient: () =>
     fakeSupabase((calls: FakeCall[]) => {
+      const rpc = calls.find((call) => call.method === 'rpc');
+      if (rpc) {
+        state.rpcs.push(rpc.args);
+        return {};
+      }
       const table = [...calls].reverse().find((call) => call.method === 'from')?.args[0];
       if (table === 'portal_place_ids') {
         const upsert = calls.find((call) => call.method === 'upsert');
@@ -108,6 +114,7 @@ beforeEach(() => {
   state.buyer = rossi;
   state.placeRows = [];
   state.upserts = [];
+  state.rpcs = [];
 });
 
 describe('les adresses des portails pour un acquéreur', () => {
@@ -318,6 +325,72 @@ describe('categorizeIdealPortals', () => {
       [{ portal: 'seloger', label: 'SeLoger', candidates: many }],
     );
     expect(result.ok).toBe(true);
+  });
+
+  // Lot I — la mesure des sources du clic : les liens « proposés » ne comptent que parmi ceux
+  // envoyés, les portails lus comptés par le serveur ; jamais la démonstration.
+  it('la mesure des sources : comptée au serveur, rien de plus vers l’écran', async () => {
+    const MIX = '7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d';
+    const twin = card({});
+    const other = card({
+      url: 'https://www.bienici.com/annonce/vente/antibes/appartement/3pieces/apimo-1',
+      price: 375_000,
+      surfaceArea: 68,
+    });
+    const se = (url: string, propertyId: string, over: Partial<CompetitorCandidate> = {}) =>
+      card({
+        url,
+        ...over,
+        streamEstate: {
+          propertyId,
+          originSite: 'Bien’ici',
+          onlineSince: null,
+          lastSeenAt: null,
+          priceDrops: [],
+          inseeCode: '06004',
+        },
+      });
+    const onPortals = se(
+      'https://www.bienici.com/annonce/vente/antibes/appartement/3pieces/apimo-9',
+      'se-1',
+    );
+    const alone = se(
+      'https://www.bienici.com/annonce/vente/antibes/appartement/3pieces/apimo-8',
+      'se-2',
+      {
+        price: 352_000,
+        surfaceArea: 90,
+      },
+    );
+    const portals = [
+      { portal: 'seloger' as const, label: 'SeLoger', candidates: [twin] },
+      { portal: 'bienici' as const, label: 'Bien’ici', candidates: [other] },
+    ];
+    const result = await categorizeIdealPortals(BUYER, [onPortals, alone], portals, {
+      id: MIX,
+      proposedStream: [onPortals.url, alone.url, alone.url, 'https://www.bienici.com/forge'],
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(Object.keys(result).sort()).toEqual(['categorized', 'duplicates', 'ok', 'seenOn']);
+    expect(state.rpcs).toHaveLength(1);
+    const [name, args] = state.rpcs[0] as [string, Record<string, unknown>];
+    expect(name).toBe('record_search_mix');
+    expect(args).toMatchObject({
+      p_id: MIX,
+      p_agency_id: 'agency-a',
+      p_kind: 'ideal',
+      p_stream_only: 1,
+      p_portals_only: 1,
+      p_both: 1,
+      p_portals_read: 2,
+    });
+
+    state.demo = true;
+    await categorizeIdealPortals(BUYER, [onPortals], portals, { id: MIX, proposedStream: [] });
+    state.demo = false;
+    await categorizeIdealPortals(BUYER, [onPortals], portals, { id: 'x', proposedStream: [] });
+    await categorizeIdealPortals(BUYER, [onPortals], portals);
+    expect(state.rpcs).toHaveLength(1);
   });
 
   it('ce qui arrive du navigateur est revalidé : une forme inattendue est refusée', async () => {

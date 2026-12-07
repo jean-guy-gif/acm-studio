@@ -1029,6 +1029,14 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - (04/12) Lot H2 — un `safeParse` avec `.max()` sur ce que lit l'extension refuse tout le lot dès
   qu'un portail rend plus que prévu (SeLoger : 60 cartes par commune, quatre communes) : tronquer,
   jamais refuser en bloc (bloquant du relecteur).
+- (07/12) Lot I — dans le client factice (`fakeSupabase`), `calls` cumule TOUS les appels du client :
+  pour lire le dernier `from` ou le dernier `rpc`, `[...calls].reverse().find(…)`, jamais le premier
+  trouvé. Une fixture de carte de portail porte le type canonique (`apartment`) : « Appartement »
+  est écarté par le filtre des types et le classement rend 0 bien sans rien dire.
+- (07/12) Lot I — une mesure qui ne s'écrit que sur une vraie recherche payante (la démo et le dossier
+  d'exemple écartés) reste vide sur l'essai : les specs ne paient jamais. Sa preuve est le test SQL,
+  les tests des actions sur client factice, et la première recherche de Jean-Guy en production.
+  Une tranche de huit specs acquéreur passe les 10 minutes d'un appel : trois ou quatre par tranche.
 
 ## La base
 
@@ -1226,6 +1234,11 @@ privileges for role postgres grant execute on functions to public` (sans schéma
   La taille enregistrée par le stockage (`metadata->>'size'`) est celle du fichier téléchargé : vu
   sur les 1 062 fichiers de la sauvegarde du 25/11. Le chemin des reprises s'éprouve avec la vraie
   CLI, sur les logos (aucune donnée personnelle) : le test seul n'avait pas vu le refus d'écrire.
+- 07/12 · Lot I · Une fonction qui crée une ligne au premier appel puis la complète aux suivants
+  (`record_search_mix`) : `insert … on conflict (id) do nothing`, puis `if found then return`, puis
+  `select … for update` — deux premiers appels au même instant (un double clic) se rangent sur la
+  même ligne au lieu de finir en clé dupliquée (relevé du gardien-sql). La comparaison de l'empreinte
+  de la fonction (`md5(prosrc)`) entre l'essai et la production prouve en une ligne que c'est la même.
 
 ## Les rendus
 

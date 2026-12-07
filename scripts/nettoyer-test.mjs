@@ -93,6 +93,9 @@ const KEPT = [
   'agency_ai_budgets',
   'ai_usage',
   'app_errors',
+  // Lot I — d'où viennent les biens proposés : des comptes sans rien de personnel, gardés comme le
+  // journal.
+  'search_source_mix',
   'profiles',
   'stream_estate_usage',
 ];

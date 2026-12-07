@@ -8,6 +8,9 @@ import {
 } from '@/features/competitor-search/services/learn-from-decisions';
 import { geoProviderFor } from '@/features/competitor-search/services/geo-provider';
 import { rankCandidates } from '@/features/competitor-search/services/rank-candidates';
+import { isDemoAgency } from '@/features/demo/services/is-demo-agency';
+import { portalsReadOf } from '@/features/search-mix/portals-read';
+import { mixIdOf, recordSearchMix } from '@/features/search-mix/record-search-mix';
 import { parseSearchSettings } from '@/features/competitor-search/services/search-settings-schema';
 import {
   arrondissementInsee,
@@ -25,7 +28,7 @@ import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
 
 export type RankSearchResult =
-  | ({ ok: true; learnedNotes: string[]; sector: SectorStatus } & RankedSearch)
+  | ({ ok: true; learnedNotes: string[]; sector: SectorStatus } & Omit<RankedSearch, 'sourceSplit'>)
   | { ok: false; error: string };
 
 const GENERIC_ERROR = 'Le classement a échoué.';
@@ -37,6 +40,9 @@ const GENERIC_ERROR = 'Le classement a échoué.';
 export async function rankCompetitorCandidates(
   projectId: string,
   portals: PortalSearchResult[],
+  // Lot I — l'identifiant du clic : ce classement réécrit les comptes de sa ligne
+  // (`search_source_mix`) ; sans identifiant (ouverture de la page, décisions), rien.
+  mixId?: string | null,
 ): Promise<RankSearchResult> {
   const profile = await getProfile();
   if (!profile) {
@@ -46,7 +52,7 @@ export async function rankCompetitorCandidates(
   const supabase = await createClient();
   const { data: project } = await supabase
     .from('projects')
-    .select('id, search_settings')
+    .select('id, search_settings, is_example')
     .eq('id', projectId)
     .eq('agency_id', profile.agency_id)
     .maybeSingle();
@@ -130,5 +136,18 @@ export async function rankCompetitorCandidates(
         ? neighbourArrondissements(commune.arrondissement).map(arrondissementInsee)
         : [],
   });
-  return { ok: true, ...search, learnedNotes: preferences.notes, sector: geocode.sector };
+  const mix = mixIdOf(mixId);
+  if (mix && !project.is_example && !(await isDemoAgency(profile.agency_id))) {
+    await recordSearchMix({
+      id: mix,
+      agencyId: profile.agency_id,
+      kind: 'competitors',
+      split: search.sourceSplit,
+      portalsRead: portalsReadOf(portals),
+    });
+  }
+  // Les comptes de la mesure sont pour l'opérateur seul : ils ne partent pas vers l'écran (M51).
+  const { sourceSplit: _measured, ...shown } = search;
+  void _measured;
+  return { ok: true, ...shown, learnedNotes: preferences.notes, sector: geocode.sector };
 }
