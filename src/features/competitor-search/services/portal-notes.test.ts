@@ -27,16 +27,16 @@ const link = (portal: 'seloger' | 'green_acres' | 'maisons_appartements', needsP
 });
 
 describe('les portails, une ligne chacun', () => {
-  it('SeLoger la première fois sans filtre ; Green Acres pas encore ouvert dans la commune', () => {
+  it('SeLoger et Green Acres la première fois sans filtre ; M&A pas encore ouvert dans la commune', () => {
     expect(
       openingNotes(
         'Saint-Laurent-du-Var',
-        [link('seloger', true)],
-        [link('green_acres', true), link('maisons_appartements', true)],
+        [link('seloger', true), link('green_acres', true)],
+        [link('maisons_appartements', true)],
       ),
     ).toEqual([
       'SeLoger : première fois à Saint-Laurent-du-Var, sans filtre — ACM retiendra la commune pour la prochaine fois.',
-      'Green Acres : pas encore ouvert à Saint-Laurent-du-Var — faites-y une recherche une fois à la main, puis « Relire les portails » : ACM retiendra la commune.',
+      'Green Acres : première fois à Saint-Laurent-du-Var, sans filtre — ACM retiendra la commune pour la prochaine fois.',
       'Maisons & Appartements : pas encore ouvert à Saint-Laurent-du-Var — faites-y une recherche une fois à la main, puis « Relire les portails » : ACM retiendra la commune.',
     ]);
     expect(openingNotes('Nice', [link('seloger', false)], [])).toEqual([]);
