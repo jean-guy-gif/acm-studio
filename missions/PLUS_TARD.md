@@ -551,3 +551,8 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   son coût (il reste compté dans `stream_estate_usage`) ; « Relire les portails » le lendemain ne
   réécrit pas les comptes. Le nombre de portails lus est borné à 4 (les quatre portails lus par
   l'extension aujourd'hui) : un cinquième portail demanderait d'élargir la borne.
+- 07/12 · Lot H2 (Jean-Guy, essai en production sur Antibes) · L'extension ne lit que la première
+  page des résultats de SeLoger, soit 30 annonces par commune : lire une deuxième page pour les
+  biens idéaux réduirait la part de Stream Estate (mesurée en bas de `/erreurs` depuis le lot I).
+  Rien de codé ; la deuxième page s'ouvrirait comme la première, dans un onglet visible (le
+  robots.txt de SeLoger, M50, M69).

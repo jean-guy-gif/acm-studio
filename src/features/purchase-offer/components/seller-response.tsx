@@ -44,8 +44,8 @@ export function SellerResponse({ token, validUntil }: { token: string; validUnti
     >
       <h2 className="font-title text-lg font-bold text-zinc-900">Votre réponse</h2>
       <p className="text-sm text-zinc-600">
-        L’offre est valable jusqu’au {validUntil} inclus. Pour l’accepter, chaque propriétaire écrit
-        son nom et signe «&nbsp;Bon pour acceptation&nbsp;».
+        L’offre est valable jusqu’au {validUntil}&nbsp;inclus. Pour l’accepter, chaque propriétaire
+        écrit son nom et signe «&nbsp;Bon pour acceptation&nbsp;».
       </p>
       {signers.map((name, index) => (
         <div key={index} className="flex flex-col gap-2">

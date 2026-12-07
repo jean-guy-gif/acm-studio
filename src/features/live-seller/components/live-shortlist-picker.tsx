@@ -47,7 +47,7 @@ export function LiveShortlistPicker({
         {shortlist.retainedCount} concurrents retenus&nbsp;: lesquels montrer au vendeur&#x202f;?
       </h2>
       <p className={hintText}>
-        Nous vous proposons les {LIVE_SHORTLIST_SIZE} plus proches de son bien. Ceux que vous
+        Nous vous proposons les {LIVE_SHORTLIST_SIZE}&nbsp;plus proches de son bien. Ceux que vous
         décochez restent retenus&nbsp;: ils comptent dans le prix des concurrents et la Prospection,
         ils ne passent simplement pas pendant le Live.
       </p>

@@ -264,7 +264,7 @@ export function NewComparablePanel({
                 <div>
                   <p className="font-semibold text-zinc-700 stage:text-white/85">Prix au m²</p>
                   <p className="text-zinc-600 stage:text-white/65">
-                    Portail&nbsp;: {portal != null ? formatEuroPerSquareMeter(portal) : '—'} ·
+                    Portail&nbsp;: {portal != null ? formatEuroPerSquareMeter(portal) : '—'}&nbsp;·
                     Calculé ACM&nbsp;: {acm != null ? formatEuroPerSquareMeter(acm) : '—'}
                   </p>
                   {overThreshold ? (

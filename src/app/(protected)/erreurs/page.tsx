@@ -90,7 +90,7 @@ export default async function ErrorsPage() {
         <span className={kickerLabel}>Exploitation</span>
         <h1 className={pageTitle}>Erreurs</h1>
         <p className={pageSubtitle}>
-          Les erreurs inattendues des {ERRORS_WINDOW_DAYS} derniers jours, toutes agences
+          Les erreurs inattendues des {ERRORS_WINDOW_DAYS}&nbsp;derniers jours, toutes agences
           confondues, regroupées par message. Les messages sont nettoyés&nbsp;: ni saisie, ni prix,
           ni adresse.
         </p>
@@ -104,7 +104,7 @@ export default async function ErrorsPage() {
         </h2>
         {report.truncated ? (
           <p className={hintText}>
-            Seules les {report.total} erreurs les plus récentes sont comptées&nbsp;: il y en a
+            Seules les {report.total}&nbsp;erreurs les plus récentes sont comptées&nbsp;: il y en a
             davantage.
           </p>
         ) : null}
@@ -153,8 +153,8 @@ export default async function ErrorsPage() {
         <div className="flex flex-col gap-1">
           <h2 className={sectionTitle}>Échecs de lecture par portail</h2>
           <p className={hintText}>
-            Sur {ERRORS_WINDOW_DAYS} jours&nbsp;: les annonces retenues dont la page n’a pas pu être
-            lue après trois essais, face à celles importées depuis leur page. Aucune adresse
+            Sur {ERRORS_WINDOW_DAYS}&nbsp;jours&nbsp;: les annonces retenues dont la page n’a pas pu
+            être lue après trois essais, face à celles importées depuis leur page. Aucune adresse
             d’annonce n’est gardée. Le concurrent est alors créé depuis les données de la recherche.
           </p>
         </div>
@@ -322,12 +322,12 @@ export default async function ErrorsPage() {
         <div className="flex flex-col gap-1">
           <h2 className={sectionTitle}>D’où viennent les biens proposés</h2>
           <p className={hintText}>
-            Sur {SOURCE_MIX_WINDOW_DAYS} jours, à chaque recherche (concurrents, biens idéaux,
+            Sur {SOURCE_MIX_WINDOW_DAYS}&nbsp;jours, à chaque recherche (concurrents, biens idéaux,
             nouveaux venus du Point marché)&nbsp;: les biens proposés venus de Stream Estate seul,
             des portails seuls ou des deux, et ce que les recherches ont coûté. «&nbsp;Stream Estate
             seul&nbsp;» compte aussi les portails qui n’ont pas été lus&nbsp;: la ligne «&nbsp;dont
-            au moins {SOURCE_MIX_PORTALS_FOR_DECISION} portails lus&nbsp;» est celle qui se lit pour
-            décider. La démonstration n’y entre pas.
+            au moins {SOURCE_MIX_PORTALS_FOR_DECISION}&nbsp;portails lus&nbsp;» est celle qui se lit
+            pour décider. La démonstration n’y entre pas.
           </p>
         </div>
         {sourceMix == null ? (
