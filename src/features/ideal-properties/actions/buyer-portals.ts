@@ -15,6 +15,7 @@ import {
 } from '@/features/competitor-search/services/build-filtered-search-urls';
 import { geoProviderFor } from '@/features/competitor-search/services/geo-provider';
 import { learnablePlaceId } from '@/features/competitor-search/services/learn-place-id';
+import { isUniqueCommuneName } from '@/features/competitor-search/services/unique-commune-name';
 import { withoutDuplicateListings } from '@/features/competitor-search/services/duplicate-listings';
 import { openingNotes } from '@/features/competitor-search/services/portal-notes';
 import {
@@ -66,7 +67,10 @@ async function activeBuyer(buyerId: string, agencyId: string): Promise<Buyer | n
   return data ? toBuyer(data) : null;
 }
 
-type BuyerCommune = { city: string; postalCode: string };
+// `nameUnique` (lot J) : aucune autre commune de France ne porte ce nom, d'après la réponse du
+// référentiel déjà lue ici ; sinon, l'identifiant lu dans la page de commune de Green Acres ne
+// s'apprend pas (`isUniqueCommuneName`).
+type BuyerCommune = { city: string; postalCode: string; nameUnique: boolean };
 
 // Les communes de la fiche telles que le référentiel les nomme, avec leur code postal (le premier
 // de la commune) : les portails ne trouvent pas une commune sans lui (lot H, 04/12). Une commune
@@ -100,7 +104,11 @@ async function buyerCommunes(
       continue;
     }
     if (!communes.some((commune) => commune.city === resolved.name)) {
-      communes.push({ city: resolved.name, postalCode });
+      communes.push({
+        city: resolved.name,
+        postalCode,
+        nameUnique: isUniqueCommuneName(known, resolved.name, postalCode),
+      });
     }
   }
   const beyond = buyer.cities.length - MAX_BUYER_PORTAL_COMMUNES;
@@ -314,6 +322,9 @@ export async function categorizeIdealPortals(
 const readPageSchema = z.object({
   url: z.url().max(4000),
   cardCities: z.array(z.string().max(120).nullable()).max(200),
+  // Lot J — l'identifiant écrit dans la page de commune de Green Acres ; sa forme est revalidée par
+  // `learnablePlaceId`, qui ne le prend que pour un onglet de Green Acres.
+  pagePlaceId: z.string().max(40).nullable().optional(),
 });
 const learnInputSchema = z.array(readPageSchema).max(20);
 
@@ -332,9 +343,9 @@ export async function rememberBuyerPortalPlaces(
   const { communes } = await buyerCommunes(buyer, profile.agency_id);
   const candidates = parsed.data.flatMap((page) =>
     communes.flatMap((commune) => {
-      const found = learnablePlaceId(page.url, page.cardCities, commune.city);
+      const found = learnablePlaceId(page.url, page.cardCities, commune.city, page.pagePlaceId);
       const cityKey = placeCityKey(commune.city, commune.postalCode);
-      return found == null || cityKey == null
+      return found == null || cityKey == null || (found.fromPage && !commune.nameUnique)
         ? []
         : [
             {

@@ -1,4 +1,5 @@
 import { filterAndDedupeCandidates } from '@/features/competitor-search/services/extract-search-results';
+import { greenAcresPagePlaceId } from '@/features/competitor-search/services/learn-place-id';
 import { readSearchPage } from '@/features/competitor-search/services/read-search-page';
 import {
   SEARCH_PORTAL_LABELS,
@@ -21,8 +22,9 @@ export type SearchPagesRead = {
   counts: PortalReadCount[];
   // Onglets lus sans carte d'annonce exploitable (page sans liste, portail non reconnu).
   emptyUrls: string[];
-  // Pour l'apprentissage des identifiants de commune : l'adresse et les communes des cartes.
-  learnInput: { url: string; cardCities: (string | null)[] }[];
+  // Pour l'apprentissage des identifiants de commune : l'adresse et les communes des cartes, et,
+  // pour Green Acres, l'identifiant écrit dans sa page de commune (lot J).
+  learnInput: { url: string; cardCities: (string | null)[]; pagePlaceId: string | null }[];
 };
 
 export function readSearchPages(pages: SearchPageInput[]): SearchPagesRead {
@@ -41,6 +43,7 @@ export function readSearchPages(pages: SearchPageInput[]): SearchPagesRead {
     learnInput.push({
       url: page.url,
       cardCities: read.portal.candidates.map((candidate) => candidate.city),
+      pagePlaceId: portal === 'green_acres' ? greenAcresPagePlaceId(page.html) : null,
     });
     cardsRead.set(portal, (cardsRead.get(portal) ?? 0) + read.cardsRead);
     const previous = byPortal.get(portal);

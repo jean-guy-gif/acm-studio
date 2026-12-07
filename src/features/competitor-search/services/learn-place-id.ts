@@ -11,7 +11,9 @@ import { detectSearchPortal } from '@/features/competitor-search/services/extrac
 //      (mesuré le 05/10 : 13 cartes Nice sur 24) ; une recherche réglée sur une autre commune que
 //      celle du bien ne montre pas la commune du bien en tête, et n'apprend rien.
 
-export type PlaceIdInUrl = { portal: PlacePortal; placeId: string };
+// `fromPage` (lot J) : l'identifiant vient de la page de commune de Green Acres, pas de l'adresse ;
+// il ne s'apprend alors que pour un nom de commune sans homonyme (`isUniqueCommuneName`).
+export type PlaceIdInUrl = { portal: PlacePortal; placeId: string; fromPage?: true };
 
 const SELOGER_LOCATION = /^[A-Z0-9]{4,20}$/;
 // Mission 150 (mesuré le 10/11) — la page de commune de SeLoger redirige vers sa nouvelle adresse,
@@ -76,12 +78,53 @@ export function cardsConfirmCity(cardCities: (string | null)[], city: string): b
   return true;
 }
 
+// Lot J (Jean-Guy, 07/12) — la page de commune de Green Acres (`/immobilier/vence`), qu'ACM ouvre la
+// première fois, ne porte pas l'identifiant dans son adresse, mais dans un champ caché unique du
+// formulaire de recherche, `<input id="city_id" value="city_7098">` (mesuré le 07/12 sur cinq pages,
+// `missions/MESURE-communes-green-acres-ma.md`). Exception à M48 (« tout se lit dans le bloc de
+// l'annonce ») : un champ unique et structuré, pas le bloc d'une annonce ; deux valeurs différentes
+// ne décident rien.
+const INPUT_TAG = /<input\b[^>]*>/gi;
+const CITY_ID_ATTRIBUTE = /\bid\s*=\s*["']city_id["']/i;
+const VALUE_ATTRIBUTE = /\bvalue\s*=\s*["']([^"']*)["']/i;
+const GREEN_ACRES_PLACE = /^[a-z]{1,10}_\d{1,10}$/;
+
+export function greenAcresPagePlaceId(html: string): string | null {
+  const values = new Set<string>();
+  for (const [tag] of html.matchAll(INPUT_TAG)) {
+    if (!CITY_ID_ATTRIBUTE.test(tag)) continue;
+    const value = VALUE_ATTRIBUTE.exec(tag)?.[1]?.trim();
+    if (value) values.add(value);
+  }
+  if (values.size !== 1) return null;
+  const [value] = values;
+  return value != null && GREEN_ACRES_PLACE.test(value) ? value : null;
+}
+
+// L'identifiant lu dans la page vient du navigateur : il n'est pris que pour un onglet de Green
+// Acres, et seulement s'il a la forme d'un identifiant de Green Acres.
+function placeIdFromPage(
+  rawUrl: string,
+  pagePlaceId: string | null | undefined,
+): PlaceIdInUrl | null {
+  if (pagePlaceId == null || !GREEN_ACRES_PLACE.test(pagePlaceId)) return null;
+  try {
+    return detectSearchPortal(new URL(rawUrl).hostname) === 'green_acres'
+      ? { portal: 'green_acres', placeId: pagePlaceId, fromPage: true }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function learnablePlaceId(
   rawUrl: string,
   cardCities: (string | null)[],
   city: string,
+  // Lot J — l'identifiant écrit dans la page (Green Acres), quand l'adresse n'en porte pas.
+  pagePlaceId?: string | null,
 ): PlaceIdInUrl | null {
-  const found = placeIdFromSearchUrl(rawUrl);
+  const found = placeIdFromSearchUrl(rawUrl) ?? placeIdFromPage(rawUrl, pagePlaceId);
   if (found == null) return null;
   return cardsConfirmCity(cardCities, city) ? found : null;
 }

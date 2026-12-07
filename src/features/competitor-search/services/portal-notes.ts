@@ -95,13 +95,21 @@ export type SearchScope = {
 // Lot H — l'extension lit tous les onglets de portail ouverts, ceux d'un autre dossier compris ; une
 // carte sans ville y serait prise pour la commune du dossier (M61, la provenance). Seuls sont lus
 // les onglets de CETTE recherche : leur adresse porte l'identifiant de la commune chez le portail,
-// ou son nom (Bien'ici, SeLoger la première fois). Un portail dont la commune n'est pas encore
-// connue est lu en entier : la recherche que le conseiller y a faite à la main apprend son
-// identifiant (M69).
+// ou son nom (Bien'ici, SeLoger et Green Acres la première fois). Un portail dont la commune n'est
+// pas encore connue et qui ne s'ouvre pas (Maisons & Appartements) est lu en entier : la recherche
+// que le conseiller y a faite à la main apprend son identifiant (M69). Lot J — Green Acres sans
+// identifiant s'ouvre sur sa page de commune, et reste lu en entier comme avant : une recherche
+// faite à la main (`city_id-…`, sans le nom de la commune) apprend encore son identifiant.
 export function inSearchScope(url: string, scope: SearchScope): boolean {
   const portal = portalOfUrl(url);
   if (portal == null) return false;
   if (scope.skipped.some((link) => link.portal === portal)) return true;
+  if (
+    portal === 'green_acres' &&
+    scope.links.some((link) => link.portal === portal && link.needsPlace)
+  ) {
+    return true;
+  }
   const links = scope.links.filter((candidate) => candidate.portal === portal);
   if (links.length === 0) return false;
   let lower = url.toLowerCase();

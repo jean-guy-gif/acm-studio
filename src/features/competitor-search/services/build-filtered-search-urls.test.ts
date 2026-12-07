@@ -147,14 +147,19 @@ describe('buildFilteredSearchUrls — identifiants inconnus et données absentes
 
 // Mission 150 (mesures du 10/11) — « Ouvrir mes recherches » n'ouvre que les portails filtrés.
 describe('openableSearchLinks', () => {
-  it('aucun identifiant appris : Bien’ici filtré, SeLoger une première fois sans filtre, rien d’autre', () => {
+  it('aucun identifiant appris : Bien’ici filtré, SeLoger et Green Acres une première fois sans filtre, pas M&A', () => {
     const links = openableSearchLinks(buildFilteredSearchUrls(base, {}));
-    expect(links.map((link) => link.portal)).toEqual(['seloger', 'bienici']);
+    expect(links.map((link) => link.portal)).toEqual(['seloger', 'bienici', 'green_acres']);
     expect(links[0]).toMatchObject({
       needsPlace: true,
       url: 'https://www.seloger.com/immobilier/achat/immo-nice-06/',
     });
     expect(links[1]!.needsPlace).toBe(false);
+    // Lot J — sa page de commune porte l'identifiant, que la lecture apprend.
+    expect(links[2]).toMatchObject({
+      needsPlace: true,
+      url: 'https://www.green-acres.fr/immobilier/nice',
+    });
   });
 
   it('identifiants appris : SeLoger et Green Acres s’ouvrent filtrés, M&A reste absent sans le sien', () => {

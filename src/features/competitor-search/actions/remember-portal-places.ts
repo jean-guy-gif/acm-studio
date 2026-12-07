@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 import { placeCityKey } from '@/features/competitor-search/services/build-filtered-search-urls';
 import { learnablePlaceId } from '@/features/competitor-search/services/learn-place-id';
+import { geoProviderFor } from '@/features/competitor-search/services/geo-provider';
+import { isUniqueCommuneName } from '@/features/competitor-search/services/unique-commune-name';
 import { loadSearchCriteria } from '@/features/competitor-search/queries/load-search-criteria';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
@@ -12,6 +14,9 @@ import { reportServerError } from '@/lib/app-errors/report-server-error';
 const readPageSchema = z.object({
   url: z.url().max(4000),
   cardCities: z.array(z.string().max(120).nullable()).max(200),
+  // Lot J — l'identifiant écrit dans la page de commune de Green Acres ; sa forme est revalidée par
+  // `learnablePlaceId`, qui ne le prend que pour un onglet de Green Acres.
+  pagePlaceId: z.string().max(40).nullable().optional(),
 });
 const inputSchema = z.array(readPageSchema).max(20);
 
@@ -19,7 +24,8 @@ export type RememberPortalPlacesInput = z.infer<typeof inputSchema>;
 export type RememberPortalPlacesResult = { ok: true; learned: string[] } | { ok: false };
 
 // MISSION 69 — « ACM s'en souviendra » : après une lecture, on relève l'identifiant de commune
-// dans l'adresse de chaque onglet SeLoger / M&A / Green Acres, et on le garde SI les cartes
+// dans l'adresse de chaque onglet SeLoger / M&A / Green Acres — ou, pour la page de commune de
+// Green Acres, dans la page (lot J) —, et on le garde SI les cartes
 // confirment la commune du bien (learnablePlaceId). La commune vient du bien vendeur, côté
 // serveur — jamais du client. Écriture par service role (aucune écriture directe permise sur
 // portal_place_ids), après vérification du dossier dans l'agence du conseiller.
@@ -36,15 +42,28 @@ export async function rememberPortalPlaces(
   if (!loaded.ok) {
     return { ok: false };
   }
-  const { criteria, profileId } = loaded;
+  const { criteria, profileId, agencyId } = loaded;
   const cityKey = placeCityKey(criteria.city, criteria.postalCode);
   if (cityKey == null) {
     return { ok: true, learned: [] }; // sans code postal, rien n'est appris (homonymes)
   }
 
-  const candidates = parsed.data.flatMap((page) => {
-    const found = learnablePlaceId(page.url, page.cardCities, criteria.city);
-    return found == null
+  // Lot J — un identifiant lu dans la page de commune de Green Acres ne s'apprend que pour un nom
+  // qu'une seule commune de France porte, dans le département du bien : le référentiel n'est
+  // interrogé que si une telle page a été lue.
+  const learned = parsed.data.map((page) => ({
+    page,
+    found: learnablePlaceId(page.url, page.cardCities, criteria.city, page.pagePlaceId),
+  }));
+  const pageUnique = learned.some((entry) => entry.found?.fromPage)
+    ? isUniqueCommuneName(
+        await (await geoProviderFor(agencyId)).fetchCommunes({ name: criteria.city }),
+        criteria.city,
+        criteria.postalCode,
+      )
+    : false;
+  const candidates = learned.flatMap(({ page, found }) => {
+    return found == null || (found.fromPage && !pageUnique)
       ? []
       : [
           {

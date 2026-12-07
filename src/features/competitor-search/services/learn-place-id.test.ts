@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cardsConfirmCity,
+  greenAcresPagePlaceId,
   learnablePlaceId,
   placeIdFromSearchUrl,
 } from '@/features/competitor-search/services/learn-place-id';
 import { readSearchPage } from '@/features/competitor-search/services/read-search-page';
+import { readSearchPages } from '@/features/competitor-search/services/read-search-pages';
 
 const FIXTURES = path.resolve(__dirname, '../__fixtures__/filtre');
 const fixture = (name: string) => readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -167,5 +169,95 @@ describe('learnablePlaceId — sur les pages réelles du conseiller', () => {
     const url =
       'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-lg-fr-city_id-city_7123-type-properties';
     expect(learn('green-acres-maison.html', url, 'Antibes')).toBeNull();
+  });
+});
+
+// Lot J (Jean-Guy, 07/12) — la page de commune de Green Acres (`/immobilier/vence`) ne porte pas
+// l'identifiant dans son adresse, mais dans un champ caché unique, mesuré le 07/12 sur cinq pages :
+// Vence `city_7098`, Nice `gr_3668`, Antibes `gr_7365` (avec Juan-les-Pins), Saint-Laurent-du-Var
+// `city_7228`, 23 cartes de la commune chacune.
+describe('Green Acres, la page de commune', () => {
+  const VENCE = 'https://www.green-acres.fr/immobilier/vence';
+  const field = (value: string) =>
+    `<form><input type="hidden" id="city_id" name="city_id" value="${value}"></form>`;
+
+  it('le champ caché « city_id », dans n’importe quel ordre d’attributs', () => {
+    expect(greenAcresPagePlaceId(field('city_7098'))).toBe('city_7098');
+    expect(
+      greenAcresPagePlaceId('<input value="gr_7365" name="city_id" id=\'city_id\' type="hidden"/>'),
+    ).toBe('gr_7365');
+    // Les recherches enregistrées le portent aussi, le même que leur adresse.
+    expect(greenAcresPagePlaceId(fixture('green-acres.html'))).toBe('gr_3668');
+    expect(greenAcresPagePlaceId(fixture('green-acres-maison.html'))).toBe('city_7123');
+  });
+
+  it('rien quand le champ manque, se contredit ou n’a pas la forme d’un identifiant', () => {
+    expect(greenAcresPagePlaceId('<input id="city" value="city_7098">')).toBeNull();
+    expect(greenAcresPagePlaceId(field('city_7098') + field('city_7099'))).toBeNull();
+    expect(greenAcresPagePlaceId(field('city_7098') + field('city_7098'))).toBe('city_7098');
+    expect(greenAcresPagePlaceId(field('vence'))).toBeNull();
+    expect(greenAcresPagePlaceId(field('city_7098;x'))).toBeNull();
+  });
+
+  it('appris sur la page de commune quand les cartes confirment la commune', () => {
+    expect(
+      learnablePlaceId(VENCE, ['Vence', 'Vence', 'Saint-Paul-de-Vence'], 'Vence', 'city_7098'),
+    ).toEqual({ portal: 'green_acres', placeId: 'city_7098', fromPage: true });
+    expect(
+      learnablePlaceId(
+        'https://www.green-acres.fr/immobilier/saint-laurent-du-var',
+        ['Saint Laurent Du Var', 'Saint Laurent Du Var'],
+        'Saint-Laurent-du-Var',
+        'city_7228',
+      ),
+    ).toEqual({ portal: 'green_acres', placeId: 'city_7228', fromPage: true });
+  });
+
+  it('rien sans cartes qui confirment, ni hors de Green Acres, ni avec un identifiant forgé', () => {
+    expect(learnablePlaceId(VENCE, ['Nice', 'Nice'], 'Vence', 'city_7098')).toBeNull();
+    expect(learnablePlaceId(VENCE, ['Vence'], 'Vence', 'vence')).toBeNull();
+    expect(learnablePlaceId(VENCE, ['Vence'], 'Vence', null)).toBeNull();
+    expect(
+      learnablePlaceId(
+        'https://www.seloger.com/immobilier/achat/immo-vence-06/',
+        ['Vence'],
+        'Vence',
+        'city_7098',
+      ),
+    ).toBeNull();
+  });
+
+  it('l’adresse de l’onglet l’emporte sur la page', () => {
+    const url =
+      'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-lg-fr-city_id-gr_3668-type-properties';
+    expect(learnablePlaceId(url, ['Nice'], 'Nice', 'city_1')).toEqual({
+      portal: 'green_acres',
+      placeId: 'gr_3668',
+    });
+  });
+});
+
+// Lot J (relecteur) — la preuve sur une vraie page : la recherche de Nice enregistrée dans le dépôt
+// a pour adresse canonique la page de commune `/immobilier/nice` et porte `city_id` = gr_3668.
+describe('Green Acres, la page de commune réelle de Nice', () => {
+  const NICE = 'https://www.green-acres.fr/immobilier/nice';
+  const html = readFileSync(
+    path.resolve(__dirname, '../__fixtures__/green-acres-resultats-nice.html'),
+    'utf8',
+  );
+
+  it('la lecture garde l’identifiant de la page et ses cartes confirment Nice', () => {
+    const read = readSearchPages([{ html, url: NICE }]);
+    expect(read.learnInput).toHaveLength(1);
+    const [entry] = read.learnInput;
+    expect(entry!.pagePlaceId).toBe('gr_3668');
+    expect(learnablePlaceId(entry!.url, entry!.cardCities, 'Nice', entry!.pagePlaceId)).toEqual({
+      portal: 'green_acres',
+      placeId: 'gr_3668',
+      fromPage: true,
+    });
+    expect(
+      learnablePlaceId(entry!.url, entry!.cardCities, 'Antibes', entry!.pagePlaceId),
+    ).toBeNull();
   });
 });

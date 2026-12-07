@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   buyer: null as Record<string, unknown> | null,
   placeRows: [] as { portal: string; city_key: string; place_id: string }[],
   upserts: [] as unknown[],
+  // Lot J — le référentiel rend une seconde commune du même nom, dans un autre département.
+  homonyms: false,
   rpcs: [] as unknown[][],
 }));
 vi.mock('@/lib/auth/get-profile', () => ({ getProfile: async () => state.profile }));
@@ -48,7 +50,10 @@ vi.mock('@/features/competitor-search/services/geo-provider', () => ({
     },
     fetchCommunes: async ({ name }: { name: string }) =>
       POSTAL[name]
-        ? [{ nom: name, code: POSTAL[name].code, codesPostaux: [POSTAL[name].postal] }]
+        ? [
+            { nom: name, code: POSTAL[name].code, codesPostaux: [POSTAL[name].postal] },
+            ...(state.homonyms ? [{ nom: name, code: '46127', codesPostaux: ['46300'] }] : []),
+          ]
         : [],
   }),
 }));
@@ -114,6 +119,7 @@ beforeEach(() => {
   state.buyer = rossi;
   state.placeRows = [];
   state.upserts = [];
+  state.homonyms = false;
   state.rpcs = [];
 });
 
@@ -206,13 +212,20 @@ describe('prepareBuyerPortalSearches', () => {
     expect(result.links.map((link) => link.portal)).toEqual([
       'seloger',
       'bienici',
+      'green_acres',
       'seloger',
       'bienici',
+      'green_acres',
     ]);
     expect(result.links[1]!.url).toContain('/antibes-06600/appartement');
     expect(result.links[0]!.url).toContain('immo-antibes-06');
     expect(result.notes).toContain(
       'SeLoger : première fois à Antibes, sans filtre — ACM retiendra la commune pour la prochaine fois.',
+    );
+    // Lot J — Green Acres s'ouvre aussi une fois sur sa page de commune, que la lecture apprend.
+    expect(result.links[2]!.url).toBe('https://www.green-acres.fr/immobilier/antibes');
+    expect(result.notes).toContain(
+      'Green Acres : première fois à Antibes, sans filtre — ACM retiendra la commune pour la prochaine fois.',
     );
   });
 
@@ -420,5 +433,48 @@ describe('rememberBuyerPortalPlaces', () => {
         }),
       ],
     ]);
+  });
+
+  it('Green Acres appris sur sa page de commune, que ses cartes confirment (lot J)', async () => {
+    await rememberBuyerPortalPlaces(BUYER, [
+      {
+        url: 'https://www.green-acres.fr/immobilier/antibes',
+        cardCities: ['Antibes', 'Antibes', 'Juan-les-Pins'],
+        pagePlaceId: 'gr_7365',
+      },
+    ]);
+    expect(state.upserts).toEqual([
+      [
+        expect.objectContaining({
+          portal: 'green_acres',
+          city_key: 'antibes|06',
+          place_id: 'gr_7365',
+        }),
+      ],
+    ]);
+  });
+
+  it('un identifiant de page à la forme inattendue est refusé, rien n’est appris', async () => {
+    const result = await rememberBuyerPortalPlaces(BUYER, [
+      {
+        url: 'https://www.green-acres.fr/immobilier/antibes',
+        cardCities: ['Antibes'],
+        pagePlaceId: 'x'.repeat(200),
+      },
+    ]);
+    expect(result.ok).toBe(false);
+    expect(state.upserts).toEqual([]);
+  });
+
+  it('une commune homonyme n’apprend rien par sa page de commune (relecteur, 07/12)', async () => {
+    state.homonyms = true;
+    await rememberBuyerPortalPlaces(BUYER, [
+      {
+        url: 'https://www.green-acres.fr/immobilier/antibes',
+        cardCities: ['Antibes', 'Antibes'],
+        pagePlaceId: 'gr_7365',
+      },
+    ]);
+    expect(state.upserts).toEqual([]);
   });
 });

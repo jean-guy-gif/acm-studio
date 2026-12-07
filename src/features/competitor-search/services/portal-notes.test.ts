@@ -27,16 +27,16 @@ const link = (portal: 'seloger' | 'green_acres' | 'maisons_appartements', needsP
 });
 
 describe('les portails, une ligne chacun', () => {
-  it('SeLoger la première fois sans filtre ; Green Acres pas encore ouvert dans la commune', () => {
+  it('SeLoger et Green Acres la première fois sans filtre ; M&A pas encore ouvert dans la commune', () => {
     expect(
       openingNotes(
         'Saint-Laurent-du-Var',
-        [link('seloger', true)],
-        [link('green_acres', true), link('maisons_appartements', true)],
+        [link('seloger', true), link('green_acres', true)],
+        [link('maisons_appartements', true)],
       ),
     ).toEqual([
       'SeLoger : première fois à Saint-Laurent-du-Var, sans filtre — ACM retiendra la commune pour la prochaine fois.',
-      'Green Acres : pas encore ouvert à Saint-Laurent-du-Var — faites-y une recherche une fois à la main, puis « Relire les portails » : ACM retiendra la commune.',
+      'Green Acres : première fois à Saint-Laurent-du-Var, sans filtre — ACM retiendra la commune pour la prochaine fois.',
       'Maisons & Appartements : pas encore ouvert à Saint-Laurent-du-Var — faites-y une recherche une fois à la main, puis « Relire les portails » : ACM retiendra la commune.',
     ]);
     expect(openingNotes('Nice', [link('seloger', false)], [])).toEqual([]);
@@ -122,8 +122,15 @@ describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', (
         url: 'https://www.bienici.com/recherche/achat/saint-laurent-du-var-06700/appartement/4-pieces',
         needsPlace: false,
       },
+      // Lot J — Green Acres sans identifiant s'ouvre sur sa page de commune.
+      {
+        portal: 'green_acres' as const,
+        label: 'Green Acres',
+        url: 'https://www.green-acres.fr/immobilier/saint-laurent-du-var',
+        needsPlace: true,
+      },
     ],
-    skipped: [link('green_acres', true)],
+    skipped: [link('maisons_appartements', true)],
   };
 
   it('l’identifiant de la commune, ou son nom dans le chemin', () => {
@@ -154,12 +161,37 @@ describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', (
     expect(
       inSearchScope('https://www.bienici.com/recherche/achat/nice-06000/appartement', scope),
     ).toBe(false);
+    // Un portail dont la commune est connue ne lit que les onglets de cette recherche.
+    const known = {
+      ...scope,
+      links: scope.links.map((link) =>
+        link.portal === 'green_acres'
+          ? {
+              ...link,
+              url: 'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-city_7228',
+              needsPlace: false,
+            }
+          : link,
+      ),
+    };
     expect(
-      inSearchScope('https://www.maisonsetappartements.fr/views/Search.php?villes=2123', scope),
+      inSearchScope(
+        'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-gr_9',
+        known,
+      ),
     ).toBe(false);
   });
 
   it('un portail dont la commune n’est pas connue est lu : c’est ainsi qu’il l’apprend', () => {
+    // Maisons & Appartements, qui ne s'ouvre pas : la recherche faite à la main.
+    expect(
+      inSearchScope('https://www.maisonsetappartements.fr/views/Search.php?villes=2123', scope),
+    ).toBe(true);
+    // Lot J — Green Acres, ouvert sur sa page de commune, reste lu en entier : sa page, et une
+    // recherche faite à la main qui ne porte que son identifiant.
+    expect(inSearchScope('https://www.green-acres.fr/immobilier/saint-laurent-du-var', scope)).toBe(
+      true,
+    );
     expect(
       inSearchScope(
         'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-gr_9',

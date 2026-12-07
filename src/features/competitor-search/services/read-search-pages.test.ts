@@ -39,6 +39,13 @@ describe('readSearchPages — tous les onglets d’un coup (mission 69)', () => 
     });
     expect(read.emptyUrls).toEqual([]);
     expect(read.learnInput.map((entry) => entry.url)).toEqual([SELOGER, BIENICI, MA, GA]);
+    // Lot J — l'identifiant de commune écrit dans la page, pour Green Acres seulement.
+    expect(read.learnInput.map((entry) => entry.pagePlaceId)).toEqual([
+      null,
+      null,
+      null,
+      'gr_3668',
+    ]);
   });
 
   it('deux onglets du même portail sont fusionnés, sans doublon', () => {

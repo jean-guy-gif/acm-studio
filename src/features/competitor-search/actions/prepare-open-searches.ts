@@ -27,7 +27,7 @@ export type PrepareOpenSearchesResult =
 // les identifiants de commune déjà appris (portal_place_ids, lecture pour tout conseiller
 // connecté). Rien n'est ouvert ici : c'est l'extension qui ouvre les onglets. Mission 150 —
 // seulement les portails qui s'ouvrent vraiment filtrés, SeLoger une première fois sans filtre
-// (`openableSearchLinks`).
+// (`openableSearchLinks`) ; lot J, Green Acres aussi, sur sa page de commune.
 export async function prepareOpenSearches(projectId: string): Promise<PrepareOpenSearchesResult> {
   const loaded = await loadSearchCriteria(projectId);
   if (!loaded.ok) {
