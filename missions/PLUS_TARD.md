@@ -291,12 +291,18 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   - le compte de Jean-Guy n'existe pas dans la base d'essai : à créer le jour où une mission
     Sensible lui demande d'essayer lui-même sur l'essai (`missions/BASE_JEUDI_MATIN.md`) ;
 - 25/11 · Supabase, deux échéances lues dans sa documentation (relecture de la base d'essai) :
-  - **les clés** : les anciennes clés (« anon », « service_role ») fonctionnent jusqu'à la fin de
-    2026, puis laissent la place aux nouvelles (« Publishable », « Secret »). Si les variables de
-    la production portent des anciennes clés (une valeur qui commence par « eyJ »), elles sont à
-    remplacer avant le 31/12/2026 : deux valeurs dans Vercel et un redéploiement, par Jean-Guy.
-    La base d'essai, créée le 26/11, prend les nouvelles : c'est la répétition ; le code ne fait
-    que passer les clés au client Supabase (relu le 25/11) ;
+  - **les clés** (mis à jour le 07/12) : les nouvelles clés sont dans Vercel depuis le 07/12
+    (`docs/DECISIONS.md`) ; reste à **désactiver les anciennes** (« anon », « service_role ») dans
+    Supabase, par Jean-Guy, avant le 31/12/2026. Avant ce geste, rien à changer en local :
+    `.env.local`, relu le 07/12 sans lire les valeurs, pointe vers la base locale (127.0.0.1), pas
+    vers la production — sa clé « service » commence par « eyJ », mais ne sert qu'à la base locale,
+    que la désactivation ne touche pas ; `.env.e2e.local` ne porte aucune clé de Supabase ; aucun
+    script du dépôt ne lit ces clés (la sauvegarde et les requêtes passent par la CLI). Après ce
+    geste, un retour en arrière par Vercel vers un déploiement construit avant le 07/12 à 21 h 38
+    ne marche plus : il garde les clés avec lesquelles il a été construit ; la version de repli
+    devient alors un redéploiement de l'ancien commit, qui prend les nouvelles clés. Les
+    déploiements de la branche `essai` ont leurs propres clés (la base d'essai) et ne sont pas
+    touchés ;
   - **les droits par défaut** : Supabase a annoncé pour le 30/10/2026 le retrait, sur les projets
     existants aussi, des droits donnés d'office aux trois rôles de l'application sur ce que crée
     une migration ; le 25/11, il n'était pas encore appliqué à la production : c'est d'un jour à
@@ -325,7 +331,7 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   rejeu et cinq fois de suite à 21 h 12 : on n'y touche pas (ordre de Jean-Guy) ; si elle
   retombe, la cause se cherche avant toute correction — l'aléa n'était pas la base commune. Les
   deux agences des tests restées dans la production n'y servent plus (leur retrait : sa
-  décision). Les anciennes clés de Supabase de la production : après la livraison, pas avant.
+  décision).
 - 26/11 · Refonte, lot A · Notés par le relecteur ou vus en route, sans les corriger :
   - les titres des maquettes sont en gras 800 ; les polices de charte ne déclarent que 400 à 700
     (700 s'affiche à la place). Mesuré le 26/11 : les fichiers de Nunito Sans, Montserrat, Source
@@ -572,3 +578,10 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   identifiants différents, l'adresse l'emporte (M69) ; on pourrait n'en apprendre aucun. Au-delà de
   20 pages lues, tout l'apprentissage d'une lecture est refusé, sans message (un acquéreur à quatre
   communes ouvre 12 pages au premier passage).
+- 07/12 · Relire les portails (relecteur, cas rares) : un onglet dont l'adresse finale sort du
+  périmètre de la recherche (un portail qui renvoie vers son accueil) fait attendre 15 s avant
+  « aucune page lue » ; une liste d'onglets illisible avant l'ouverture compte zéro, et la lecture
+  part alors plus tôt, comme avant le correctif ; côté vendeur, l'ancienne liste des portails reste
+  quand la relecture des critères (`prepareAction`) ou le classement échouent ; côté acquéreur, une
+  lecture dont toutes les pages ont échoué dit « 0 bien lu sur les portails », une lecture sans
+  onglet n'en dit rien : les deux « rien lu » ne se disent pas pareil.

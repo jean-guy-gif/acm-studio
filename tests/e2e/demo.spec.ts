@@ -1658,6 +1658,10 @@ async function expectDemoBuyers(page: Page): Promise<void> {
       await expect(linkAnswer('visit')).toHaveAttribute('aria-pressed', 'false');
       await linkAnswer(value).tap();
       await expect(linkAnswer(value)).toHaveAttribute('aria-pressed', 'true');
+      // Défaut vu le 07/12 — tant qu'il reste un bien sans réponse, « Suivant » est le bouton
+      // plein ; « Envoyer ma réponse », fixé en bas, reste en contour.
+      await expect(visitor.getByTestId('dossier-next')).toHaveClass(/btn-filled/);
+      await expect(visitor.getByTestId('dossier-to-answer')).not.toHaveClass(/btn-filled/);
       // Dès la première réponse, « Envoyer ma réponse » est fixé en bas ; en fin de défilement,
       // aucune réponse n'est sous lui.
       await expect(sendBar).toBeVisible();
@@ -1705,6 +1709,7 @@ async function expectDemoBuyers(page: Page): Promise<void> {
     );
     // Le dernier bien : « Envoyer ma réponse » à la place de « Suivant ».
     await expect(visitor.getByTestId('dossier-next')).toHaveCount(0);
+    await expect(visitor.getByTestId('dossier-last-send')).toHaveClass(/btn-filled/);
     await visitor.getByTestId('dossier-last-send').tap();
     await expect(answerScreen).toContainText('Le bien C : pas pour vous. Pourquoi ?');
     await expect(answerScreen).toContainText('Vous voulez visiter les biens A et B.');
@@ -1922,6 +1927,11 @@ async function expectDemoBuyers(page: Page): Promise<void> {
       'les photos du mandat ne sont pas remontées à la réponse',
     ).toHaveCount(photoCount);
   }
+  // Défaut vu le 07/12 — après une réponse, « Suivant » est le bouton plein tant qu'il reste un
+  // bien sans réponse (ici B) ; « Passer à ses disponibilités » ne l'est jamais.
+  await expect(page.getByTestId('presentation-next')).toHaveClass(/btn-filled/);
+  await expect(page.getByTestId('deck-go-answer')).not.toHaveClass(/btn-filled/);
+  await expectOneFilled(page, 'Présentation — le bien A, une réponse');
   await page.getByTestId('presentation-next').click();
   await expect(page.getByTestId('deck-kicker')).toContainText('Bien B');
   // « Terminer » avec B sans réponse : confirmation, et l'on revient.
@@ -1940,6 +1950,8 @@ async function expectDemoBuyers(page: Page): Promise<void> {
   await expectUnspoken(page, 'Présentation — le bien B');
   await answer('maybe').click();
   await expect(answer('maybe')).toHaveAttribute('aria-pressed', 'true');
+  // Tous les biens ont une réponse : « Suivant » n'est plus le bouton plein.
+  await expect(page.getByTestId('presentation-next')).not.toHaveClass(/btn-filled/);
   await page.getByTestId('deck-back-to-grid').click();
   await expect(gridAnswer('A')).toHaveAttribute('data-answer', 'no');
   await expect(gridAnswer('B')).toHaveAttribute('data-answer', 'maybe');

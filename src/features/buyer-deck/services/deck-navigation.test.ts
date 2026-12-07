@@ -10,6 +10,7 @@ import {
   GRID,
   WORDS,
   answerOf,
+  filledNav,
   finishConfirmation,
   sendConfirmation,
   nextScreen,
@@ -110,5 +111,37 @@ describe('la navigation de la présentation', () => {
     // Une réponse n'appelle jamais la navigation.
     const send = scene.slice(scene.indexOf('const send = '), scene.indexOf('const toggleReason'));
     expect(send).not.toMatch(/\bgo\(|setScreen/);
+  });
+});
+
+// Défaut vu le 07/12 (lien du dossier sur téléphone) — dès la première réponse, « Envoyer ma
+// réponse » devenait le bouton plein : un acquéreur qui répondait « Je veux le visiter » sur le
+// bien A était poussé à envoyer, pour de bon, sans avoir vu B et C.
+describe('filledNav — le bouton plein de la navigation, après une réponse', () => {
+  const item = (index: number) => ({ type: 'item' as const, index });
+
+  it('avant toute réponse : rien ne change', () => {
+    expect(filledNav({ screen: item(0), itemCount: 3, answered: 0, unanswered: 3 })).toBeNull();
+    expect(filledNav({ screen: GRID, itemCount: 3, answered: 0, unanswered: 3 })).toBeNull();
+  });
+
+  it('une réponse sur A, B et C sans réponse : « Suivant » est le plein', () => {
+    expect(filledNav({ screen: item(0), itemCount: 3, answered: 1, unanswered: 2 })).toBe('next');
+    expect(filledNav({ screen: item(1), itemCount: 3, answered: 1, unanswered: 2 })).toBe('next');
+    expect(filledNav({ screen: GRID, itemCount: 3, answered: 1, unanswered: 2 })).toBe('next');
+  });
+
+  it('le dernier bien : l’envoi redevient le plein, même s’il reste un bien sans réponse', () => {
+    expect(filledNav({ screen: item(2), itemCount: 3, answered: 1, unanswered: 2 })).toBe('send');
+  });
+
+  it('tous les biens ont une réponse : l’envoi est le plein, où que l’on soit', () => {
+    expect(filledNav({ screen: item(0), itemCount: 3, answered: 3, unanswered: 0 })).toBe('send');
+    expect(filledNav({ screen: GRID, itemCount: 3, answered: 3, unanswered: 0 })).toBe('send');
+  });
+
+  it('ses mots et « Sa réponse » ne changent pas', () => {
+    expect(filledNav({ screen: WORDS, itemCount: 3, answered: 1, unanswered: 2 })).toBeNull();
+    expect(filledNav({ screen: ANSWER, itemCount: 3, answered: 1, unanswered: 2 })).toBeNull();
   });
 });
