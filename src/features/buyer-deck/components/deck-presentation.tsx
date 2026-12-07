@@ -14,6 +14,7 @@ import {
   GRID,
   WORDS,
   answerOf,
+  filledNav,
   finishConfirmation,
   nextScreen,
   previousScreen,
@@ -73,6 +74,10 @@ const filledLook =
 // contrôle « au plus un bouton plein par écran ») ; la réponse choisie est un choix, pas une
 // action : elle n'en porte pas.
 const primaryBtn = `btn-filled ${filledLook}`;
+// Défaut vu le 07/12 — « Suivant » plein, à la taille de la navigation : la barre garde sa hauteur
+// et tient toujours sur une ligne.
+const filledNavBtn =
+  'btn-filled inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl bg-brand-deep px-4 py-2.5 font-title text-sm font-semibold text-white shadow transition-colors hover:bg-brand-darker disabled:cursor-not-allowed disabled:opacity-50 stage:bg-white stage:text-brand-deep stage:hover:bg-brand-soft';
 // Essai de Jean-Guy (25/10) : la navigation est discrète, jamais plus visible que la réponse.
 export const quietNavBtn =
   'inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl px-4 py-2.5 font-title text-sm font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40 stage:text-white/65 stage:hover:bg-white/10 stage:hover:text-white';
@@ -176,6 +181,13 @@ export function DeckPresentation({
 
   const responseFor = (itemId: string): ItemResponse | undefined =>
     responses.find((response) => response.itemId === itemId);
+  // Défaut vu le 07/12 — après une réponse, « Suivant » est le bouton plein tant qu'il reste un bien
+  // sans réponse (`filledNav`) ; « Passer à ses disponibilités » ne l'est jamais. Relue, la
+  // présentation ne pousse à rien.
+  const unanswered = deck.items.filter((entry) => responseFor(entry.item.itemId) == null).length;
+  const nextFilled =
+    !readOnly &&
+    filledNav({ screen, itemCount, answered: itemCount - unanswered, unanswered }) === 'next';
 
   const send = (itemId: string, answer: ItemAnswer, reasons: NoReason[]) => {
     if (readOnly) return;
@@ -362,6 +374,7 @@ export function DeckPresentation({
             onOpen={(item) => go(openItem(item))}
             onLead={leadItem ? () => go(openItem(leadItem)) : null}
             leadLetter={leadItem?.letter ?? null}
+            leadFilled={!nextFilled}
             compact
             language={language}
           />
@@ -579,7 +592,7 @@ export function DeckPresentation({
             {screen.type !== 'answer' ? (
               <button
                 type="button"
-                className={quietNavBtn}
+                className={nextFilled ? filledNavBtn : quietNavBtn}
                 disabled={next == null}
                 onClick={() => go(next)}
                 data-testid="presentation-next"

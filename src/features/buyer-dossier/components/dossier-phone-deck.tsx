@@ -15,6 +15,7 @@ import {
   ANSWER,
   GRID,
   WORDS,
+  filledNav,
   nextScreen,
   previousScreen,
   sendConfirmation,
@@ -399,6 +400,10 @@ export function DossierPhoneDeck({
   // sauf le dernier, où le bouton tient la place de « Suivant ».
   const sendBar =
     answers.size > 0 && (screen.type === 'grid' || (screen.type === 'item' && !lastItem));
+  // Défaut vu le 07/12 — le bouton plein, après une réponse : « Suivant » tant qu'il reste un bien
+  // sans réponse, l'envoi sur le dernier bien ou quand tous les biens ont une réponse (`filledNav`).
+  const unanswered = deck.items.filter((entry) => !answers.has(entry.item.itemId)).length;
+  const filled = filledNav({ screen, itemCount, answered: answers.size, unanswered });
 
   const go = (target: DeckScreen | null) => {
     if (!target) return;
@@ -587,7 +592,7 @@ export function DossierPhoneDeck({
             deck={deck}
             responses={asResponses}
             onOpen={(item) => go({ type: 'item', index: deck.items.indexOf(item) })}
-            leadFilled={!sendBar}
+            leadFilled={filled == null}
             onLead={
               deck.leadLetter
                 ? () =>
@@ -779,7 +784,7 @@ export function DossierPhoneDeck({
           ) : screen.type !== 'answer' ? (
             <button
               type="button"
-              className={quietNavBtn}
+              className={filled === 'next' ? primaryBtn : quietNavBtn}
               disabled={next == null}
               onClick={() => go(next)}
               data-testid="dossier-next"
@@ -799,10 +804,11 @@ export function DossierPhoneDeck({
         </footer>
       ) : null}
 
-      {/* Essai de Jean-Guy (26/10) : dès qu'un bien a une réponse, « Envoyer ma réponse » est le
-          bouton principal, fixé en bas de chaque bien et de la grille ; il mène à ses créneaux,
-          puis à l'envoi avec sa confirmation. Le contenu garde sous lui la place de la barre :
-          aucune réponse n'y reste cachée en fin de défilement. */}
+      {/* Essai de Jean-Guy (26/10) : dès qu'un bien a une réponse, « Envoyer ma réponse » est
+          fixé en bas de chaque bien et de la grille ; il mène à ses créneaux, puis à l'envoi avec
+          sa confirmation. Défaut vu le 07/12 : il n'est le bouton plein que quand tous les biens
+          ont une réponse ; avant, il reste en contour et « Suivant » est le plein. Le contenu garde
+          sous lui la place de la barre : aucune réponse n'y reste cachée en fin de défilement. */}
       {sendBar ? (
         <div
           className="fixed inset-x-0 bottom-0 z-10 border-t border-zinc-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
@@ -810,7 +816,7 @@ export function DossierPhoneDeck({
         >
           <button
             type="button"
-            className={`${primaryBtn} mx-auto w-full max-w-xl`}
+            className={`${filled === 'send' ? primaryBtn : navBtn} mx-auto w-full max-w-xl`}
             onClick={() => go(ANSWER)}
             data-testid="dossier-to-answer"
           >
