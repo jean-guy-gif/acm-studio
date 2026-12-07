@@ -1029,6 +1029,11 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - (04/12) Lot H2 — un `safeParse` avec `.max()` sur ce que lit l'extension refuse tout le lot dès
   qu'un portail rend plus que prévu (SeLoger : 60 cartes par commune, quatre communes) : tronquer,
   jamais refuser en bloc (bloquant du relecteur).
+- (07/12) Lot J — mesurer un portail commence par son robots.txt, lu avec le nom du robot d'ACM :
+  Green Acres le sert et permet ses pages de commune (cinq pages lues, deux secondes d'écart) ;
+  Maisons & Appartements refuse ce robot, robots.txt compris (403) : sa mesure se fait à la main,
+  dans le Chrome de Jean-Guy, jamais en pilotant son navigateur pour passer un blocage. Une page
+  de commune sans département dans son adresse appelle la question des homonymes (relecteur).
 - (07/12) Lot I — dans le client factice (`fakeSupabase`), `calls` cumule TOUS les appels du client :
   pour lire le dernier `from` ou le dernier `rpc`, `[...calls].reverse().find(…)`, jamais le premier
   trouvé. Une fixture de carte de portail porte le type canonique (`apartment`) : « Appartement »
@@ -1241,6 +1246,12 @@ privileges for role postgres grant execute on functions to public` (sans schéma
   de la fonction (`md5(prosrc)`) entre l'essai et la production prouve en une ligne que c'est la même.
 
 ## Les rendus
+
+- 07/12 · Espaces perdus · Une coquille à l'écran qui n'est pas dans la source se cherche dans le
+  rendu compilé (`.next/server/chunks/ssr/*.js`), pas dans le fichier : « Sur ",30,"jours » y
+  montrait le compilateur, et la règle se prouve avec `next/dist/build/swc` sur trois lignes. Une
+  espace que Prettier ne garde pas (`{' '}`) n'est pas une correction : l'essayer d'abord sur un
+  extrait.
 
 - 05/11 · M129 · `meetingDay()` écrit la date en toutes lettres (« 9 octobre 2026 ») : coupée à cinq
   caractères pour une étiquette, elle donnait « 9 OCT » et « 30 OC ». Une étiquette courte lit une
