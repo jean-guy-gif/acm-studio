@@ -5,6 +5,7 @@ import {
   PING_ATTEMPTS,
   REMEMBERED_PING_ATTEMPTS,
   detectExtension,
+  listSearchTabUrlsViaExtension,
   pingExtension,
   pingWithRetries,
   type ExtensionPing,
@@ -235,5 +236,75 @@ describe('detectExtension', () => {
       available: false,
       noSiteAccess: true,
     });
+  });
+});
+
+// Défaut du 07/12 (« Relire les portails ») — les adresses des onglets de recherche, sans les lire :
+// la lecture d'un onglet de la mission 65 rend la liste dès qu'il y en a plusieurs.
+describe('listSearchTabUrlsViaExtension — les onglets de recherche ouverts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function answering(answer: Record<string, unknown> | null) {
+    const listeners = new Set<(event: unknown) => void>();
+    const sent: { kind: string }[] = [];
+    const fake = {
+      location: { origin: 'https://acm.test' },
+      setTimeout: (run: () => void, ms: number) => setTimeout(run, ms),
+      clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+      addEventListener: (_type: string, listener: (event: unknown) => void) =>
+        listeners.add(listener),
+      removeEventListener: (_type: string, listener: (event: unknown) => void) =>
+        listeners.delete(listener),
+      postMessage: (message: { id: string; kind: string }) => {
+        sent.push(message);
+        if (answer == null) return;
+        for (const listener of [...listeners]) {
+          listener({
+            source: fake,
+            origin: 'https://acm.test',
+            data: { __acmStudio: 'response', id: message.id, ...answer },
+          });
+        }
+      },
+    };
+    vi.stubGlobal('window', fake);
+    return sent;
+  }
+
+  it('plusieurs onglets : leurs adresses, sans rien lire', async () => {
+    const sent = answering({
+      ok: true,
+      kind: 'choose',
+      tabs: [
+        { tabId: 1, title: 'SeLoger', url: 'https://www.seloger.com/recherche/antibes-06600' },
+        { tabId: 2, title: 'Bien’ici', url: 'https://www.bienici.com/recherche/achat/antibes' },
+      ],
+    });
+    expect(await listSearchTabUrlsViaExtension()).toEqual([
+      'https://www.seloger.com/recherche/antibes-06600',
+      'https://www.bienici.com/recherche/achat/antibes',
+    ]);
+    expect(sent.map((message) => message.kind)).toEqual(['readOpenTab']);
+  });
+
+  it('un seul onglet : son adresse ; aucun : une liste vide', async () => {
+    answering({
+      ok: true,
+      kind: 'page',
+      html: '<html></html>',
+      finalUrl: 'https://www.bienici.com/x',
+    });
+    expect(await listSearchTabUrlsViaExtension()).toEqual(['https://www.bienici.com/x']);
+    answering({ ok: false, reason: 'none' });
+    expect(await listSearchTabUrlsViaExtension()).toEqual([]);
+  });
+
+  it('une erreur ou une réponse inattendue : illisible (null), jamais « aucun onglet »', async () => {
+    answering({ ok: false, reason: 'error' });
+    expect(await listSearchTabUrlsViaExtension()).toBeNull();
+    answering({ ok: true, version: '1.0.0' });
+    expect(await listSearchTabUrlsViaExtension()).toBeNull();
   });
 });
