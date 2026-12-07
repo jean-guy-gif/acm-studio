@@ -122,8 +122,15 @@ describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', (
         url: 'https://www.bienici.com/recherche/achat/saint-laurent-du-var-06700/appartement/4-pieces',
         needsPlace: false,
       },
+      // Lot J — Green Acres sans identifiant s'ouvre sur sa page de commune.
+      {
+        portal: 'green_acres' as const,
+        label: 'Green Acres',
+        url: 'https://www.green-acres.fr/immobilier/saint-laurent-du-var',
+        needsPlace: true,
+      },
     ],
-    skipped: [link('green_acres', true)],
+    skipped: [link('maisons_appartements', true)],
   };
 
   it('l’identifiant de la commune, ou son nom dans le chemin', () => {
@@ -154,12 +161,37 @@ describe('seuls les onglets de cette recherche sont lus (M61, la provenance)', (
     expect(
       inSearchScope('https://www.bienici.com/recherche/achat/nice-06000/appartement', scope),
     ).toBe(false);
+    // Un portail dont la commune est connue ne lit que les onglets de cette recherche.
+    const known = {
+      ...scope,
+      links: scope.links.map((link) =>
+        link.portal === 'green_acres'
+          ? {
+              ...link,
+              url: 'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-city_7228',
+              needsPlace: false,
+            }
+          : link,
+      ),
+    };
     expect(
-      inSearchScope('https://www.maisonsetappartements.fr/views/Search.php?villes=2123', scope),
+      inSearchScope(
+        'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-gr_9',
+        known,
+      ),
     ).toBe(false);
   });
 
   it('un portail dont la commune n’est pas connue est lu : c’est ainsi qu’il l’apprend', () => {
+    // Maisons & Appartements, qui ne s'ouvre pas : la recherche faite à la main.
+    expect(
+      inSearchScope('https://www.maisonsetappartements.fr/views/Search.php?villes=2123', scope),
+    ).toBe(true);
+    // Lot J — Green Acres, ouvert sur sa page de commune, reste lu en entier : sa page, et une
+    // recherche faite à la main qui ne porte que son identifiant.
+    expect(inSearchScope('https://www.green-acres.fr/immobilier/saint-laurent-du-var', scope)).toBe(
+      true,
+    );
     expect(
       inSearchScope(
         'https://www.green-acres.fr/maison-a-vendre?searchQuery=cn-fr-city_id-gr_9',

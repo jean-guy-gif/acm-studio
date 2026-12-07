@@ -562,3 +562,13 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   dans `missions/MESURE-communes-green-acres-ma.md`, pas faite pour l'instant ; le site refuse le
   robot d'ACM (403), elle se fait à la main. D'ici là, l'apprentissage reste celui d'aujourd'hui :
   l'identifiant lu dans l'adresse d'un onglet que le conseiller a réglé (M69).
+- 07/12 · Lot J (relecteur) · Green Acres, la page de commune : quand ses cartes ne confirment pas
+  la commune (une petite commune entourée d'annonces voisines), ou pour une commune homonyme
+  (Gourdon, Castillon…), rien n'est appris et Green Acres se rouvre sans filtre à chaque
+  recherche, en redisant « première fois » ; la recherche faite à la main reste lue et apprend.
+  La forme `/immobilier/<commune>` n'est mesurée que sur quatre communes (ni apostrophe, ni
+  arrondissement) : si Green Acres y répond par une page d'erreur, l'écran dira « vérifiez la ville
+  et le code postal du bien vendeur », à tort. Quand l'adresse d'un onglet et sa page portent deux
+  identifiants différents, l'adresse l'emporte (M69) ; on pourrait n'en apprendre aucun. Au-delà de
+  20 pages lues, tout l'apprentissage d'une lecture est refusé, sans message (un acquéreur à quatre
+  communes ouvre 12 pages au premier passage).

@@ -11,7 +11,9 @@ import { detectSearchPortal } from '@/features/competitor-search/services/extrac
 //      (mesuré le 05/10 : 13 cartes Nice sur 24) ; une recherche réglée sur une autre commune que
 //      celle du bien ne montre pas la commune du bien en tête, et n'apprend rien.
 
-export type PlaceIdInUrl = { portal: PlacePortal; placeId: string };
+// `fromPage` (lot J) : l'identifiant vient de la page de commune de Green Acres, pas de l'adresse ;
+// il ne s'apprend alors que pour un nom de commune sans homonyme (`isUniqueCommuneName`).
+export type PlaceIdInUrl = { portal: PlacePortal; placeId: string; fromPage?: true };
 
 const SELOGER_LOCATION = /^[A-Z0-9]{4,20}$/;
 // Mission 150 (mesuré le 10/11) — la page de commune de SeLoger redirige vers sa nouvelle adresse,
@@ -108,7 +110,7 @@ function placeIdFromPage(
   if (pagePlaceId == null || !GREEN_ACRES_PLACE.test(pagePlaceId)) return null;
   try {
     return detectSearchPortal(new URL(rawUrl).hostname) === 'green_acres'
-      ? { portal: 'green_acres', placeId: pagePlaceId }
+      ? { portal: 'green_acres', placeId: pagePlaceId, fromPage: true }
       : null;
   } catch {
     return null;
