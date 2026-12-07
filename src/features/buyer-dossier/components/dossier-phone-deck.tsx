@@ -13,8 +13,8 @@ import {
 import { criteriaCountLabel } from '@/features/buyer-deck/services/buyer-deck';
 import { EMPTY_PROPOSAL, ProposalsInput } from '@/features/buyer-deck/components/proposals-input';
 import {
+  cleanProposalMoments,
   clientProposalMoment,
-  proposalMoment,
   sendableProposals,
   type ProposalInput,
 } from '@/features/buyer-deck/services/visit-proposals';
@@ -560,9 +560,8 @@ export function DossierPhoneDeck({
           fromServer
             ? initialProposals
             : visits.length > 0
-              ? sendableProposals(proposals, new Date()).map((row) =>
-                  proposalMoment(row.day, row.time)!.toISOString(),
-                )
+              ? // Relue comme le serveur la relit : triées, sans doublon (relecteur, 07/12).
+                cleanProposalMoments(sendableProposals(proposals, new Date()))
               : []
         }
         note={closed && !answered ? closed.message : null}

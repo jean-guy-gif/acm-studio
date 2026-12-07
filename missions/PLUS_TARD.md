@@ -585,3 +585,10 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   quand la relecture des critères (`prepareAction`) ou le classement échouent ; côté acquéreur, une
   lecture dont toutes les pages ont échoué dit « 0 bien lu sur les portails », une lecture sans
   onglet n'en dit rien : les deux « rien lu » ne se disent pas pareil.
+- 07/12 · Lot K · Notés, sans les corriger :
+  - dans la présentation en anglais, le refus d'un jour proposé (à moins d'une heure, ou au-delà de
+    trois mois) s'affiche en français, l'écran montrant l'erreur telle quelle ; un refus venu de la
+    base y donne le message général, quand le lien le traduit (relecteur, 07/12) ; seulement à la
+    limite d'une heure ;
+  - le PDF du dossier acquéreur (« Mes choix », à cocher au stylo) ne propose pas de jour ni d'heure
+    (question 4 du lot K, réponse par défaut).

@@ -138,3 +138,13 @@ export function parisDayAndTime(iso: string): { day: string; time: string } | nu
   }).format(at);
   return { day, time };
 }
+
+// Les lignes bonnes, comme le serveur les relit : triées, sans doublon (le merci du lien, juste après
+// l'envoi, dit ce que la base gardera).
+export function cleanProposalMoments(rows: readonly ProposalInput[]): string[] {
+  const moments = rows
+    .map((row) => proposalMoment(row.day, row.time))
+    .filter((at): at is Date => at != null)
+    .map((at) => at.getTime());
+  return [...new Set(moments)].sort((a, b) => a - b).map((time) => new Date(time).toISOString());
+}
