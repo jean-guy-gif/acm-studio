@@ -44,6 +44,7 @@ export function VisitActions({
   stepOnlyOnPhone = false,
   changeNext = null,
   proposals = [],
+  sellerClosed = false,
 }: {
   visitId: string;
   buyerId: string;
@@ -63,6 +64,8 @@ export function VisitActions({
   changeNext?: { current: ReportNextStep | null; offerAllowed: boolean } | null;
   // Lot K (07/12) — les jours et heures qu'il a proposés : « Confirmer la visite » les reprend.
   proposals?: readonly string[];
+  // Lot K — un mandat sous compromis, vendu ou terminé (lot F) : pas de visite à proposer au vendeur.
+  sellerClosed?: boolean;
 }) {
   const [opened, setOpened] = useState<Opened>(
     openMessages ? 'messages' : openDone ? 'done' : null,
@@ -295,7 +298,7 @@ export function VisitActions({
         ) : null}
         {/* Lot K (07/12) — un message prêt pour le vendeur, avec ses propositions ; son dossier
             reste à un toucher, dans le panneau. */}
-        {next.links.proposeToSeller && projectId ? (
+        {next.links.proposeToSeller && projectId && !sellerClosed ? (
           <button
             type="button"
             className={linkButton}

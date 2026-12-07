@@ -162,7 +162,7 @@ export function VisitSellerRequestPanel({ requestId }: { requestId: string }) {
           <MessageBox title="Au vendeur" testId="visit-seller-message" initial={prepared.seller} />
           <Link
             href={`/builder/${prepared.projectId}`}
-            className="self-start text-sm font-semibold text-brand-deep underline underline-offset-4"
+            className="self-start text-sm font-semibold text-brand-deep underline underline-offset-4 stage:text-white"
             data-testid="visit-seller-file"
           >
             Ouvrir son dossier

@@ -1274,6 +1274,7 @@ export const FRENCH_TEXTS: ClientTexts = {
     },
     proposalOn: (moment) => `le ${moment}`,
     askSuit: 'Ces horaires vous conviennent-ils\u202f?',
+    askSuitOne: 'Ce moment vous convient-il\u202f?',
     askWhen: 'Quand seriez-vous disponible pour une visite\u202f?',
     subject: 'Une visite de votre bien',
   },

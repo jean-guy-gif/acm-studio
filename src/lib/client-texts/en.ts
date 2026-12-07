@@ -1351,6 +1351,7 @@ export const ENGLISH_TEXTS: ClientTexts = {
     },
     proposalOn: (moment) => moment,
     askSuit: 'Would any of these times suit you?',
+    askSuitOne: 'Would this time suit you?',
     askWhen: 'When would you be available for a viewing?',
     subject: 'A viewing of your property',
   },

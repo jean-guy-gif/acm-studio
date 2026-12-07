@@ -159,7 +159,11 @@ export function visitRequestSellerMessage(input: {
       slots.length > 0
         ? (moments.length > 0 ? s.slotsToo : s.slotsOnly)(listOf(slots, t.locale))
         : '',
-      moments.length > 0 || slots.length > 0 ? s.askSuit : s.askWhen,
+      moments.length + slots.length > 1
+        ? s.askSuit
+        : moments.length + slots.length === 1
+          ? s.askSuitOne
+          : s.askWhen,
     ],
     input.advisorFirstName,
   );
