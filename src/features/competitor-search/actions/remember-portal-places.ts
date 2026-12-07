@@ -12,6 +12,9 @@ import { reportServerError } from '@/lib/app-errors/report-server-error';
 const readPageSchema = z.object({
   url: z.url().max(4000),
   cardCities: z.array(z.string().max(120).nullable()).max(200),
+  // Lot J — l'identifiant écrit dans la page de commune de Green Acres ; sa forme est revalidée par
+  // `learnablePlaceId`, qui ne le prend que pour un onglet de Green Acres.
+  pagePlaceId: z.string().max(40).nullable().optional(),
 });
 const inputSchema = z.array(readPageSchema).max(20);
 
@@ -19,7 +22,8 @@ export type RememberPortalPlacesInput = z.infer<typeof inputSchema>;
 export type RememberPortalPlacesResult = { ok: true; learned: string[] } | { ok: false };
 
 // MISSION 69 — « ACM s'en souviendra » : après une lecture, on relève l'identifiant de commune
-// dans l'adresse de chaque onglet SeLoger / M&A / Green Acres, et on le garde SI les cartes
+// dans l'adresse de chaque onglet SeLoger / M&A / Green Acres — ou, pour la page de commune de
+// Green Acres, dans la page (lot J) —, et on le garde SI les cartes
 // confirment la commune du bien (learnablePlaceId). La commune vient du bien vendeur, côté
 // serveur — jamais du client. Écriture par service role (aucune écriture directe permise sur
 // portal_place_ids), après vérification du dossier dans l'agence du conseiller.
@@ -43,7 +47,7 @@ export async function rememberPortalPlaces(
   }
 
   const candidates = parsed.data.flatMap((page) => {
-    const found = learnablePlaceId(page.url, page.cardCities, criteria.city);
+    const found = learnablePlaceId(page.url, page.cardCities, criteria.city, page.pagePlaceId);
     return found == null
       ? []
       : [

@@ -276,7 +276,7 @@ export function BuyerLetterEditor({
           ) : null}
           <span className="text-xs text-zinc-500">
             Dans la fenêtre d’impression, choisissez «&nbsp;Enregistrer au format PDF&nbsp;», format
-            A4, sans marges. {colleague ? 'Le dossier' : 'Le courrier'} se retrouve dans
+            A4, sans marges. {colleague ? 'Le dossier' : 'Le courrier'}&nbsp;se retrouve dans
             Prospection, «&nbsp;Recherche acquéreur&nbsp;».
           </span>
         </>

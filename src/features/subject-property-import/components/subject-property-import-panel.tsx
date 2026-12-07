@@ -230,8 +230,8 @@ export function SubjectPropertyImportPanel({
                 <>
                   <p className="text-zinc-600 stage:text-white/65">
                     {recovery.ok} photo(s) récupérée(s)
-                    {recovery.failed > 0 ? ` · ${recovery.failed} échec(s)` : ''} — visibles dans
-                    «&nbsp;Photos du bien vendeur&nbsp;».
+                    {recovery.failed > 0 ? ` · ${recovery.failed} échec(s)` : ''}&nbsp;— visibles
+                    dans «&nbsp;Photos du bien vendeur&nbsp;».
                   </p>
                   {recovery.failed > 0 ? (
                     <ul className="list-disc pl-5 text-zinc-600 stage:text-white/65">

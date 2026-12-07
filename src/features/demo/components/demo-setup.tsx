@@ -146,8 +146,8 @@ export function DemoSetup({
             className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 stage:border-amber-400/30 stage:bg-amber-500/10 stage:text-amber-200"
           >
             <span>
-              Supprimer vos {counts.dossiers} dossiers et vos {counts.buyers} acquéreurs de démo, et
-              les recréer neufs&#x202f;? Les dossiers de vos collègues ne bougent pas.
+              Supprimer vos {counts.dossiers} dossiers et vos {counts.buyers}&nbsp;acquéreurs de
+              démo, et les recréer neufs&#x202f;? Les dossiers de vos collègues ne bougent pas.
             </span>
             <button type="button" className={btnSecondary} onClick={() => void run('reset')}>
               Remettre à zéro

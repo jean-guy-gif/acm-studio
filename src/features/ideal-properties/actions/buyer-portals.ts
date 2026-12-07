@@ -314,6 +314,9 @@ export async function categorizeIdealPortals(
 const readPageSchema = z.object({
   url: z.url().max(4000),
   cardCities: z.array(z.string().max(120).nullable()).max(200),
+  // Lot J — l'identifiant écrit dans la page de commune de Green Acres ; sa forme est revalidée par
+  // `learnablePlaceId`, qui ne le prend que pour un onglet de Green Acres.
+  pagePlaceId: z.string().max(40).nullable().optional(),
 });
 const learnInputSchema = z.array(readPageSchema).max(20);
 
@@ -332,7 +335,7 @@ export async function rememberBuyerPortalPlaces(
   const { communes } = await buyerCommunes(buyer, profile.agency_id);
   const candidates = parsed.data.flatMap((page) =>
     communes.flatMap((commune) => {
-      const found = learnablePlaceId(page.url, page.cardCities, commune.city);
+      const found = learnablePlaceId(page.url, page.cardCities, commune.city, page.pagePlaceId);
       const cityKey = placeCityKey(commune.city, commune.postalCode);
       return found == null || cityKey == null
         ? []

@@ -96,7 +96,7 @@ export default function ConfidentialitePage() {
               position. Le conseiller peut aussi confirmer cette adresse lui-même, ou la saisir.
               Usage de prospection par l’agence&nbsp;: ces adresses ne sont jamais montrées au
               vendeur. Durée de conservation&nbsp;: {OWNER_ADDRESS_RETENTION_YEARS} ans. Une adresse
-              pour laquelle rien ne s’est passé depuis {OWNER_ADDRESS_RETENTION_YEARS} ans — ni
+              pour laquelle rien ne s’est passé depuis {OWNER_ADDRESS_RETENTION_YEARS}&nbsp;ans — ni
               dossier remis, ni rendez-vous, ni réponse du propriétaire, ni correction de l’adresse
               — est effacée automatiquement, chaque nuit, avec sa position&#x202f;; l’annonce
               publique et ses caractéristiques restent. En mode expert, le conseiller peut exporter
@@ -134,10 +134,10 @@ export default function ConfidentialitePage() {
               acquéreur dont elle est née. Le courrier porte les mêmes mentions que tout courrier à
               un propriétaire, avec sa propre finalité (présenter une recherche qui correspond au
               bien)&#x202f;; il ne dit ni le nom ni le budget de l’acquéreur. L’adresse d’un bien
-              sans contact depuis {OWNER_ADDRESS_RETENTION_YEARS} ans est effacée, comme celle d’un
-              bien concurrent, et la liste «&nbsp;Ne plus solliciter&nbsp;» s’applique de la même
-              façon. Quand le bien est en exclusivité, le conseiller prépare plutôt un dossier de
-              collaboration à l’agence qui le détient&nbsp;: il désigne le bien par ses
+              sans contact depuis {OWNER_ADDRESS_RETENTION_YEARS}&nbsp;ans est effacée, comme celle
+              d’un bien concurrent, et la liste «&nbsp;Ne plus solliciter&nbsp;» s’applique de la
+              même façon. Quand le bien est en exclusivité, le conseiller prépare plutôt un dossier
+              de collaboration à l’agence qui le détient&nbsp;: il désigne le bien par ses
               caractéristiques et le numéro de son annonce, jamais par son adresse, ne dit ni le nom
               ni le budget de l’acquéreur, ne pose aucune condition, et porte les mentions
               professionnelles de l’agence. Quand le dossier vendeur pour lequel ce bien était un
@@ -153,8 +153,8 @@ export default function ConfidentialitePage() {
               ni nom, ni autre donnée. Ce bien ne reçoit plus de courrier et ne figure plus dans les
               tournées, dans aucun dossier de l’agence, présent ou futur, et son adresse ne peut
               plus y être corrigée. Une demande d’effacement y inscrit aussi l’adresse. Cette liste
-              n’est pas effacée au terme des {OWNER_ADDRESS_RETENTION_YEARS} ans&nbsp;: c’est elle
-              qui permet de ne plus solliciter.
+              n’est pas effacée au terme des {OWNER_ADDRESS_RETENTION_YEARS}&nbsp;ans&nbsp;: c’est
+              elle qui permet de ne plus solliciter.
             </li>
             <li>
               Le rendez-vous&nbsp;: les réponses du vendeur enregistrées pendant la présentation,
@@ -366,7 +366,7 @@ export default function ConfidentialitePage() {
                 le temps de trajet calculé jusqu’à ce lieu et ses priorités autour du bien.
               </span>
               <span className="mt-2 block">
-                <b>Le quartier montré au vendeur.</b> Au choix du conseiller, des informations
+                <b>Le quartier montré au vendeur.</b>&nbsp;Au choix du conseiller, des informations
                 publiques sur le quartier du bien (urbanisme, risques, population, copropriété,
                 permis de construire, ventes réelles), rassemblées par Academia à partir de sources
                 publiques (Géoportail de l’urbanisme, Géorisques, Insee, registre national des
