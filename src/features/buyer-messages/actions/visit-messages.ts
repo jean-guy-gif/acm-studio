@@ -6,8 +6,10 @@ import {
   TEMPLATES,
   propertyKind,
   visitBuyerMessage,
+  visitRequestSellerMessage,
   visitSellerMessage,
 } from '@/features/buyer-messages/messages';
+import { upcomingProposals } from '@/features/buyer-deck/services/visit-proposals';
 import { toVisitRequest } from '@/features/buyer-presentation/services/visit-request-row';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
@@ -120,4 +122,66 @@ export async function prepareVisitMessages(requestId: unknown): Promise<Prepared
     }
   }
   return { ok: true, buyer: buyerMessage, seller };
+}
+
+// Lot K (07/12) — « Proposer une visite au vendeur », sur la visite d'un bien de l'agence pas encore
+// faite : un message prêt au vendeur, dans la langue de son dossier, à ses coordonnées, avec les
+// jours et heures que l'acquéreur propose (à venir seulement) puis ses créneaux ; jamais le nom de
+// l'acquéreur, son budget ni ses notes (M139). L'outil n'envoie rien ; tout est relu ici, dans
+// l'agence de l'appelant.
+export type PreparedSellerRequest =
+  { ok: true; seller: VisitMessage; projectId: string } | { ok: false; error: string };
+
+export async function prepareSellerVisitRequest(
+  requestId: unknown,
+): Promise<PreparedSellerRequest> {
+  const profile = await getProfile();
+  if (!profile || profile.removed_at) return { ok: false, error: 'Vous devez être connecté.' };
+  if (typeof requestId !== 'string' || !UUID.test(requestId)) {
+    return { ok: false, error: 'Visite introuvable.' };
+  }
+  const admin = createServiceRoleClient();
+  const { data } = await admin
+    .from('buyer_visit_requests')
+    .select('*, buyers!inner(archived_at), buyer_selection_items!inner(source, reference)')
+    .eq('id', requestId)
+    .eq('agency_id', profile.agency_id)
+    .maybeSingle();
+  if (!data) return { ok: false, error: 'Visite introuvable.' };
+  const visit = toVisitRequest(data);
+  const buyer = data.buyers as unknown as { archived_at: string | null };
+  const item = data.buyer_selection_items as unknown as { source: string; reference: string };
+  if (buyer.archived_at || visit.cancelledAt || visit.visitedAt) {
+    return { ok: false, error: 'Cette visite n’est plus à organiser.' };
+  }
+  // Le vendeur : un bien de l'agence (son dossier), jamais un concurrent ni une annonce.
+  if (item.source !== 'project' || !UUID.test(item.reference)) {
+    return { ok: false, error: 'Ce bien n’est pas un mandat de l’agence.' };
+  }
+  const { data: project } = await admin
+    .from('projects')
+    .select('id, seller_name, seller_phone, seller_email, language')
+    .eq('id', item.reference)
+    .eq('agency_id', profile.agency_id)
+    // Un dossier supprimé (archivé, M93) ne reçoit plus rien.
+    .neq('status', 'archived')
+    .maybeSingle();
+  if (!project) return { ok: false, error: 'Le dossier du vendeur est introuvable.' };
+  const language = textLanguage(spokenLanguage(project.language));
+  return {
+    ok: true,
+    projectId: project.id,
+    seller: {
+      message: visitRequestSellerMessage({
+        sellerName: project.seller_name,
+        proposals: upcomingProposals(visit.proposedMoments ?? []),
+        availability: visit.availability,
+        advisorFirstName: profile.first_name,
+        language,
+      }),
+      phone: project.seller_phone,
+      email: project.seller_email,
+      subject: clientTexts(language).sellerVisitRequest.subject,
+    },
+  };
 }

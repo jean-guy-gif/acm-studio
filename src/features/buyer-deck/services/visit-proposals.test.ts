@@ -9,6 +9,8 @@ import {
   proposalMoment,
   proposalRowStatus,
   proposalsAsOf,
+  parisDayAndTime,
+  upcomingProposals,
   sendableProposals,
 } from '@/features/buyer-deck/services/visit-proposals';
 import { formatProposedMoment } from '@/lib/format';
@@ -153,5 +155,22 @@ describe('proposalsAsOf — une proposition passée, pour l’écrire en gris', 
       { at: '2026-12-07T09:00:00.000Z', past: true },
       { at: '2026-12-10T17:00:00.000Z', past: false },
     ]);
+  });
+});
+
+describe('« Confirmer la visite » : sa première proposition à venir', () => {
+  it('les passées sont laissées ; le jour et l’heure à Paris', () => {
+    expect(
+      upcomingProposals(['2026-12-07T09:00:00.000Z', '2026-12-10T17:00:00.000Z'], now),
+    ).toEqual(['2026-12-10T17:00:00.000Z']);
+    expect(parisDayAndTime('2026-12-10T17:00:00.000Z')).toEqual({
+      day: '2026-12-10',
+      time: '18:00',
+    });
+    expect(parisDayAndTime('2027-06-10T16:00:00.000Z')).toEqual({
+      day: '2027-06-10',
+      time: '18:00',
+    });
+    expect(parisDayAndTime('pas une date')).toBeNull();
   });
 });
