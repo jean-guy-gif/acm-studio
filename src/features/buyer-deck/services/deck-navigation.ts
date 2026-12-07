@@ -28,6 +28,31 @@ export function nextScreen(screen: DeckScreen, itemCount: number): DeckScreen | 
   }
 }
 
+// Défaut vu le 07/12 (lien du dossier sur téléphone, Jean-Guy) — dès la première réponse,
+// « Envoyer ma réponse » devenait le bouton plein : un acquéreur qui répondait sur le bien A était
+// poussé à envoyer, pour de bon, sans avoir vu B et C. Après une première réponse, le bouton plein
+// de la navigation est « Suivant » tant qu'il reste un bien sans réponse et un écran après celui-ci ;
+// sinon — le dernier bien, ou tous les biens ont une réponse —, l'envoi. Avant toute réponse, sur
+// ses mots et sur « Sa réponse », rien ne change. La présentation suit la même règle pour
+// « Suivant » ; « Passer à ses disponibilités » n'y devient jamais plein.
+export type FilledNav = 'next' | 'send' | null;
+
+export function filledNav({
+  screen,
+  itemCount,
+  answered,
+  unanswered,
+}: {
+  screen: DeckScreen;
+  itemCount: number;
+  answered: number;
+  unanswered: number;
+}): FilledNav {
+  if (screen.type !== 'grid' && screen.type !== 'item') return null;
+  if (answered === 0) return null;
+  return unanswered > 0 && nextScreen(screen, itemCount) != null ? 'next' : 'send';
+}
+
 // L'écran d'avant : un bien → le précédent, le premier bien → la grille, la grille → ses mots,
 // « Sa réponse » → la grille.
 export function previousScreen(screen: DeckScreen): DeckScreen | null {
