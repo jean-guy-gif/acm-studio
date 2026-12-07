@@ -31,6 +31,9 @@ seconde (`Crawl-delay: 1`). Cinq pages lues, deux secondes d'écart :
 
 ## Maisons & Appartements — cinq minutes dans le Chrome de Jean-Guy
 
+Pas faite pour l'instant (Jean-Guy, 07/12) : rangée dans `missions/PLUS_TARD.md` ; l'apprentissage
+à la main reste celui d'aujourd'hui.
+
 Le site refuse le robot d'ACM, robots.txt compris (403, une page de blocage) : la mesure se fait à
 la main, dans Chrome, pas par un robot. Les scripts publics de son hôte de médias ne contiennent pas
 le service de suggestion. La recherche enregistrée de Nice porte `villes=2123` : Nice sert de

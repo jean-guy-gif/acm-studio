@@ -556,3 +556,9 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   biens idéaux réduirait la part de Stream Estate (mesurée en bas de `/erreurs` depuis le lot I).
   Rien de codé ; la deuxième page s'ouvrirait comme la première, dans un onglet visible (le
   robots.txt de SeLoger, M50, M69).
+- 07/12 · Mesure des communes (Jean-Guy) · Maisons & Appartements n'apprend pas seul l'identifiant
+  de sa commune : la mesure (cinq minutes dans le Chrome de Jean-Guy : le robots.txt, puis la
+  suggestion de son champ « Localisation » pour Nice, contrôle `villes=2123`, et Vence) est prête
+  dans `missions/MESURE-communes-green-acres-ma.md`, pas faite pour l'instant ; le site refuse le
+  robot d'ACM (403), elle se fait à la main. D'ici là, l'apprentissage reste celui d'aujourd'hui :
+  l'identifiant lu dans l'adresse d'un onglet que le conseiller a réglé (M69).
