@@ -202,8 +202,8 @@ export function BrochureImportPanel({
                 Prix lu sur la fiche
               </p>
               <p className="text-zinc-600 stage:text-white/65">
-                {euro(info.readPrice)} — pour information&nbsp;: l’outil ne l’enregistre pas et ne
-                préremplit pas votre fourchette.
+                {euro(info.readPrice)}&nbsp;— pour information&nbsp;: l’outil ne l’enregistre pas et
+                ne préremplit pas votre fourchette.
               </p>
             </div>
           ) : null}
@@ -226,7 +226,7 @@ export function BrochureImportPanel({
             {deposit ? (
               <p className="text-zinc-600 stage:text-white/65">
                 {deposit.deposited} photo(s) récupérée(s)
-                {deposit.failed > 0 ? ` · ${deposit.failed} ignorée(s)` : ''} — visibles dans
+                {deposit.failed > 0 ? ` · ${deposit.failed} ignorée(s)` : ''}&nbsp;— visibles dans
                 «&nbsp;Photos du bien vendeur&nbsp;».
               </p>
             ) : (

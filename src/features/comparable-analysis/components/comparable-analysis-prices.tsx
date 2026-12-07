@@ -18,8 +18,9 @@ export function ComparableAnalysisPrices({ priceAnalysis }: { priceAnalysis: Pri
       <h2 className={sectionTitle}>Analyse des prix</h2>
       <p className="text-sm text-zinc-600 stage:text-white/65">
         Amplitude&nbsp;:{' '}
-        {priceAnalysis.priceRange != null ? formatEuro(priceAnalysis.priceRange) : '—'} · Dispersion
-        prix/m²&nbsp;: {priceAnalysis.dispersion ? DISPERSION_LABEL[priceAnalysis.dispersion] : '—'}
+        {priceAnalysis.priceRange != null ? formatEuro(priceAnalysis.priceRange) : '—'}&nbsp;·
+        Dispersion prix/m²&nbsp;:{' '}
+        {priceAnalysis.dispersion ? DISPERSION_LABEL[priceAnalysis.dispersion] : '—'}
         {priceAnalysis.pricePerSquareMeterSpreadPercent != null
           ? ` (${formatPercent(priceAnalysis.pricePerSquareMeterSpreadPercent)})`
           : ''}
