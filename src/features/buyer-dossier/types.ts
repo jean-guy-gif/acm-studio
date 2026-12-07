@@ -45,6 +45,8 @@ export type BuyerDossier = {
   answered: boolean;
   answers: ItemResponse[];
   availability: AvailabilitySlot[];
+  // Lot K (07/12) — les jours et heures proposés SUR LE LIEN (instants ISO, triés).
+  proposals: string[];
   // La présentation terminée : le lien devient « Ce que nous avons vu ensemble », ses réponses du
   // rendez-vous et ses créneaux, en lecture seule (décision de Jean-Guy, 25/10).
   meetingAnswers: ItemResponse[];

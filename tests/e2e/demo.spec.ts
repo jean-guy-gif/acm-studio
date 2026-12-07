@@ -92,6 +92,30 @@ async function blockOutsideHosts(context: BrowserContext, blocked: Map<string, n
   });
 }
 
+// Lot K (07/12) — un jour proposé par l'acquéreur, dans N jours (Paris) : sa forme pour le champ
+// du jour, pour l'acquéreur (« jeudi 10 décembre ») et pour le conseiller (« jeudi 10/12 »).
+function proposedDay(days: number): { field: string; client: string; advisor: string } {
+  const at = new Date(Date.now() + days * 86_400_000);
+  const paris = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...options }).format(at);
+  const iso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  const thisYear = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+  }).format(new Date());
+  const dated = `${iso.slice(8, 10)}/${iso.slice(5, 7)}${iso.slice(0, 4) === thisYear ? '' : `/${iso.slice(0, 4)}`}`;
+  return {
+    field: iso,
+    client: paris({ weekday: 'long', day: 'numeric', month: 'long' }),
+    advisor: `${paris({ weekday: 'long' })} ${dated}`,
+  };
+}
+
 test('la démo des closers : du bien importé à la prospection, sans rien d’extérieur', async ({
   page,
 }) => {
@@ -1613,6 +1637,8 @@ async function expectDemoBuyers(page: Page): Promise<void> {
           ? { extraHTTPHeaders: { 'x-vercel-protection-bypass': process.env.E2E_VERCEL_BYPASS } }
           : {}),
       });
+  // Lot K (07/12) — le jour qu'il propose sur le lien, dans deux jours à 18 h.
+  const linkDay = proposedDay(2);
   const answering = await phoneContext();
   try {
     const visitor = await answering.newPage();
@@ -1697,6 +1723,21 @@ async function expectDemoBuyers(page: Page): Promise<void> {
     await expect(answerScreen).not.toContainText('Vous hésitez');
     await expect(answerScreen).not.toContainText('pas pour vous');
     await visitor.getByTestId('dossier-availability').filter({ hasText: 'Samedi matin' }).tap();
+    // Lot K (07/12) — « Ou proposez un jour et une heure » : une ligne vide d'abord ; une ligne à
+    // moitié remplie le dit sous elle et ne part pas ; « × » la retire.
+    const proposals = visitor.getByTestId('proposals');
+    await expect(proposals).toContainText('Ou proposez un jour et une heure');
+    await expect(proposals.getByTestId('proposal-row')).toHaveCount(1);
+    await proposals.getByTestId('proposal-day').first().fill(linkDay.field);
+    await proposals.getByTestId('proposal-time').first().selectOption('18:00');
+    await proposals.getByTestId('proposal-add').tap();
+    await proposals.getByTestId('proposal-day').nth(1).fill(proposedDay(5).field);
+    await expect(proposals.getByTestId('proposal-hint')).toHaveText(
+      'Indiquez le jour et l’heure, ou laissez la ligne vide.',
+    );
+    await proposals.getByTestId('proposal-remove').nth(1).tap();
+    await expect(proposals.getByTestId('proposal-row')).toHaveCount(1);
+    await expect(proposals.getByTestId('proposal-hint')).toHaveCount(0);
     await expect(visitor.getByTestId('dossier-download')).toHaveText('Télécharger en PDF');
     await expectNoHorizontalScroll(visitor, 'Le lien — sa réponse (390 × 844)');
     // C sans réponse : la confirmation, qui prend le focus ; « Annuler », puis C depuis la grille.
@@ -1732,6 +1773,9 @@ async function expectDemoBuyers(page: Page): Promise<void> {
       'Merci, j’ai bien reçu votre réponse',
     );
     await expect(visitor.getByTestId('dossier-recap-item')).toHaveCount(3);
+    await expect(visitor.getByTestId('dossier-recap-proposals')).toHaveText(
+      `Vos propositions : ${linkDay.client} à 18 h`,
+    );
     // La base dit ce qui a été touché, et rien d'autre.
     expect(readDemoLinkAnswers('Famille Keller')).toEqual([
       { position: 1, answer: 'visit', reasons: [] },
@@ -1741,6 +1785,10 @@ async function expectDemoBuyers(page: Page): Promise<void> {
     await visitor.goto(dossierLink);
     await expect(visitor.getByTestId('dossier-thanks')).toBeVisible();
     await expect(visitor.getByTestId('dossier-recap-item')).toHaveCount(3);
+    // Relue en base : sa proposition du lien.
+    await expect(visitor.getByTestId('dossier-recap-proposals')).toHaveText(
+      `Vos propositions : ${linkDay.client} à 18 h`,
+    );
     await expect(visitor.getByTestId('dossier-send')).toHaveCount(0);
   } finally {
     await answering.close();
@@ -1781,6 +1829,13 @@ async function expectDemoBuyers(page: Page): Promise<void> {
   }
   await page.goto('/visites');
   await expect(page.getByTestId('visits-pending')).toContainText('depuis le dossier');
+  // Lot K (07/12) — le conseiller lit sa proposition telle quelle.
+  await expect(
+    page
+      .getByTestId('visit-proposals')
+      .filter({ hasText: `Propose le ${linkDay.advisor} à 18 h` })
+      .first(),
+  ).toBeVisible();
   // Mission 122 — le dossier qui fait agir : ses mots, la grille des trois biens ; le bien C ouvert
   // EN PREMIER depuis la grille (essai de Jean-Guy, 25/10), « Je veux le visiter », retour à la
   // grille qui montre la réponse ; A : « Pas pour moi » (la surface) ; « Terminer » avec B sans
@@ -1978,6 +2033,10 @@ async function expectDemoBuyers(page: Page): Promise<void> {
   await surface.click();
   await expect(surface).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('deck-availability').filter({ hasText: 'Samedi matin' }).click();
+  // Lot K (07/12) — dans la présentation, le même bloc : un jour et une heure proposés.
+  const meetingDay = proposedDay(4);
+  await page.getByTestId('proposal-day').first().fill(meetingDay.field);
+  await page.getByTestId('proposal-time').first().selectOption('10:30');
   await expectUnspoken(page, 'Présentation — sa réponse');
   await page.getByTestId('presentation-finish').click();
   await expect(page).toHaveURL(new RegExp(`${kellerUrl}$`));
@@ -1995,6 +2054,13 @@ async function expectDemoBuyers(page: Page): Promise<void> {
   await expectUnspoken(page, 'Visites');
   await expect(page.getByTestId('visits-pending')).toContainText('Famille Keller');
   await expect(page.getByTestId('visit-availability').first()).toContainText('Samedi matin');
+  // Lot K (07/12) — sa proposition du rendez-vous, sur la demande du bien qu'il veut visiter (C).
+  await expect(
+    page
+      .getByTestId('visit-proposals')
+      .filter({ hasText: `${meetingDay.advisor} à 10 h 30` })
+      .first(),
+  ).toBeVisible();
   // Mission 146 (partie B, I10) — « Ses autres réponses » sont sur la fiche (« Ce qu'il a
   // répondu », lu plus haut), plus sur Visites ; aucun bouton plein ; le bon de visite quitte
   // l'en-tête du groupe.
@@ -2169,6 +2235,10 @@ async function expectDemoBuyers(page: Page): Promise<void> {
     // Ses seuls créneaux du rendez-vous, rangés à « Terminer » (décision de Jean-Guy, 25/10).
     await expect(seen.getByTestId('dossier-recap-availability')).toHaveText(
       'Vos créneaux : Samedi matin',
+    );
+    // Lot K (07/12) — et ses seules propositions du rendez-vous.
+    await expect(seen.getByTestId('dossier-recap-proposals')).toHaveText(
+      `Vos propositions : ${meetingDay.client} à 10 h 30`,
     );
     await expect(visitor.getByTestId('dossier-download')).toBeVisible();
     await expect(visitor.getByTestId('dossier-send')).toHaveCount(0);

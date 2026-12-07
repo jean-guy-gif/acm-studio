@@ -7,6 +7,12 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { RemoteImage } from '@/components/ui/remote-image';
 import { answerItem, finishPresentation } from '@/features/buyer-deck/actions/deck-actions';
+import { EMPTY_PROPOSAL, ProposalsInput } from '@/features/buyer-deck/components/proposals-input';
+import {
+  clientProposalMoment,
+  sendableProposals,
+  type ProposalInput,
+} from '@/features/buyer-deck/services/visit-proposals';
 import { GridLegend, MustHaveStar, markClass } from '@/features/buyer-deck/components/deck-marks';
 import { criteriaCountLabel, markSymbol } from '@/features/buyer-deck/services/buyer-deck';
 import {
@@ -133,6 +139,9 @@ export function DeckPresentation({
   const t = screensOf(language);
   const shell = clientTexts(language).live.shell;
   const [availability, setAvailability] = useState<AvailabilitySlot[]>(initialAvailability);
+  // Lot K (07/12) — ses jours et heures proposés, envoyés à « Terminer » ; relue, la présentation
+  // redit ceux du déroulé figé.
+  const [proposals, setProposals] = useState<ProposalInput[]>([EMPTY_PROPOSAL]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [finishing, setFinishing] = useState(false);
@@ -242,7 +251,12 @@ export function DeckPresentation({
     startTransition(async () => {
       const result = readOnly
         ? { ok: true as const }
-        : await finishPresentation(deck.buyerId, deck.selectionId, availability).catch(() => ({
+        : await finishPresentation(
+            deck.buyerId,
+            deck.selectionId,
+            availability,
+            sendableProposals(proposals, new Date()),
+          ).catch(() => ({
             ok: false as const,
             error: t.connectionLost,
           }));
@@ -426,6 +440,19 @@ export function DeckPresentation({
                     );
                   })}
                 </div>
+                {readOnly ? (
+                  (deck.meetingProposals ?? []).length > 0 ? (
+                    <p className={questionHint} data-testid="deck-proposals-read">
+                      {t.yourProposals(
+                        (deck.meetingProposals ?? [])
+                          .map((iso) => clientProposalMoment(iso, language))
+                          .join(', '),
+                      )}
+                    </p>
+                  ) : null
+                ) : (
+                  <ProposalsInput rows={proposals} onChange={setProposals} language={language} />
+                )}
               </section>
             ) : null}
             {maybes.length > 0 ? (

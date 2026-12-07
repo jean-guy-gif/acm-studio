@@ -11,6 +11,13 @@ import {
   quietNavBtn,
 } from '@/features/buyer-deck/components/deck-presentation';
 import { criteriaCountLabel } from '@/features/buyer-deck/services/buyer-deck';
+import { EMPTY_PROPOSAL, ProposalsInput } from '@/features/buyer-deck/components/proposals-input';
+import {
+  clientProposalMoment,
+  proposalMoment,
+  sendableProposals,
+  type ProposalInput,
+} from '@/features/buyer-deck/services/visit-proposals';
 import {
   ANSWER,
   GRID,
@@ -107,10 +114,13 @@ function Recap({
   deck,
   answers,
   availability,
+  proposals = [],
 }: {
   deck: BuyerDeck;
   answers: Map<string, LocalAnswer>;
   availability: AvailabilitySlot[];
+  // Lot K (07/12) — ses jours et heures proposés (instants ISO), dans sa langue.
+  proposals?: readonly string[];
 }) {
   const t = screensOf(deck);
   return (
@@ -140,6 +150,13 @@ function Recap({
       {availability.length > 0 ? (
         <li className="text-sm text-zinc-700" data-testid="dossier-recap-availability">
           {t.yourSlots(availability.map((slot) => t.slots[slot]).join(', '))}
+        </li>
+      ) : null}
+      {proposals.length > 0 ? (
+        <li className="text-sm text-zinc-700" data-testid="dossier-recap-proposals">
+          {t.yourProposals(
+            proposals.map((iso) => clientProposalMoment(iso, languageOf(deck))).join(', '),
+          )}
         </li>
       ) : null}
     </ul>
@@ -282,7 +299,12 @@ export function SeenTogetherView({
         {answers.length > 0 ? (
           <>
             <p className="text-base text-zinc-700">{t.answeredTitle}</p>
-            <Recap deck={deck} answers={toLocal(answers)} availability={availability} />
+            <Recap
+              deck={deck}
+              answers={toLocal(answers)}
+              availability={availability}
+              proposals={deck.meetingProposals ?? []}
+            />
           </>
         ) : (
           <p className="text-base text-zinc-700">
@@ -307,6 +329,7 @@ export function ThanksView({
   deck,
   answers,
   availability,
+  proposals = [],
   note,
   academiaLinks = [],
   ...frame
@@ -314,6 +337,7 @@ export function ThanksView({
   deck: BuyerDeck;
   answers: Map<string, LocalAnswer>;
   availability: AvailabilitySlot[];
+  proposals?: readonly string[];
   note: string | null;
   academiaLinks?: DossierAcademiaLink[];
 }) {
@@ -327,7 +351,12 @@ export function ThanksView({
         {answers.size > 0 ? (
           <>
             <p className="text-base text-zinc-700">{t.hereIsWhat}</p>
-            <Recap deck={deck} answers={answers} availability={availability} />
+            <Recap
+              deck={deck}
+              answers={answers}
+              availability={availability}
+              proposals={proposals}
+            />
           </>
         ) : null}
         <AcademiaLinkList deck={deck} entries={academiaLinks} />
@@ -348,6 +377,7 @@ export function DossierPhoneDeck({
   answered,
   initialAnswers,
   initialAvailability,
+  initialProposals = [],
   meetingAnswers,
   meetingAvailability,
   agencyName,
@@ -362,6 +392,8 @@ export function DossierPhoneDeck({
   answered: boolean;
   initialAnswers: ItemResponse[];
   initialAvailability: AvailabilitySlot[];
+  // Lot K (07/12) — ses jours et heures proposés sur le lien, relus en base (instants ISO).
+  initialProposals?: string[];
   meetingAnswers: ItemResponse[];
   meetingAvailability: AvailabilitySlot[];
   agencyName: string;
@@ -378,6 +410,7 @@ export function DossierPhoneDeck({
   const [screen, setScreen] = useState<DeckScreen>(WORDS);
   const [answers, setAnswers] = useState<Map<string, LocalAnswer>>(() => new Map());
   const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
+  const [proposals, setProposals] = useState<ProposalInput[]>([EMPTY_PROPOSAL]);
   // Envoyée depuis cet écran ; ou refusée parce que déjà donnée (ou la présentation terminée) :
   // le merci, jamais de nouveau le formulaire, et la page se recharge pour relire ce qui est en base.
   const [sent, setSent] = useState(false);
@@ -477,6 +510,7 @@ export function DossierPhoneDeck({
         token,
         [...answers.entries()].map(([itemId, given]) => ({ itemId, ...given })),
         visits.length > 0 ? availability : [],
+        visits.length > 0 ? sendableProposals(proposals, new Date()) : [],
       ).catch(() => ({ ok: false as const, error: t.connectionLost }));
       if (!result.ok) {
         if ('closed' in result && result.closed) {
@@ -522,6 +556,15 @@ export function DossierPhoneDeck({
         deck={deck}
         answers={fromServer ? toLocal(initialAnswers) : answers}
         availability={fromServer ? initialAvailability : visits.length > 0 ? availability : []}
+        proposals={
+          fromServer
+            ? initialProposals
+            : visits.length > 0
+              ? sendableProposals(proposals, new Date()).map((row) =>
+                  proposalMoment(row.day, row.time)!.toISOString(),
+                )
+              : []
+        }
         note={closed && !answered ? closed.message : null}
         academiaLinks={academiaLinks}
       />
@@ -659,6 +702,7 @@ export function DossierPhoneDeck({
                     );
                   })}
                 </div>
+                <ProposalsInput rows={proposals} onChange={setProposals} language={language} />
               </section>
             ) : null}
             {maybes.length > 0 ? (

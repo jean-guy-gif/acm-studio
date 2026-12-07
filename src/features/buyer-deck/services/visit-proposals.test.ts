@@ -4,8 +4,14 @@ import {
   PROPOSAL_MAX,
   PROPOSAL_TIMES,
   cleanProposals,
+  clientProposalMoment,
+  proposalDayBounds,
   proposalMoment,
+  proposalRowStatus,
+  proposalsAsOf,
+  sendableProposals,
 } from '@/features/buyer-deck/services/visit-proposals';
+import { formatProposedMoment } from '@/lib/format';
 
 // Lot K (Jean-Guy, 07/12) — l'acquéreur propose jusqu'à trois jours et heures de visite.
 // Lundi 07/12/2026 à 22 h, heure de Paris (21 h UTC, l'hiver).
@@ -90,5 +96,62 @@ describe('cleanProposals — ce que relit le serveur', () => {
     // Dans trois mois tout juste : accepté ; le lendemain : refusé.
     expect(cleanProposals([{ day: '2027-03-07', time: '18:00' }], now).ok).toBe(true);
     expect(cleanProposals([{ day: '2027-03-08', time: '18:00' }], now).ok).toBe(false);
+  });
+});
+
+describe('les lignes de l’écran', () => {
+  it('vide, à moitié remplie, hors des bornes, bonne', () => {
+    expect(proposalRowStatus({ day: '', time: '' }, now)).toBe('empty');
+    expect(proposalRowStatus({ day: '2026-12-10', time: '' }, now)).toBe('incomplete');
+    expect(proposalRowStatus({ day: '', time: '18:00' }, now)).toBe('incomplete');
+    expect(proposalRowStatus({ day: '2026-12-07', time: '20:45' }, now)).toBe('outOfRange');
+    expect(proposalRowStatus({ day: '2027-04-01', time: '18:00' }, now)).toBe('outOfRange');
+    expect(proposalRowStatus({ day: '2026-12-10', time: '18:00' }, now)).toBe('ok');
+  });
+
+  it('seules les lignes bonnes partent', () => {
+    expect(
+      sendableProposals(
+        [
+          { day: '2026-12-10', time: '18:00' },
+          { day: '2026-12-11', time: '' },
+          { day: '', time: '' },
+        ],
+        now,
+      ),
+    ).toEqual([{ day: '2026-12-10', time: '18:00' }]);
+  });
+
+  it('le champ du jour : d’aujourd’hui à trois mois, jours de Paris', () => {
+    expect(proposalDayBounds(now)).toEqual({ min: '2026-12-07', max: '2027-03-07' });
+    // Le 07/12 à 23 h 30 UTC : déjà le 08/12 à Paris (0 h 30).
+    expect(proposalDayBounds(new Date('2026-12-07T23:30:00Z')).min).toBe('2026-12-08');
+  });
+});
+
+describe('ce qui se lit', () => {
+  it('pour l’acquéreur, dans sa langue', () => {
+    expect(clientProposalMoment('2026-12-10T17:00:00.000Z', 'fr')).toBe('jeudi 10 décembre à 18 h');
+    expect(clientProposalMoment('2026-12-12T09:30:00.000Z', 'fr')).toBe(
+      'samedi 12 décembre à 10 h 30',
+    );
+    expect(clientProposalMoment('2026-12-10T17:00:00.000Z', 'en')).toBe(
+      'Thursday 10 December at 6:00 pm',
+    );
+  });
+
+  it('pour le conseiller, tel quel : « jeudi 10/12 à 18 h »', () => {
+    expect(formatProposedMoment('2026-12-10T17:00:00.000Z', now)).toBe('jeudi 10/12 à 18 h');
+    expect(formatProposedMoment('2026-12-12T09:30:00.000Z', now)).toBe('samedi 12/12 à 10 h 30');
+    expect(formatProposedMoment('2027-01-07T17:00:00.000Z', now)).toBe('jeudi 07/01/2027 à 18 h');
+  });
+});
+
+describe('proposalsAsOf — une proposition passée, pour l’écrire en gris', () => {
+  it('passée ou à venir', () => {
+    expect(proposalsAsOf(['2026-12-07T09:00:00.000Z', '2026-12-10T17:00:00.000Z'], now)).toEqual([
+      { at: '2026-12-07T09:00:00.000Z', past: true },
+      { at: '2026-12-10T17:00:00.000Z', past: false },
+    ]);
   });
 });

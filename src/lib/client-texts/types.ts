@@ -390,6 +390,17 @@ export type BuyerTexts = {
     why: string;
     // Le lien sur téléphone et le PDF.
     yourSlots: (slots: string) => string;
+    // Lot K (07/12) — l'acquéreur propose jusqu'à trois jours et heures.
+    proposeTitle: string;
+    proposeHint: string;
+    proposalDay: string;
+    proposalTime: string;
+    addProposal: string;
+    removeProposal: string;
+    proposalIncomplete: string;
+    proposalOutOfRange: string;
+    yourProposals: (moments: string) => string;
+    proposedMoment: (day: string, time: string) => string;
     reasonsSuffix: (reasons: string) => string;
     propertiesForYou: (count: number) => string;
     advisorLabel: string;
