@@ -120,6 +120,7 @@ import {
   awaitOpenedTabs,
   countOurTabs,
 } from '@/features/competitor-search/services/await-opened-tabs';
+import { withoutPortalReads } from '@/features/competitor-search/services/portal-reads';
 import {
   inSearchScope,
   NO_PORTAL_TAB,
@@ -932,10 +933,8 @@ export function CompetitorSearchPanel({
   // Défaut du 07/12 — rien n'a pu être lu : les biens d'une lecture précédente des portails ne
   // restent pas classés comme s'ils étaient à jour ; ceux de Stream Estate restent.
   async function forgetPortalReads() {
-    const current = portalsRef.current ?? portals ?? [];
-    if (current.some((portal) => portal.portal !== STREAM_ESTATE_SOURCE)) {
-      await refreshRanking(current.filter((portal) => portal.portal === STREAM_ESTATE_SOURCE));
-    }
+    const kept = withoutPortalReads(portalsRef.current ?? portals ?? []);
+    if (kept != null) await refreshRanking(kept);
   }
 
   // Mission 69 — les onglets de recherche, d'un coup. L'extension active chaque onglet le temps

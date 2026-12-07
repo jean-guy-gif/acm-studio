@@ -572,3 +572,10 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   identifiants différents, l'adresse l'emporte (M69) ; on pourrait n'en apprendre aucun. Au-delà de
   20 pages lues, tout l'apprentissage d'une lecture est refusé, sans message (un acquéreur à quatre
   communes ouvre 12 pages au premier passage).
+- 07/12 · Relire les portails (relecteur, cas rares) : un onglet dont l'adresse finale sort du
+  périmètre de la recherche (un portail qui renvoie vers son accueil) fait attendre 15 s avant
+  « aucune page lue » ; une liste d'onglets illisible avant l'ouverture compte zéro, et la lecture
+  part alors plus tôt, comme avant le correctif ; côté vendeur, l'ancienne liste des portails reste
+  quand la relecture des critères (`prepareAction`) ou le classement échouent ; côté acquéreur, une
+  lecture dont toutes les pages ont échoué dit « 0 bien lu sur les portails », une lecture sans
+  onglet n'en dit rien : les deux « rien lu » ne se disent pas pareil.
