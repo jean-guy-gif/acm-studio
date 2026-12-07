@@ -4,6 +4,7 @@ import {
   PROPOSAL_MAX,
   PROPOSAL_TIMES,
   cleanProposals,
+  cleanProposalMoments,
   clientProposalMoment,
   proposalDayBounds,
   proposalMoment,
@@ -172,5 +173,17 @@ describe('« Confirmer la visite » : sa première proposition à venir', () => 
       time: '18:00',
     });
     expect(parisDayAndTime('pas une date')).toBeNull();
+  });
+});
+
+describe('le merci du lien, juste après l’envoi : comme la base les gardera', () => {
+  it('triées, sans doublon', () => {
+    expect(
+      cleanProposalMoments([
+        { day: '2026-12-12', time: '10:30' },
+        { day: '2026-12-10', time: '18:00' },
+        { day: '2026-12-12', time: '10:30' },
+      ]),
+    ).toEqual(['2026-12-10T17:00:00.000Z', '2026-12-12T09:30:00.000Z']);
   });
 });
