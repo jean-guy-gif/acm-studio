@@ -38,6 +38,14 @@ const visitRow = (over: Record<string, unknown> = {}) => ({
   buyer_selection_items: { source: 'project', reference: PROJECT },
   ...over,
 });
+const conclusion = (over: Record<string, unknown> = {}) => ({
+  outcome: 'signed',
+  compromise_signed_on: null,
+  compromise_buyer_id: null,
+  deed_signed_on: null,
+  mandate_ended_on: null,
+  ...over,
+});
 const project = {
   id: PROJECT,
   seller_name: 'M. et Mme Lopez',
@@ -76,13 +84,50 @@ describe('prepareSellerVisitRequest', () => {
     });
   });
 
-  it('une visite faite ou annulée : plus à organiser', async () => {
+  it('une visite faite ou annulée, une fiche archivée : plus à organiser', async () => {
     state.queue = [{ data: visitRow({ visited_at: '2026-12-06T10:00:00Z' }) }];
+    expect((await prepareSellerVisitRequest(VISIT)).ok).toBe(false);
+    state.queue = [{ data: visitRow({ cancelled_at: '2026-12-06T10:00:00Z' }) }];
+    expect((await prepareSellerVisitRequest(VISIT)).ok).toBe(false);
+    state.queue = [{ data: visitRow({ buyers: { archived_at: '2026-12-06T10:00:00Z' } }) }];
     expect((await prepareSellerVisitRequest(VISIT)).ok).toBe(false);
   });
 
+  // Relecteur (08/12) — le mandat relu en base : signé (M145 A), et ni sous compromis, ni vendu, ni
+  // terminé, sauf pour l'acquéreur de son compromis (lot D, lot F).
+  it('un vendeur à relancer, ou un mandat sous compromis, vendu ou terminé : refusé', async () => {
+    state.queue = [
+      { data: visitRow() },
+      { data: project },
+      { data: conclusion({ outcome: 'follow_up' }) },
+    ];
+    expect(await prepareSellerVisitRequest(VISIT)).toEqual({
+      ok: false,
+      error: 'Ce bien n’est pas un mandat signé de l’agence.',
+    });
+    state.queue = [
+      { data: visitRow() },
+      { data: project },
+      { data: conclusion({ deed_signed_on: '2026-12-04' }) },
+    ];
+    expect(await prepareSellerVisitRequest(VISIT)).toEqual({
+      ok: false,
+      error:
+        'Ce mandat est sous compromis, vendu ou terminé\u00a0: pas de visite à proposer au vendeur.',
+    });
+  });
+
+  it('l’acquéreur du compromis : la visite se propose encore', async () => {
+    state.queue = [
+      { data: visitRow() },
+      { data: project },
+      { data: conclusion({ compromise_signed_on: '2026-12-01', compromise_buyer_id: 'b1' }) },
+    ];
+    expect((await prepareSellerVisitRequest(VISIT)).ok).toBe(true);
+  });
+
   it('un mandat de l’agence : le message au vendeur, ses propositions à venir, ses créneaux', async () => {
-    state.queue = [{ data: visitRow() }, { data: project }];
+    state.queue = [{ data: visitRow() }, { data: project }, { data: conclusion() }];
     const result = await prepareSellerVisitRequest(VISIT);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

@@ -10,6 +10,7 @@ import {
   visitSellerMessage,
 } from '@/features/buyer-messages/messages';
 import { upcomingProposals } from '@/features/buyer-deck/services/visit-proposals';
+import { mandateClosed } from '@/features/mandate-life/services/mandate-stage';
 import { toVisitRequest } from '@/features/buyer-presentation/services/visit-request-row';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
@@ -167,6 +168,31 @@ export async function prepareSellerVisitRequest(
     .neq('status', 'archived')
     .maybeSingle();
   if (!project) return { ok: false, error: 'Le dossier du vendeur est introuvable.' };
+  // Un mandat signé, relu en base (M145 A) ; sous compromis, vendu ou terminé, plus de visite à
+  // proposer au vendeur, sauf pour l'acquéreur de son compromis (lot D, lot F ; relecteur, 08/12).
+  const { data: conclusion, error: conclusionError } = await admin
+    .from('project_meeting_conclusions')
+    .select('outcome, compromise_signed_on, compromise_buyer_id, deed_signed_on, mandate_ended_on')
+    .eq('project_id', project.id)
+    .eq('agency_id', profile.agency_id)
+    .maybeSingle();
+  if (conclusionError)
+    return { ok: false, error: 'Le mandat n’a pas pu être relu\u00a0: réessayez.' };
+  if (conclusion?.outcome !== 'signed') {
+    return { ok: false, error: 'Ce bien n’est pas un mandat signé de l’agence.' };
+  }
+  const closed = mandateClosed({
+    compromiseSignedOn: conclusion.compromise_signed_on,
+    deedSignedOn: conclusion.deed_signed_on,
+    endedOn: conclusion.mandate_ended_on,
+  });
+  if (closed && conclusion.compromise_buyer_id !== visit.buyerId) {
+    return {
+      ok: false,
+      error:
+        'Ce mandat est sous compromis, vendu ou terminé\u00a0: pas de visite à proposer au vendeur.',
+    };
+  }
   const language = textLanguage(spokenLanguage(project.language));
   return {
     ok: true,

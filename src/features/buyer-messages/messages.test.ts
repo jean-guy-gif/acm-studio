@@ -503,6 +503,17 @@ describe('visitRequestSellerMessage — proposer une visite au vendeur', () => {
     ).toContain('Quand seriez-vous disponible pour une visite\u202f?');
   });
 
+  it('une seule proposition : la question au singulier', () => {
+    expect(
+      visitRequestSellerMessage({
+        sellerName: 'M. et Mme Lopez',
+        proposals: ['2026-12-10T17:00:00.000Z'],
+        availability: [],
+        advisorFirstName: null,
+      }),
+    ).toContain('Ce moment vous convient-il\u202f?');
+  });
+
   it('dans la langue du dossier vendeur', () => {
     const message = visitRequestSellerMessage({
       sellerName: 'Mr and Mrs Bernard',

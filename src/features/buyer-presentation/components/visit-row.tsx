@@ -196,6 +196,7 @@ export function VisitRow({
         openDone={openDone && !done}
         stepOnlyOnPhone={stepOnlyOnPhone}
         proposals={done || line.scheduledAt ? [] : (line.proposedMoments ?? [])}
+        sellerClosed={closedStage != null}
         // Correctif du 13/11 — la suite d'une visite faite se change ; pas une fois l'offre signée
         // (le serveur le refuse aussi).
         changeNext={

@@ -4,6 +4,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import {
+  chipNeutral,
+  chipSelected,
   errorText,
   fieldLabel,
   hintText,
@@ -102,11 +104,7 @@ export function VisitConfirmForm({
                   key={at}
                   type="button"
                   aria-pressed={on}
-                  className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-semibold ${
-                    on
-                      ? 'border-brand bg-brand-deep text-white'
-                      : 'border-zinc-300 bg-white text-zinc-700 hover:border-brand'
-                  }`}
+                  className={on ? chipSelected : chipNeutral}
                   onClick={() => {
                     if (!moment) return;
                     setDay(moment.day);

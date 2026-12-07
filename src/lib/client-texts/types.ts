@@ -263,6 +263,7 @@ export type ClientTexts = {
     >;
     proposalOn: (moment: string) => string;
     askSuit: string;
+    askSuitOne: string;
     askWhen: string;
     subject: string;
   };
