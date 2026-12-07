@@ -1037,6 +1037,8 @@ export const FRENCH_TEXTS: ClientTexts = {
       alreadyAnswered: DOSSIER_ALREADY_ANSWERED,
       expired: 'Ce lien n’est plus valable.',
       sendFailed: 'Votre réponse n’a pas pu être envoyée. Réessayez.',
+      proposalsRefused:
+        'Un jour proposé n’est plus possible\u00a0: choisissez un jour d’ici trois mois, au moins une heure à l’avance.',
       confidential: 'Sélection confidentielle',
       criterion: 'Critère',
       choicesTitle: DOSSIER_CHOICES_TITLE,

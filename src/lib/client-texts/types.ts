@@ -414,6 +414,8 @@ export type BuyerTexts = {
     alreadyAnswered: string;
     expired: string;
     sendFailed: string;
+    // Lot K — un jour et une heure proposés qui ne sont plus possibles.
+    proposalsRefused: string;
     confidential: string;
     criterion: string;
     choicesTitle: string;

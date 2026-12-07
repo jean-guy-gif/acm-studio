@@ -1,0 +1,60 @@
+import { parisOffsetMinutes } from '@/lib/paris-time';
+
+// Lot K (Jean-Guy, 07/12) — en plus des cinq créneaux larges, l'acquéreur propose jusqu'à trois
+// jours et heures de visite : un jour (AAAA-MM-JJ) et une heure de la liste (au quart d'heure, de
+// 8 h à 20 h 45), à l'heure de Paris, d'une heure après maintenant à trois mois ; sans doublon,
+// triés. Service pur : l'écran le suit, le serveur le relit, la base en garde la forme
+// (`proposed_moments_ok`, `clean_proposed_moments`).
+
+export const PROPOSAL_MAX = 3;
+
+export const PROPOSAL_TIMES: readonly string[] = Array.from({ length: 52 }, (_, index) => {
+  const minutes = 8 * 60 + index * 15;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+});
+
+export type ProposalInput = { day: string; time: string };
+export type ProposalsResult = { ok: true; moments: string[] } | { ok: false; error: 'refused' };
+
+const HOUR_MS = 3_600_000;
+
+// L'instant d'un jour et d'une heure de la liste, à Paris ; null s'ils ne sont pas valables.
+export function proposalMoment(day: string, time: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !PROPOSAL_TIMES.includes(time)) return null;
+  const naive = new Date(`${day}T${time}:00Z`);
+  if (Number.isNaN(naive.getTime()) || naive.toISOString().slice(0, 10) !== day) return null;
+  return new Date(naive.getTime() - parisOffsetMinutes(naive) * 60_000);
+}
+
+// Trois mois après maintenant (le même jour du mois, à la même heure).
+function threeMonthsAfter(now: Date): Date {
+  const limit = new Date(now);
+  limit.setUTCMonth(limit.getUTCMonth() + 3);
+  return limit;
+}
+
+// Ce que relit le serveur : chaque ligne entière et valable, dans les bornes ; rien de plus de
+// trois. Une ligne à moitié remplie n'arrive jamais du navigateur, qui ne l'envoie pas : relue ici,
+// elle refuse l'envoi plutôt que d'être devinée.
+export function cleanProposals(raw: unknown, now: Date): ProposalsResult {
+  if (raw == null) return { ok: true, moments: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: 'refused' };
+  const earliest = now.getTime() + HOUR_MS;
+  const latest = threeMonthsAfter(now).getTime();
+  const moments = new Set<number>();
+  for (const entry of raw) {
+    if (entry == null || typeof entry !== 'object') return { ok: false, error: 'refused' };
+    const { day, time } = entry as Record<string, unknown>;
+    if (typeof day !== 'string' || typeof time !== 'string') return { ok: false, error: 'refused' };
+    const at = proposalMoment(day.trim(), time.trim());
+    if (!at || at.getTime() < earliest || at.getTime() > latest) {
+      return { ok: false, error: 'refused' };
+    }
+    moments.add(at.getTime());
+  }
+  if (moments.size > PROPOSAL_MAX) return { ok: false, error: 'refused' };
+  return {
+    ok: true,
+    moments: [...moments].sort((a, b) => a - b).map((time) => new Date(time).toISOString()),
+  };
+}

@@ -55,6 +55,7 @@ function localError(message: string, deck: BuyerDeck): string {
   if (message === french.expired) return t.expired;
   if (message === french.noAnswerYet) return t.noAnswerYet;
   if (message === french.sendFailed) return t.sendFailed;
+  if (message === french.proposalsRefused) return t.proposalsRefused;
   return t.connectionLost;
 }
 

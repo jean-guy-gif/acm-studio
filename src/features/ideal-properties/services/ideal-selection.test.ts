@@ -59,6 +59,7 @@ describe('la sélection de biens idéaux', () => {
       buyer_words: null,
       presented_deck: null,
       dossier_availability: [],
+      dossier_proposals: [],
     };
     const base = {
       agency_id: 'a',

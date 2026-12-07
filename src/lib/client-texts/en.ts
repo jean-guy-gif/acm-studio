@@ -1107,6 +1107,8 @@ export const ENGLISH_TEXTS: ClientTexts = {
       alreadyAnswered: 'Thank you, I have received your answer: it cannot be sent again.',
       expired: 'This link is no longer valid.',
       sendFailed: 'Your answer could not be sent. Please try again.',
+      proposalsRefused:
+        'One of the suggested times is no longer possible: choose a day within three months, at least an hour ahead.',
       confidential: 'Confidential selection',
       criterion: 'Criterion',
       choicesTitle: 'My choices',

@@ -1,6 +1,8 @@
 'use server';
 
 import { meetingSlots } from '@/features/buyer-deck/services/meeting-slots';
+import { cleanProposals } from '@/features/buyer-deck/services/visit-proposals';
+import { FRENCH_TEXTS } from '@/lib/client-texts/fr';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
@@ -262,6 +264,7 @@ export async function finishPresentation(
   buyerId: unknown,
   selectionId: unknown,
   rawAvailability: unknown = [],
+  rawProposals: unknown = [],
 ): Promise<PlainResult> {
   const profile = await activeProfile();
   if (!profile) return { ok: false, error: NOT_CONNECTED };
@@ -284,6 +287,9 @@ export async function finishPresentation(
   const availability = AVAILABILITY_SLOTS.filter(
     (slot) => Array.isArray(rawAvailability) && rawAvailability.includes(slot),
   );
+  // Lot K (07/12) — ses jours et heures proposés, relus ici puis par la base.
+  const proposals = cleanProposals(rawProposals, new Date());
+  if (!proposals.ok) return { ok: false, error: FRENCH_TEXTS.buyer.screens.proposalsRefused };
   // Ses créneaux du rendez-vous ne se figent que s'il veut visiter au moins un bien encore dans la
   // sélection, relu en base (« s'il veut visiter au moins un bien… ses créneaux », M122) : jamais
   // ceux que le navigateur renverrait après un passage de « visiter » à « Peut-être ».
@@ -298,13 +304,22 @@ export async function finishPresentation(
           .eq('answer', 'visit')
           .in('selection_item_id', liveIds)
       : { data: [] };
-  const meetingAvailability = meetingSlots(availability, (visitRows ?? []).length > 0);
+  const wantsVisit = (visitRows ?? []).length > 0;
+  const meetingAvailability = meetingSlots(availability, wantsVisit);
+  // Comme ses créneaux : gardés seulement s'il veut visiter au moins un bien ; passés à la fonction
+  // seulement s'il y en a, pour que l'appel reste celui d'avant sans eux.
+  const meetingProposals = wantsVisit ? proposals.moments : [];
   const { error } = await client.rpc('finish_buyer_presentation', {
     p_agency_id: profile.agency_id,
     p_selection_id: loaded.selection.id,
     // Le déroulé figé garde aussi ses créneaux du rendez-vous, et eux seuls (décision du 25/10).
-    p_deck: { ...deck, meetingAvailability } as unknown as Json,
+    p_deck: {
+      ...deck,
+      meetingAvailability,
+      ...(meetingProposals.length > 0 ? { meetingProposals } : {}),
+    } as unknown as Json,
     p_availability: availability,
+    ...(meetingProposals.length > 0 ? { p_proposals: meetingProposals } : {}),
   });
   if (error) return { ok: false, error: 'La fin de la présentation n’a pas pu être enregistrée.' };
   revalidate(loaded.buyer.id);
