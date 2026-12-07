@@ -25,6 +25,7 @@ import {
   socleStepLink,
 } from '@/components/ui/styles';
 import {
+  listSearchTabUrlsViaExtension,
   openSearchTabsViaExtension,
   pingExtension,
   readSearchTabsViaExtension,
@@ -34,6 +35,10 @@ import {
   ExtensionRequiredNotice,
   type ExtensionIssue,
 } from '@/features/browser-extension/extension-required-notice';
+import {
+  awaitOpenedTabs,
+  countOurTabs,
+} from '@/features/competitor-search/services/await-opened-tabs';
 import { listingPayload } from '@/features/competitor-search/services/listing-payload';
 import { runPaidSearch } from '@/features/competitor-search/services/paid-search-guard';
 import { detectSearchPortal } from '@/features/competitor-search/services/extract-search-results';
@@ -606,18 +611,29 @@ export function IdealPropertiesPanel({
 
   // Lot H2 — les recherches des portails pour ses communes, ouvertes dans des onglets VISIBLES à
   // côté d'ACM (le robots.txt de SeLoger, M50, M69) ; ce qui n'est pas ouvert est dit en une ligne.
-  type Opening = { opened: boolean; notes: string[]; scope: SearchScope | null };
+  // Défaut du 07/12 — `before` : ses onglets déjà ouverts ; `newTabs` : ceux que l'extension vient
+  // d'ouvrir, que la lecture attend (`awaitOpenedTabs`).
+  type Opening = {
+    opened: boolean;
+    notes: string[];
+    scope: SearchScope | null;
+    before?: number;
+    newTabs?: number;
+  };
   const openBuyerPortalTabs = async (): Promise<Opening> => {
     const prep = await prepareBuyerPortalSearches(buyerId);
     if (!prep.ok) return { opened: false, notes: [prep.error], scope: null };
     const scope: SearchScope = { cities: prep.cities, links: prep.links, skipped: prep.skipped };
     if (prep.links.length === 0) return { opened: false, notes: prep.notes, scope };
+    const before = await countOurTabs(listSearchTabUrlsViaExtension, (url) =>
+      inSearchScope(url, scope),
+    );
     const opened = await openSearchTabsViaExtension(prep.links.map((link) => link.url));
     if (!opened.ok) {
       if (opened.reason === 'outdated') setExtensionIssue('outdated');
       return { opened: false, notes: [...prep.notes, TABS_NOT_OPENED], scope };
     }
-    return { opened: true, notes: prep.notes, scope };
+    return { opened: true, notes: prep.notes, scope, before, newTabs: opened.opened };
   };
 
   // Les onglets de ses communes, lus d'un coup ; les cartes rangées au serveur dans les catégories
@@ -662,6 +678,12 @@ export function IdealPropertiesPanel({
     });
     return { ok: true, categorized: ranged.categorized };
   };
+  // Défaut du 07/12 — rien n'a pu être lu ni rangé : les biens d'une lecture précédente et leur
+  // compte ne restent pas affichés comme s'ils étaient à jour ; ceux de Stream Estate restent.
+  const forgetPortalReads = () => {
+    portalReadRef.current = null;
+    setPortalMarket(null);
+  };
 
   const readBuyerPortals = async (
     opening: Opening & { scope: SearchScope },
@@ -671,10 +693,18 @@ export function IdealPropertiesPanel({
     setReadSummary([]);
     setReading(true);
     try {
+      // Les onglets qu'on vient d'ouvrir ne sont lisibles qu'une fois leur adresse reçue.
+      await awaitOpenedTabs({
+        before: opening.before ?? 0,
+        opened: opening.newTabs ?? 0,
+        list: listSearchTabUrlsViaExtension,
+        isOurs: (url) => inSearchScope(url, opening.scope),
+      });
       const result = await readSearchTabsViaExtension();
       if (!result.ok) {
         if (result.reason === 'outdated') setExtensionIssue('outdated');
         else notes.push(result.reason === 'none' ? NO_PORTAL_TAB : TABS_NOT_READ);
+        forgetPortalReads();
         return false;
       }
       const inScope = result.pages.filter((page) =>
@@ -703,6 +733,7 @@ export function IdealPropertiesPanel({
       const ranged = await rangePortals(stream);
       if (!ranged.ok) {
         notes.push(ranged.error);
+        forgetPortalReads();
         return false;
       }
       const kept = IDEAL_CATEGORIES.flatMap((category) =>
