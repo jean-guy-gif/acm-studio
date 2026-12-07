@@ -63,6 +63,7 @@ import type {
 } from '@/features/competitor-search/actions/search-stream-estate';
 import {
   closeSearchWindowViaExtension,
+  listSearchTabUrlsViaExtension,
   openSearchTabsViaExtension,
   openSearchWindowViaExtension,
   pingExtension,
@@ -115,6 +116,11 @@ import { surfaceToleranceLabel } from '@/features/competitor-search/services/des
 import { SECTOR_NEUTRAL_MESSAGES } from '@/features/competitor-search/services/geocode-subject';
 import { splitVisible, VISIBLE_CANDIDATES } from '@/features/competitor-search/services/proximity';
 import { showsNotFoundPage } from '@/features/competitor-search/services/withdrawn-proof';
+import {
+  awaitOpenedTabs,
+  countOurTabs,
+} from '@/features/competitor-search/services/await-opened-tabs';
+import { withoutPortalReads } from '@/features/competitor-search/services/portal-reads';
 import {
   inSearchScope,
   NO_PORTAL_TAB,
@@ -891,7 +897,15 @@ export function CompetitorSearchPanel({
   // filtres à la main (le robots.txt de SeLoger interdit qu'on lise ces recherches en arrière-plan,
   // M50). Un onglet déjà ouvert sur la même adresse n'est pas dupliqué. Lot H — dit en une ligne ce
   // qu'il n'ouvre pas ; ne retient jamais le reste.
-  type Opening = { opened: boolean; notes: string[]; scope: SearchScope | null };
+  // Défaut du 07/12 — `before` : les onglets de cette recherche déjà ouverts ; `newTabs` : ceux que
+  // l'extension vient d'ouvrir, que la lecture attend (`awaitOpenedTabs`).
+  type Opening = {
+    opened: boolean;
+    notes: string[];
+    scope: SearchScope | null;
+    before?: number;
+    newTabs?: number;
+  };
   async function openPortalTabs(): Promise<Opening> {
     const prep = await prepareOpenAction();
     if (!prep.ok) {
@@ -902,6 +916,9 @@ export function CompetitorSearchPanel({
     if (prep.links.length === 0) {
       return { opened: false, notes, scope };
     }
+    const before = await countOurTabs(listSearchTabUrlsViaExtension, (url) =>
+      inSearchScope(url, scope),
+    );
     const opened = await openSearchTabsViaExtension(prep.links.map((link) => link.url));
     if (!opened.ok) {
       if (opened.reason === 'outdated') {
@@ -910,7 +927,14 @@ export function CompetitorSearchPanel({
       notes.push(TABS_NOT_OPENED);
       return { opened: false, notes, scope };
     }
-    return { opened: true, notes, scope };
+    return { opened: true, notes, scope, before, newTabs: opened.opened };
+  }
+
+  // Défaut du 07/12 — rien n'a pu être lu : les biens d'une lecture précédente des portails ne
+  // restent pas classés comme s'ils étaient à jour ; ceux de Stream Estate restent.
+  async function forgetPortalReads() {
+    const kept = withoutPortalReads(portalsRef.current ?? portals ?? []);
+    if (kept != null) await refreshRanking(kept);
   }
 
   // Mission 69 — les onglets de recherche, d'un coup. L'extension active chaque onglet le temps
@@ -922,6 +946,13 @@ export function CompetitorSearchPanel({
     setReadSummary([]);
     setReading(true);
     try {
+      // Les onglets qu'on vient d'ouvrir ne sont lisibles qu'une fois leur adresse reçue.
+      await awaitOpenedTabs({
+        before: opening.before ?? 0,
+        opened: opening.newTabs ?? 0,
+        list: listSearchTabUrlsViaExtension,
+        isOurs: (url) => inSearchScope(url, opening.scope),
+      });
       const result = await readSearchTabsViaExtension();
       if (!result.ok) {
         if (result.reason === 'outdated') {
@@ -931,6 +962,7 @@ export function CompetitorSearchPanel({
         } else {
           notes.push(TABS_NOT_READ);
         }
+        await forgetPortalReads();
         return;
       }
       const inScope = result.pages.filter((page) =>

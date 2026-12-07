@@ -25,6 +25,8 @@ const ROBOTS_TIMEOUT_MS = 8_000;
 // Ouvrir quatre onglets : rapide. Tout lire : jusqu'à 15 s d'attente par onglet (mission 46).
 const OPEN_TABS_TIMEOUT_MS = 10_000;
 const READ_TABS_TIMEOUT_MS = 120_000;
+// Lister les onglets de recherche, sans les lire : rapide (défaut du 07/12).
+const LIST_TABS_TIMEOUT_MS = 3_000;
 
 // Mission 105 — `noSiteAccess` : l'extension est installée (elle répond à l'appel direct) mais
 // Chrome ne lui laisse pas lire ACM Studio (« Accès aux sites » restreint) : le relais de la page
@@ -61,7 +63,8 @@ type Pending = {
     | 'fetchInSearchWindow'
     | 'closeSearchWindow'
     | 'openSearchTabs'
-    | 'readSearchTabs';
+    | 'readSearchTabs'
+    | 'readOpenTab';
   url?: string;
   urls?: string[];
   windowId?: number;
@@ -354,5 +357,32 @@ export async function readSearchTabsViaExtension(): Promise<ExtensionSearchTabsR
     return { ok: false, reason: response.reason === 'none' ? 'none' : 'error' };
   } catch {
     return { ok: false, reason: 'error' };
+  }
+}
+
+// Défaut du 07/12 (« Relire les portails ») — les adresses des onglets de recherche ouverts, pour
+// attendre que ceux qu'on vient d'ouvrir soient là avant de les lire. Rien de nouveau dans
+// l'extension : sa lecture d'un onglet (mission 65) rend la LISTE des onglets, sans rien lire, dès
+// qu'il y en a plusieurs ; un seul, elle le lit et rend son adresse ; aucun, `none`. Tout le reste
+// (erreur, extension sans cette action) est illisible (null), jamais « aucun onglet » (M98).
+export async function listSearchTabUrlsViaExtension(): Promise<string[] | null> {
+  try {
+    const response = await send<{
+      ok?: boolean;
+      kind?: string;
+      reason?: string;
+      tabs?: { url?: unknown }[];
+      finalUrl?: unknown;
+    }>({ kind: 'readOpenTab' }, LIST_TABS_TIMEOUT_MS);
+    if (response.ok === true && response.kind === 'choose' && Array.isArray(response.tabs)) {
+      return response.tabs.flatMap((tab) => (typeof tab?.url === 'string' ? [tab.url] : []));
+    }
+    if (response.ok === true && response.kind === 'page' && typeof response.finalUrl === 'string') {
+      return [response.finalUrl];
+    }
+    if (response.ok === false && response.reason === 'none') return [];
+    return null;
+  } catch {
+    return null;
   }
 }

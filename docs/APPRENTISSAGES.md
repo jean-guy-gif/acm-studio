@@ -1042,6 +1042,11 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
   d'exemple écartés) reste vide sur l'essai : les specs ne paient jamais. Sa preuve est le test SQL,
   les tests des actions sur client factice, et la première recherche de Jean-Guy en production.
   Une tranche de huit specs acquéreur passe les 10 minutes d'un appel : trois ou quatre par tranche.
+- (07/12) Relire les portails — l'extension crée ses onglets en arrière-plan, et `chrome.tabs.query`
+  par adresse ne voit un onglet qu'une fois son adresse reçue (pas son `pendingUrl`) : toute lecture
+  qui suit une ouverture doit attendre les onglets. La première recherche le cachait (Stream Estate
+  laissait le temps) ; un chemin plus rapide qu'elle (relecture, recherche sans Stream Estate) le
+  révèle. Aucune spec ne charge l'extension : un défaut de ce chemin ne se voit qu'en production.
 
 ## La base
 
