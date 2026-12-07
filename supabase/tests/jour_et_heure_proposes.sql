@@ -9,7 +9,8 @@
 --   §4 les refus, sans rien écrire : plus de trois, une passée, au-delà de trois mois ; la forme
 --      (pas un quart d'heure, un doublon, un nul, trop nombreuses) refusée par la base ;
 --   §5 la présentation : l'appel de `main` comme avant ; ses propositions s'ajoutent aux demandes
---      vivantes des biens qu'il veut visiter, jamais à un bien retiré ; terminée, rien ne se réécrit.
+--      vivantes des biens qu'il veut visiter, jamais à un bien retiré ; terminée, rien ne se réécrit ;
+--   §6 la borne de six : trois par le lien et trois pendant la présentation, sur la même demande.
 --
 --   docker exec -i supabase_db_acm-studio psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 < supabase/tests/jour_et_heure_proposes.sql
@@ -87,10 +88,14 @@ select pg_temp.expect('§1 les deux fonctions et le nettoyage fermés au navigat
    or has_function_privilege('authenticated', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
    or has_function_privilege('anon', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
    or has_function_privilege('authenticated', 'public.clean_proposed_moments(timestamptz[])', 'execute')
-   or has_function_privilege('anon', 'public.clean_proposed_moments(timestamptz[])', 'execute'))::text, 'false');
+   or has_function_privilege('anon', 'public.clean_proposed_moments(timestamptz[])', 'execute')
+   or has_function_privilege('authenticated', 'public.proposed_moments_ok(timestamptz[], integer)', 'execute')
+   or has_function_privilege('anon', 'public.proposed_moments_ok(timestamptz[], integer)', 'execute'))::text, 'false');
 select pg_temp.expect('§1 ouvertes au serveur',
   (has_function_privilege('service_role', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
-   and has_function_privilege('service_role', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute'))::text, 'true');
+   and has_function_privilege('service_role', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
+   and has_function_privilege('service_role', 'public.clean_proposed_moments(timestamptz[])', 'execute')
+   and has_function_privilege('service_role', 'public.proposed_moments_ok(timestamptz[], integer)', 'execute'))::text, 'true');
 select pg_temp.expect('§1 les propositions fermées au navigateur, en écriture',
   (has_column_privilege('authenticated', 'public.buyer_selections', 'dossier_proposals', 'UPDATE')
    or has_column_privilege('authenticated', 'public.buyer_selections', 'dossier_proposals', 'INSERT')
@@ -247,5 +252,28 @@ select pg_temp.expect('§5 jamais sur un bien retiré',
   (select proposed_moments::text from public.buyer_visit_requests where id = '1a000000-5555-0000-0000-0000000000e2'), '{}');
 select pg_temp.expect('§5 G sans réponse : aucune demande',
   (select count(*)::text from public.buyer_visit_requests where buyer_selection_item_id = '1a000000-4444-0000-0000-0000000000e3'), '0');
+
+-- §6 la borne de six : trois par le lien, puis trois autres pendant la présentation, sur la même
+-- demande — toutes gardées, sans refus (gardien-sql, 07/12).
+reset role;
+insert into public.buyer_selections (id, agency_id, buyer_id) values
+  ('1a000000-3333-0000-0000-00000000000f', '1a000000-1111-0000-0000-000000000000', '1a000000-2222-0000-0000-000000000000');
+insert into public.buyer_selection_items (id, agency_id, selection_id, position, source, reference, label) values
+  ('1a000000-4444-0000-0000-0000000000f1', '1a000000-1111-0000-0000-000000000000', '1a000000-3333-0000-0000-00000000000f', 1, 'listing', 'https://exemple.invalid/s', 'S');
+select pg_temp.act_as_service();
+select public.submit_buyer_dossier_answers('1a000000-1111-0000-0000-000000000000', '1a000000-3333-0000-0000-00000000000f',
+  '[{"itemId":"1a000000-4444-0000-0000-0000000000f1","answer":"visit"}]'::jsonb, '{}',
+  array[pg_temp.in_days(1), pg_temp.in_days(2), pg_temp.in_days(3)]);
+reset role;
+insert into public.buyer_item_responses (agency_id, buyer_id, selection_item_id, answer, answered_during) values
+  ('1a000000-1111-0000-0000-000000000000', '1a000000-2222-0000-0000-000000000000', '1a000000-4444-0000-0000-0000000000f1', 'visit', 'presentation');
+select pg_temp.act_as_service();
+select pg_temp.expect('§6 trois de plus pendant la présentation : terminée',
+  public.finish_buyer_presentation('1a000000-1111-0000-0000-000000000000', '1a000000-3333-0000-0000-00000000000f',
+    '{"items":[]}'::jsonb, '{}', array[pg_temp.in_days(4), pg_temp.in_days(6), pg_temp.in_days(7)])::text, 'true');
+select pg_temp.expect('§6 les six sur la même demande, triées',
+  (select proposed_moments = array[pg_temp.in_days(1), pg_temp.in_days(2), pg_temp.in_days(3),
+     pg_temp.in_days(4), pg_temp.in_days(6), pg_temp.in_days(7)]
+   from public.buyer_visit_requests where buyer_selection_item_id = '1a000000-4444-0000-0000-0000000000f1')::text, 'true');
 
 rollback;

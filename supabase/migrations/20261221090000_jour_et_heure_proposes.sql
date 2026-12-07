@@ -21,7 +21,16 @@
 -- Compatible avec le code de `main` : deux colonnes vides par défaut, que `main` ne lit ni n'écrit ;
 -- aucune ligne modifiée.
 
-set lock_timeout = '5s';
+set local lock_timeout = '5s';
+
+-- Les deux tables, verrouillées dans l'ordre où les fonctions d'écriture les prennent (les
+-- sélections d'abord, puis les demandes de visite) : un acquéreur qui répond pendant l'application
+-- attend, sans interblocage (gardien-sql, 07/12). Posé dans un bloc : la CLI refuse un `lock table`
+-- au premier niveau (M157).
+do $$
+begin
+  lock table public.buyer_selections, public.buyer_visit_requests in access exclusive mode;
+end $$;
 
 create function public.proposed_moments_ok(p_moments timestamptz[], p_max integer)
 returns boolean
@@ -40,18 +49,22 @@ as $$
 $$;
 comment on function public.proposed_moments_ok(timestamptz[], integer) is
   'Lot K — la forme des jours et heures proposés par l''acquéreur : au plus p_max, aucun nul, aucun doublon, au quart d''heure, après le 01/12/2026.';
-
-alter table public.buyer_visit_requests add column proposed_moments timestamptz[] not null default '{}'
-  constraint buyer_visit_requests_proposed_moments_ok
-    check (public.proposed_moments_ok(proposed_moments, 6));
-comment on column public.buyer_visit_requests.proposed_moments is
-  'Lot K — les jours et heures proposés par l''acquéreur pour cette visite (lien et présentation, sans doublon, triés) ; écrits par submit_buyer_dossier_answers et finish_buyer_presentation seules.';
+-- Fermée au navigateur (comme `jsonb_to_text_array`) ; ouverte au serveur, qui seul écrit ces deux
+-- tables : la contrainte s'exécute avec les droits de celui qui écrit.
+revoke all on function public.proposed_moments_ok(timestamptz[], integer) from public, anon, authenticated;
+grant execute on function public.proposed_moments_ok(timestamptz[], integer) to service_role;
 
 alter table public.buyer_selections add column dossier_proposals timestamptz[] not null default '{}'
   constraint buyer_selections_dossier_proposals_ok
     check (public.proposed_moments_ok(dossier_proposals, 3));
 comment on column public.buyer_selections.dossier_proposals is
   'Lot K — les jours et heures proposés par l''acquéreur sur le lien du dossier ; écrits par submit_buyer_dossier_answers seule.';
+
+alter table public.buyer_visit_requests add column proposed_moments timestamptz[] not null default '{}'
+  constraint buyer_visit_requests_proposed_moments_ok
+    check (public.proposed_moments_ok(proposed_moments, 6));
+comment on column public.buyer_visit_requests.proposed_moments is
+  'Lot K — les jours et heures proposés par l''acquéreur pour cette visite (lien et présentation, sans doublon, triés) ; écrits par submit_buyer_dossier_answers et finish_buyer_presentation seules.';
 
 -- Les propositions reçues, relues par la base : sans doublon, triées, trois au plus, dans le futur
 -- et à trois mois au plus (un jour de marge pour l'heure de Paris).
