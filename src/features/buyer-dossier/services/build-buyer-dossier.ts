@@ -1,4 +1,3 @@
-import { PROPOSAL_MAX } from '@/features/buyer-deck/services/visit-proposals';
 import type {
   AvailabilitySlot,
   BuyerDeck,
@@ -48,7 +47,6 @@ export function buildBuyerDossier(input: {
   answered: boolean;
   answers: ItemResponse[];
   availability: AvailabilitySlot[];
-  proposals?: string[];
   meetingAnswers: ItemResponse[];
   meetingAvailability: AvailabilitySlot[];
   agency: DossierAgency;
@@ -72,8 +70,6 @@ export function buildBuyerDossier(input: {
     answered: input.answered,
     answers: input.answers,
     availability: input.availability,
-    // Lot K (07/12) — relus de la base ; des instants valables, triés, trois au plus.
-    proposals: allowedProposals(input.proposals ?? []),
     meetingAnswers: input.meetingAnswers,
     meetingAvailability: input.meetingAvailability,
     agency: input.agency,
@@ -93,15 +89,4 @@ function allowedAcademiaLinks(
     const url = academiaLivingHereUrl(entry.url);
     return items.has(entry.itemId) && url ? [{ itemId: entry.itemId, url }] : [];
   });
-}
-
-// Lot K (07/12) — les jours et heures proposés sur le lien : des instants valables, triés, sans
-// doublon, trois au plus ; rien d'autre ne sort.
-function allowedProposals(values: readonly unknown[]): string[] {
-  const moments = values
-    .filter(
-      (value): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value)),
-    )
-    .map((value) => new Date(value).toISOString());
-  return [...new Set(moments)].sort().slice(0, PROPOSAL_MAX);
 }

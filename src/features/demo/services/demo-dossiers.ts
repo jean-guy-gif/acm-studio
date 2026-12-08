@@ -1,4 +1,3 @@
-import { proposalMoment } from '@/features/buyer-deck/services/visit-proposals';
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
@@ -1492,9 +1491,6 @@ async function seedJourney(
       requested_during: visit.during,
       requested_at: daysBefore(now, visit.requestedDaysAgo),
       ...(visit.confirmedTomorrow ? { scheduled_at: tomorrowAtTen(now) } : {}),
-      ...(visit.proposedInDays
-        ? { proposed_moments: visit.proposedInDays.map((days) => demoProposal(now, days)) }
-        : {}),
       ...(visited
         ? {
             visited_at: daysBefore(now, visit.visitedDaysAgo!),
@@ -1557,17 +1553,6 @@ async function seedKellerTour(
     })),
   );
   return !visitError;
-}
-
-// Lot K (07/12) — un jour proposé par l'acquéreur : dans N jours, à 18 h à Paris.
-function demoProposal(now: Date, days: number): string {
-  const day = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Paris',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(now.getTime() + days * 86_400_000));
-  return proposalMoment(day, '18:00')!.toISOString();
 }
 
 // Mission 139 — la semaine écoulée des Lambert : six biens écartés pour eux par le conseiller,

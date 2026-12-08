@@ -4,7 +4,6 @@ import { FRENCH_TEXTS } from '@/lib/client-texts/fr';
 import { z } from 'zod';
 
 import { onlyReasons } from '@/features/buyer-deck/services/response-row';
-import { cleanProposals } from '@/features/buyer-deck/services/visit-proposals';
 import { AVAILABILITY_SLOTS, ITEM_ANSWERS, type ItemAnswer } from '@/features/buyer-deck/types';
 import {
   DOSSIER_TOKEN_PATTERN,
@@ -28,7 +27,6 @@ export type SubmitDossierResult =
 // l'acquéreur.
 const FAILURE = FRENCH_TEXTS.buyer.screens.sendFailed;
 const EXPIRED = FRENCH_TEXTS.buyer.screens.expired;
-const PROPOSALS_REFUSED = FRENCH_TEXTS.buyer.screens.proposalsRefused;
 
 const answerSchema = z.object({
   itemId: z.uuid(),
@@ -40,14 +38,11 @@ const answerSchema = z.object({
 // le jeton est relu (forme, condensat, expiration), puis ses réponses et ses créneaux s'écrivent en
 // UNE transaction (`submit_buyer_dossier_answers`) sur la sélection du lien, et elle seule ; une
 // seule réponse par sélection, la base le garantit ; une présentation terminée n'en reçoit plus
-// (décision de Jean-Guy, 25/10). Rien d'autre n'est saisi. Lot K (07/12) — et ses jours et heures
-// proposés, relus ici (`cleanProposals`) puis par la base ; passés à la fonction seulement s'il y
-// en a, pour que l'appel reste celui d'avant sans eux.
+// (décision de Jean-Guy, 25/10). Rien d'autre n'est saisi.
 export async function submitDossierAnswers(
   token: unknown,
   rawAnswers: unknown,
   rawAvailability: unknown,
-  rawProposals: unknown = [],
 ): Promise<SubmitDossierResult> {
   if (typeof token !== 'string' || !DOSSIER_TOKEN_PATTERN.test(token)) {
     return { ok: false, error: FAILURE };
@@ -68,8 +63,6 @@ export async function submitDossierAnswers(
   const availability = AVAILABILITY_SLOTS.filter(
     (slot) => Array.isArray(rawAvailability) && rawAvailability.includes(slot),
   );
-  const proposals = cleanProposals(rawProposals, new Date());
-  if (!proposals.ok) return { ok: false, error: PROPOSALS_REFUSED };
 
   const admin = createServiceRoleClient();
   const { data: link } = await admin
@@ -84,13 +77,9 @@ export async function submitDossierAnswers(
     p_selection_id: link.selection_id,
     p_answers: answers as unknown as Json,
     p_availability: availability,
-    ...(proposals.moments.length > 0 ? { p_proposals: proposals.moments } : {}),
   });
   if (error) {
     const message = error.message ?? '';
-    if (message.includes('too_many_proposals') || message.includes('proposal_out_of_range')) {
-      return { ok: false, error: PROPOSALS_REFUSED };
-    }
     if (message.includes('already_answered')) {
       return { ok: false, error: DOSSIER_ALREADY_ANSWERED, closed: 'answered' };
     }

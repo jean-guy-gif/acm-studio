@@ -22,7 +22,6 @@ export function DossierPublicView({ token, dossier }: { token: string; dossier: 
           answered={dossier.answered}
           initialAnswers={dossier.answers}
           initialAvailability={dossier.availability}
-          initialProposals={dossier.proposals}
           meetingAnswers={dossier.meetingAnswers}
           meetingAvailability={dossier.meetingAvailability}
           agencyName={dossier.agency.name}

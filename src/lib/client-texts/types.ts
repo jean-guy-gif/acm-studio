@@ -250,23 +250,6 @@ export type ClientTexts = {
     closing: string;
     subject: string;
   };
-  // Lot K (07/12) — avant la visite, au vendeur d'un bien de l'agence : les jours et heures qu'un
-  // acquéreur propose, puis ses créneaux ; jamais son nom, son budget ni ses notes (M139).
-  sellerVisitRequest: {
-    line: string;
-    proposals: (list: string) => string;
-    slotsToo: (list: string) => string;
-    slotsOnly: (list: string) => string;
-    slots: Record<
-      'sat_morning' | 'sat_afternoon' | 'sunday' | 'weekday_day' | 'weekday_evening',
-      string
-    >;
-    proposalOn: (moment: string) => string;
-    askSuit: string;
-    askSuitOne: string;
-    askWhen: string;
-    subject: string;
-  };
 };
 
 // Mission 140 B — ce que voit ou reçoit l'acquéreur, dans sa langue : ses messages (proposition,
@@ -407,17 +390,6 @@ export type BuyerTexts = {
     why: string;
     // Le lien sur téléphone et le PDF.
     yourSlots: (slots: string) => string;
-    // Lot K (07/12) — l'acquéreur propose jusqu'à trois jours et heures.
-    proposeTitle: string;
-    proposeHint: string;
-    proposalDay: string;
-    proposalTime: string;
-    addProposal: string;
-    removeProposal: string;
-    proposalIncomplete: string;
-    proposalOutOfRange: string;
-    yourProposals: (moments: string) => string;
-    proposedMoment: (day: string, time: string) => string;
     reasonsSuffix: (reasons: string) => string;
     propertiesForYou: (count: number) => string;
     advisorLabel: string;
@@ -442,8 +414,6 @@ export type BuyerTexts = {
     alreadyAnswered: string;
     expired: string;
     sendFailed: string;
-    // Lot K — un jour et une heure proposés qui ne sont plus possibles.
-    proposalsRefused: string;
     confidential: string;
     criterion: string;
     choicesTitle: string;

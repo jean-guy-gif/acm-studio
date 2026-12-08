@@ -54,20 +54,3 @@ export function parisMidnightOf(day: string): Date {
   const [year, month, date] = day.split('-').map(Number);
   return parisMidnight(year!, month!, date!);
 }
-
-// Mission 142 — le décalage de Paris à un instant donné, en minutes (« Confirmer la visite ») ;
-// Lot K — et le jour et l'heure que propose l'acquéreur.
-export function parisOffsetMinutes(at: Date): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Paris',
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(at);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
-  return Math.round((asUtc - at.getTime()) / 60_000);
-}

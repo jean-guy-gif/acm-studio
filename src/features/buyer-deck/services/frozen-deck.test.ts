@@ -152,33 +152,6 @@ describe('la relecture d’une présentation terminée', () => {
     ).toEqual([]);
   });
 
-  // Lot K (07/12) — ses jours et heures proposés en rendez-vous : des instants valables, triés, trois
-  // au plus ; un déroulé figé avant le lot n'en a aucun.
-  it('ses propositions du rendez-vous se relisent du déroulé figé, triées, trois au plus', () => {
-    const withProposals = {
-      ...frozen,
-      meetingProposals: [
-        '2026-12-12T09:30:00.000Z',
-        'pas une date',
-        '2026-12-10T17:00:00.000Z',
-        42,
-        '2026-12-14T17:00:00.000Z',
-        '2026-12-15T17:00:00.000Z',
-      ],
-    } as unknown as BuyerDeck;
-    expect(
-      deckForReading({
-        presentedAt: '2026-10-25T11:00:00Z',
-        presentedDeck: withProposals,
-        computed,
-      }).meetingProposals,
-    ).toEqual(['2026-12-10T17:00:00.000Z', '2026-12-12T09:30:00.000Z', '2026-12-14T17:00:00.000Z']);
-    expect(
-      deckForReading({ presentedAt: '2026-10-25T11:00:00Z', presentedDeck: frozen, computed })
-        .meetingProposals,
-    ).toEqual([]);
-  });
-
   it('un déroulé stocké de forme inattendue ne vaut rien', () => {
     expect(storedDeck({ words: 'x' })).toBeNull();
     expect(storedDeck([1, 2])).toBeNull();

@@ -79,11 +79,11 @@ select pg_temp.expect('§1 répondre : fermé au navigateur',
   (has_function_privilege('authenticated', 'public.answer_buyer_item(uuid, uuid, text, text[])', 'execute')
    or has_function_privilege('anon', 'public.answer_buyer_item(uuid, uuid, text, text[])', 'execute'))::text, 'false');
 select pg_temp.expect('§1 terminer : fermé au navigateur',
-  (has_function_privilege('authenticated', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
-   or has_function_privilege('anon', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute'))::text, 'false');
+  (has_function_privilege('authenticated', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[])', 'execute')
+   or has_function_privilege('anon', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[])', 'execute'))::text, 'false');
 select pg_temp.expect('§1 ouvert au serveur',
   (has_function_privilege('service_role', 'public.answer_buyer_item(uuid, uuid, text, text[])', 'execute')
-   and has_function_privilege('service_role', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[], timestamptz[])', 'execute'))::text, 'true');
+   and has_function_privilege('service_role', 'public.finish_buyer_presentation(uuid, uuid, jsonb, text[])', 'execute'))::text, 'true');
 
 -- §2
 select pg_temp.act_as_service();

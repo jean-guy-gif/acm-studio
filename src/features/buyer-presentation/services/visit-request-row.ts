@@ -35,11 +35,6 @@ export function toVisitRequest(row: VisitRequestRow): VisitRequest {
     feedback: row.feedback,
     outcome: oneOf<VisitOutcome>(VISIT_OUTCOMES, row.outcome, 'to_plan'),
     availability: AVAILABILITY_SLOTS.filter((slot) => (row.availability ?? []).includes(slot)),
-    // Lot K (07/12) — relus de la base, triés ; une valeur illisible n'est pas lue (M51).
-    proposedMoments: (row.proposed_moments ?? [])
-      .filter((value) => !Number.isNaN(Date.parse(value)))
-      .map((value) => new Date(value).toISOString())
-      .sort(),
     // Mission 139 — relu par liste d'autorisation : une valeur hors liste n'est pas lue (M51).
     report: (VISIT_OPINIONS as readonly string[]).includes(row.opinion ?? '')
       ? {

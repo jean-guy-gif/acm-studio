@@ -11,8 +11,7 @@ Aujourd'hui, l'acquéreur ne donne ses disponibilités que parmi cinq créneaux 
 matin », « En semaine en soirée »…). Avec le lot K, il peut aussi proposer un jour et une heure
 précis (« le jeudi 10 décembre à 18 h »), trois au plus, facultatifs, sur le lien du dossier ou
 pendant la présentation. Ce n'est pas un texte libre (une date et une heure, choisies dans le
-calendrier de l'appareil, l'heure dans une liste au quart d'heure, de 8 h à 20 h 45), mais c'est une
-donnée que la page ne nomme pas.
+calendrier et l'horloge de l'appareil), mais c'est une donnée que la page ne nomme pas.
 
 ## Où
 

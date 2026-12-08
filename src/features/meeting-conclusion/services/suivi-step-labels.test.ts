@@ -156,7 +156,12 @@ describe('« À faire aujourd’hui »', () => {
 
   it('une relance en retard : la fin en orange ; sans date posée, la règle le dit', () => {
     const line = taskLine(task({ dueOn: '2026-11-02', datePosed: false }), lineContext, TODAY);
-    expect(line.detail).toContain('relance prévue le 02/11 (8 jours après le dernier contact), ');
+    // Défaut vu le 07/12 (Jean-Guy) : « relance prévue le 07/12,  · en retard d'un jour » — la virgule
+    // de trop ; la ligne ajoute elle-même « · » avant le retard.
+    expect(line.detail).toMatch(/relance prévue le 02\/11 \(8 jours après le dernier contact\)$/);
+    expect(taskLine(task({ dueOn: '2026-11-04' }), lineContext, TODAY).detail).toMatch(
+      /relance prévue le 04\/11$/,
+    );
     expect(line.late).toBe('en retard de 3 jours');
     expect(taskLine(task({ dueOn: '2026-11-04' }), lineContext, TODAY).late).toBe(
       'en retard d’un jour',

@@ -108,13 +108,3 @@ sources « Planning », « Building permits », « Risks », « Residents ».
   `live.perceived`) : « See the competing properties and their asking prices », « Shall we look at
   the competing properties and their asking prices now? », « Yes, see the prices », « Back to the
   question ». À faire relire par un locuteur natif, avec le reste de l'anglais du Live.
-
-## Lot K — l'acquéreur propose un jour et une heure
-
-- Sur le lien du dossier et dans la présentation (`src/lib/client-texts/en.ts`, `buyer.screens`),
-  textes nouveaux : « Or suggest a day and time », « Optional · up to three suggestions », « Day »,
-  « Time », « + Another suggestion », « Remove this suggestion », « Give both the day and the time,
-  or leave the line empty. », « Choose a time at least an hour ahead, within three months. »,
-  « Your suggestions: … », « Thursday 10 December at 6:00 pm » et le refus « One of the suggested
-  times is no longer possible: choose a day within three months, at least an hour ahead. ». À faire
-  relire par un locuteur natif.
