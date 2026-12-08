@@ -125,3 +125,4 @@ puis tout sur le code final, de 23 h 31 à 0 h 07) : le menu change sous toutes 
 | 07/12 | Suivant d'abord — le bouton plein du lien du dossier et de la présentation après une réponse : le test avant le code, une règle pour les deux, trois specs sur l'essai, la mise en production ; de 22 h 13 à 22 h 35 | Petit | 22 min | 0 | 12 min |
 | 07/12 | Lot K, jusqu'au soir — la maquette, l'architecte, la migration (gardien-sql, base d'essai, code de main rejoué contre elle), K1 et K2 codés, le relecteur deux fois, les specs sur l'essai ; attend la juriste et le « valide » ; de 22 h 40 à 1 h 15 | Sensible | 2 h 35 | 0 | 50 min |
 | 08/12 | K0 et la virgule — le test avant le code, deux specs sur l'essai, la mise en production ; de 7 h 05 à 7 h 35 | Petit | 30 min | 0 | 7 min |
+| 08/12 | Lot K, le « valide » — la CI, la fusion avec `main` et ses barrières, les décisions, la mise en production | Sensible | 20 min | 0 | 5 min |

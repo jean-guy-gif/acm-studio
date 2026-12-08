@@ -1,6 +1,6 @@
 # Lot K — L'acquéreur propose un jour et une heure : les phrases pour `/confidentialite`
 
-Préparées le 07/12, **à valider par la juriste** avant la mise en production du lot K : la page,
+Validées par la juriste et **publiées** avec le code du lot K (Jean-Guy, 08/12). Préparées le 07/12, à valider par la juriste avant la mise en production du lot K : la page,
 validée le 07/11, dit aujourd'hui « ses créneaux de visite parmi une liste ; aucun texte libre »,
 deux fois. Avec le lot K, l'acquéreur peut aussi proposer jusqu'à trois jours et heures de visite.
 Elles se publient avec le code du lot K, le jour de sa mise en production.
