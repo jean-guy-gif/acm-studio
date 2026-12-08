@@ -1679,6 +1679,17 @@ async function expectDemoBuyers(page: Page): Promise<void> {
         previousBox!.y + previousBox!.height,
         `bien ${letter} : la navigation au-dessus de la barre d'envoi`,
       ).toBeLessThanOrEqual(bar!.y);
+      if (letter === 'A') {
+        // Défaut vu le 07/12 (Jean-Guy) : à la largeur d'un ordinateur, « Envoyer ma réponse » était
+        // collé à gauche ; il est centré sous la colonne.
+        await visitor.setViewportSize({ width: 1280, height: 800 });
+        const wide = await visitor.getByTestId('dossier-to-answer').boundingBox();
+        expect(
+          Math.abs(wide!.x + wide!.width / 2 - 640),
+          'le lien à 1280 px : « Envoyer ma réponse » centré',
+        ).toBeLessThanOrEqual(2);
+        await visitor.setViewportSize({ width: 390, height: 844 });
+      }
     }
     await visitor.getByTestId('dossier-to-answer').tap();
     const answerScreen = visitor.getByTestId('dossier-answer');

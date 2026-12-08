@@ -176,7 +176,8 @@ export function taskLine(task: SuiviTask, context: TaskContext, today: string): 
             ? 'dernier contact aujourd’hui'
             : `dernier contact il y a ${plural(context.lastContactDays, 'jour', 'jours')}`;
       const planned = late
-        ? `relance prévue le ${dayLabel(task.dueOn)}${task.datePosed ? '' : ' (8 jours après le dernier contact)'}, `
+        ? // Défaut vu le 07/12 : sans virgule ; la ligne ajoute « · » avant le retard.
+          `relance prévue le ${dayLabel(task.dueOn)}${task.datePosed ? '' : ' (8 jours après le dernier contact)'}`
         : 'relance prévue aujourd’hui';
       return {
         title: `Relancer ${task.sellerName}`,

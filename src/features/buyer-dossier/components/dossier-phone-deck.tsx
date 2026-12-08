@@ -814,14 +814,18 @@ export function DossierPhoneDeck({
           className="fixed inset-x-0 bottom-0 z-10 border-t border-zinc-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
           data-testid="dossier-send-bar"
         >
-          <button
-            type="button"
-            className={`${filled === 'send' ? primaryBtn : navBtn} mx-auto w-full max-w-xl`}
-            onClick={() => go(ANSWER)}
-            data-testid="dossier-to-answer"
-          >
-            {t.send}
-          </button>
+          {/* Défaut vu le 07/12 : un bouton `inline-flex` ignore `mx-auto` ; la colonne centrée
+              est un bloc qui l'entoure, à la largeur d'un ordinateur comme au téléphone. */}
+          <div className="mx-auto w-full max-w-xl">
+            <button
+              type="button"
+              className={`${filled === 'send' ? primaryBtn : navBtn} w-full`}
+              onClick={() => go(ANSWER)}
+              data-testid="dossier-to-answer"
+            >
+              {t.send}
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

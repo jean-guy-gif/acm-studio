@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -390,6 +393,22 @@ describe('la grille et l’écran d’un bien, au même dessin partout', () => {
     expect(itemPage('maybe', true)).not.toContain('data-testid="item-reasons"');
     // En présentation (sans raisons passées), rien ne s'ajoute à l'écran du bien.
     expect(itemPage('no')).not.toContain('data-testid="item-reasons"');
+  });
+
+  // Défaut vu le 07/12 (Jean-Guy) : à la largeur d'un ordinateur, « Envoyer ma réponse » était collé
+  // à gauche — un bouton `inline-flex` ignore `mx-auto`. La colonne centrée est un bloc qui
+  // l'entoure ; le bouton en prend toute la largeur.
+  it('à la largeur d’un ordinateur, la barre « Envoyer ma réponse » est centrée', () => {
+    const source = readFileSync(
+      join(process.cwd(), 'src/features/buyer-dossier/components/dossier-phone-deck.tsx'),
+      'utf8',
+    );
+    const bar = source.slice(
+      source.indexOf('data-testid="dossier-send-bar"'),
+      source.indexOf('data-testid="dossier-to-answer"'),
+    );
+    expect(bar).toContain('<div className="mx-auto w-full max-w-xl">');
+    expect(bar).not.toMatch(/mx-auto w-full max-w-xl`/);
   });
 
   it('sur le lien, « Suivant » et « Précédent » sont discrets', () => {
