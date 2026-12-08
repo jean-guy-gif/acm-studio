@@ -389,19 +389,21 @@ export default function ConfidentialitePage() {
               lien qui s’ouvre sans compte, n’est jamais indexé et expire après 30 jours&#x202f;; le
               conseiller peut le retirer. Sur ce lien, l’acquéreur peut répondre une fois, depuis
               son téléphone&nbsp;: pour chaque bien, le visiter, peut-être ou pas pour lui, avec la
-              raison parmi une liste, et ses créneaux de visite parmi une liste&#x202f;; ACM Studio
-              n’enregistre que ces réponses, datées, pour le conseiller, sans compte ni adresse
-              e-mail&#x202f;; aucun texte libre.
+              raison parmi une liste, ses créneaux de visite parmi une liste et, s’il le souhaite,
+              jusqu’à trois jours et heures de visite qu’il propose&#x202f;; ACM Studio n’enregistre
+              que ces réponses, datées, pour le conseiller, sans compte ni adresse e-mail&#x202f;;
+              aucun texte libre.
             </li>
             <li>
               Les réponses de l’acquéreur&nbsp;: quand le conseiller lui présente sa sélection, il
               note, pour chaque bien, ce que l’acquéreur répond — le visiter, peut-être, pas pour
               lui — et, s’il n’en veut pas, la raison parmi une liste (le quartier, la surface,
               l’extérieur, le parking, le prix, les travaux, les photos, autre), ainsi que ses
-              créneaux de visite parmi une liste&#x202f;; aucun texte libre. Ces réponses sont
-              datées, lues par la seule agence, et servent au conseiller à organiser les visites et
-              à affiner la recherche&nbsp;: quand une même raison revient, la fiche lui propose un
-              changement, qui ne s’applique que s’il l’accepte.
+              créneaux de visite parmi une liste et, s’il le souhaite, jusqu’à trois jours et heures
+              de visite qu’il propose&#x202f;; aucun texte libre. Ces réponses sont datées, lues par
+              la seule agence, et servent au conseiller à organiser les visites et à affiner la
+              recherche&nbsp;: quand une même raison revient, la fiche lui propose un changement,
+              qui ne s’applique que s’il l’accepte.
             </li>
             <li>
               Un journal technique&nbsp;: quand une erreur inattendue survient, ACM Studio

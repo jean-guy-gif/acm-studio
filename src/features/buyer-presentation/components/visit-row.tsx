@@ -25,7 +25,8 @@ import { buyerDateLabel } from '@/features/buyers/services/buyer-criteria';
 import { buyerInSentence } from '@/features/meeting-conclusion/services/suivi-step-labels';
 import { SELECTION_SOURCE_LABELS } from '@/features/ideal-properties/types';
 import { HORS_MANDAT_OUVERT } from '@/features/visit-voucher/services/outside-mandate';
-import { formatEuro, formatRelativeMoment } from '@/lib/format';
+import { formatEuro, formatProposedMoment, formatRelativeMoment } from '@/lib/format';
+import { proposalsAsOf } from '@/features/buyer-deck/services/visit-proposals';
 import { KeepHyphens } from '@/components/ui/keep-hyphens';
 
 // Mission 119 — une visite demandée ou faite. Mission 120 — une visite demandée porte le courrier
@@ -134,6 +135,24 @@ export function VisitRow({
           </span>
         ) : null}
       </p>
+      {/* Lot K (07/12) — ses jours et heures proposés, tels quels, tant que la visite n'est pas
+          confirmée ; une proposition passée reste écrite, en gris. */}
+      {!done && !line.scheduledAt && (line.proposedMoments ?? []).length > 0 ? (
+        <p
+          className="text-sm font-semibold text-[#075985] stage:text-sky-300"
+          data-testid="visit-proposals"
+        >
+          Propose le{' '}
+          {proposalsAsOf(line.proposedMoments ?? []).map(({ at, past }, index) => (
+            <span key={at}>
+              {index > 0 ? ' · le ' : ''}
+              <span className={past ? 'font-normal text-zinc-500' : undefined}>
+                {formatProposedMoment(at)}
+              </span>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {/* Mission 142 — la visite planifiée, en vert. */}
       {!done && line.scheduledAt ? (
         <p className="text-sm font-semibold text-emerald-700" data-testid="visit-scheduled">
@@ -176,6 +195,8 @@ export function VisitRow({
         openMessages={openMessages && line.report?.nextStep != null}
         openDone={openDone && !done}
         stepOnlyOnPhone={stepOnlyOnPhone}
+        proposals={done || line.scheduledAt ? [] : (line.proposedMoments ?? [])}
+        sellerClosed={closedStage != null}
         // Correctif du 13/11 — la suite d'une visite faite se change ; pas une fois l'offre signée
         // (le serveur le refuse aussi).
         changeNext={

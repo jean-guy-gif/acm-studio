@@ -1,5 +1,7 @@
 import type { BuyerLanguage } from '@/features/buyer-messages/languages';
 import { clientTexts, type TextLanguage } from '@/lib/client-texts';
+import { clientProposalMoment } from '@/features/buyer-deck/services/visit-proposals';
+import { AVAILABILITY_SLOTS, type AvailabilitySlot } from '@/features/buyer-deck/types';
 import { GERMAN } from '@/features/buyer-messages/templates/de';
 import { ENGLISH } from '@/features/buyer-messages/templates/en';
 import { FRENCH } from '@/features/buyer-messages/templates/fr';
@@ -124,6 +126,44 @@ export function visitSellerMessage(input: {
       liked.length > 0 ? s.liked(listOf(liked, t.locale)) : '',
       disliked.length > 0 ? s.disliked(listOf(disliked, t.locale)) : '',
       s.closing,
+    ],
+    input.advisorFirstName,
+  );
+}
+
+// Lot K (07/12) — avant la visite, au vendeur d'un bien de l'agence : les jours et heures que
+// l'acquéreur propose (à venir seulement, dans la langue du dossier vendeur), puis ses créneaux ;
+// sans l'un ni l'autre, la question de ses disponibilités. Jamais le nom de l'acquéreur, son budget
+// ni ses notes (M139).
+export function visitRequestSellerMessage(input: {
+  sellerName: string;
+  proposals: readonly string[];
+  availability: readonly AvailabilitySlot[];
+  advisorFirstName: string | null;
+  language?: TextLanguage;
+}): string {
+  const language = input.language ?? 'fr';
+  const t = TEMPLATES[language];
+  const s = clientTexts(language).sellerVisitRequest;
+  const moments = input.proposals.map((iso) => s.proposalOn(clientProposalMoment(iso, language)));
+  const slots = AVAILABILITY_SLOTS.filter((slot) => input.availability.includes(slot)).map(
+    (slot) => s.slots[slot],
+  );
+  const either = (items: string[]) =>
+    new Intl.ListFormat(t.locale, { style: 'long', type: 'disjunction' }).format(items);
+  return signed(
+    [
+      clientTexts(language).sellerVisit.hello(greetingName(input.sellerName)),
+      s.line,
+      moments.length > 0 ? s.proposals(either(moments)) : '',
+      slots.length > 0
+        ? (moments.length > 0 ? s.slotsToo : s.slotsOnly)(listOf(slots, t.locale))
+        : '',
+      moments.length + slots.length > 1
+        ? s.askSuit
+        : moments.length + slots.length === 1
+          ? s.askSuitOne
+          : s.askWhen,
     ],
     input.advisorFirstName,
   );

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FRENCH_TEXTS } from '@/lib/client-texts/fr';
 import { fakeSupabase } from '@/test-fixtures/fake-supabase';
 
 // Mission 122 (partie B) — « Envoyer ma réponse » sur le lien : le jeton relu, une seule
@@ -101,6 +102,68 @@ describe('submitDossierAnswers', () => {
     expect(await submitDossierAnswers(TOKEN, [{ itemId: A, answer: 'visit' }], [])).toEqual({
       ok: false,
       error: 'Ce lien n’est plus valable.',
+    });
+  });
+
+  // Lot K (07/12) — ses jours et heures proposés : relus, triés, passés à la base seulement s'il y
+  // en a ; une proposition refusée n'écrit rien.
+  it('ses jours et heures proposés : relus, triés, passés à la base', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T21:00:00Z'));
+    try {
+      state.queue = [{ data: link }, { data: 1 }];
+      expect(
+        await submitDossierAnswers(
+          TOKEN,
+          [{ itemId: A, answer: 'visit' }],
+          ['sunday'],
+          [
+            { day: '2026-12-12', time: '10:30' },
+            { day: '2026-12-10', time: '18:00' },
+          ],
+        ),
+      ).toEqual({ ok: true, answered: 1 });
+      expect(rpcArgs().p_proposals).toEqual([
+        '2026-12-10T17:00:00.000Z',
+        '2026-12-12T09:30:00.000Z',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('une proposition passée ou à moitié remplie : refusée, rien n’atteint la base', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T21:00:00Z'));
+    try {
+      const refused = FRENCH_TEXTS.buyer.screens.proposalsRefused;
+      expect(
+        await submitDossierAnswers(
+          TOKEN,
+          [{ itemId: A, answer: 'visit' }],
+          [],
+          [{ day: '2026-12-07', time: '20:45' }],
+        ),
+      ).toEqual({ ok: false, error: refused });
+      expect(
+        await submitDossierAnswers(
+          TOKEN,
+          [{ itemId: A, answer: 'visit' }],
+          [],
+          [{ day: '2026-12-10', time: '' }],
+        ),
+      ).toEqual({ ok: false, error: refused });
+      expect(service.calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('un refus de la base sur les propositions : le même message', async () => {
+    state.queue = [{ data: link }, { error: { message: 'proposal_out_of_range' } }];
+    expect(await submitDossierAnswers(TOKEN, [{ itemId: A, answer: 'visit' }], [])).toEqual({
+      ok: false,
+      error: FRENCH_TEXTS.buyer.screens.proposalsRefused,
     });
   });
 });

@@ -585,3 +585,21 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
   quand la relecture des critères (`prepareAction`) ou le classement échouent ; côté acquéreur, une
   lecture dont toutes les pages ont échoué dit « 0 bien lu sur les portails », une lecture sans
   onglet n'en dit rien : les deux « rien lu » ne se disent pas pareil.
+- 07/12 · Lot K · Notés, sans les corriger :
+  - dans la présentation en anglais, le refus d'un jour proposé (à moins d'une heure, ou au-delà de
+    trois mois) s'affiche en français, l'écran montrant l'erreur telle quelle ; un refus venu de la
+    base y donne le message général, quand le lien le traduit (relecteur, 07/12) ; seulement à la
+    limite d'une heure ;
+  - le PDF du dossier acquéreur (« Mes choix », à cocher au stylo) ne propose pas de jour ni d'heure
+    (question 4 du lot K, réponse par défaut).
+- 08/12 · Vu en jouant la spec `demo` à 0 h 20 (lot K) · La démo date la relance des
+  Lambert-Duval par le jour UTC (`dayIn`, `toISOString().slice(0, 10)`, `demo-dossiers.ts`) : préparée
+  entre minuit et 1 h (2 h l'été) à Paris, la relance se lit « prévue le 07/12 · en retard d'un jour »
+  au lieu de « prévue aujourd'hui ». Sans lien avec le lot K ; la spec se joue après 1 h.
+- 08/12 · Relecteur (lot K) · Toute relance en retard, sur une vraie agence aussi, s'écrit dans
+  « Aujourd'hui » « relance prévue le 07/12,  · en retard d'un jour » : `suivi-step-labels.ts`
+  termine le détail par « , » et `today-task.tsx` ajoute « · ». Un correctif Petit à part, à
+  proposer à Jean-Guy.
+- 08/12 · Relecteur (lot K) · Une visite déjà confirmée : « Proposer une visite au vendeur » redit
+  encore ses propositions et demande « Ces horaires vous conviennent-ils ? », quand le jour est déjà
+  fixé (Visites, elle, ne les montre plus).

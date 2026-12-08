@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { link, socleBtnOutline } from '@/components/ui/styles';
-import { VisitMessagesPanel } from '@/features/buyer-messages/components/visit-messages-panel';
+import {
+  VisitMessagesPanel,
+  VisitSellerRequestPanel,
+} from '@/features/buyer-messages/components/visit-messages-panel';
 import type { VisitNextStep as ReportNextStep } from '@/features/buyer-messages/templates/types';
 import { VisitDoneForm } from '@/features/buyer-presentation/components/visit-done-form';
 import { VisitNextStepForm } from '@/features/buyer-presentation/components/visit-next-step-form';
@@ -21,7 +24,7 @@ const PILL: Record<'done' | 'now' | 'later', string> = {
   later: 'bg-zinc-100 text-zinc-500 stage:bg-white/5 stage:text-white/50',
 };
 
-type Opened = 'confirm' | 'done' | 'messages' | 'change' | null;
+type Opened = 'confirm' | 'done' | 'messages' | 'change' | 'seller' | null;
 
 // Mission 146 (partie B, I10, planche B1) — sur une visite : son chemin en pastilles (vert fait,
 // bleu maintenant, gris à venir, M143), UNE prochaine étape en contour (Visites n'a aucun bouton
@@ -40,6 +43,8 @@ export function VisitActions({
   openDone = false,
   stepOnlyOnPhone = false,
   changeNext = null,
+  proposals = [],
+  sellerClosed = false,
 }: {
   visitId: string;
   buyerId: string;
@@ -57,6 +62,10 @@ export function VisitActions({
   stepOnlyOnPhone?: boolean;
   // Correctif du 13/11 — une visite faite : sa suite se change (l'acquéreur a changé d'avis).
   changeNext?: { current: ReportNextStep | null; offerAllowed: boolean } | null;
+  // Lot K (07/12) — les jours et heures qu'il a proposés : « Confirmer la visite » les reprend.
+  proposals?: readonly string[];
+  // Lot K — un mandat sous compromis, vendu ou terminé (lot F) : pas de visite à proposer au vendeur.
+  sellerClosed?: boolean;
 }) {
   const [opened, setOpened] = useState<Opened>(
     openMessages ? 'messages' : openDone ? 'done' : null,
@@ -287,18 +296,23 @@ export function VisitActions({
             Changer la suite
           </button>
         ) : null}
-        {next.links.proposeToSeller && projectId ? (
-          <Link
-            href={`/builder/${projectId}`}
+        {/* Lot K (07/12) — un message prêt pour le vendeur, avec ses propositions ; son dossier
+            reste à un toucher, dans le panneau. */}
+        {next.links.proposeToSeller && projectId && !sellerClosed ? (
+          <button
+            type="button"
             className={linkButton}
+            aria-expanded={opened === 'seller'}
+            onClick={() => toggle('seller')}
             data-testid="visit-seller-action"
           >
             Proposer une visite au vendeur
-          </Link>
+          </button>
         ) : null}
       </div>
 
-      {opened === 'confirm' ? <VisitConfirmForm visitId={visitId} /> : null}
+      {opened === 'confirm' ? <VisitConfirmForm visitId={visitId} proposals={proposals} /> : null}
+      {opened === 'seller' ? <VisitSellerRequestPanel requestId={visitId} /> : null}
       {opened === 'done' ? (
         <VisitDoneForm requestId={visitId} onCancel={() => setOpened(null)} />
       ) : null}

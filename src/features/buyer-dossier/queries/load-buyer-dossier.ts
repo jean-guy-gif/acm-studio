@@ -154,6 +154,8 @@ export async function loadBuyerDossier(
     answered: fromLink.length > 0,
     answers,
     availability,
+    // Lot K (07/12) — ses jours et heures proposés sur le lien, et eux seuls.
+    proposals: selectionRow.dossier_proposals ?? [],
     meetingAnswers,
     meetingAvailability,
     agency: {
