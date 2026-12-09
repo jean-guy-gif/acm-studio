@@ -122,6 +122,23 @@ describe('la règle des annonces disparues (mission 127)', () => {
     expect(goneListingConclusion(301, 1000000)).toEqual({ kind: 'withdrawn' });
   });
 
+  // Lot « Point marché » (Jean-Guy, 09/12) — la borne haute ne dépasse jamais le dernier prix
+  // affiché ; à 0 % de négociation, c'est ce prix tel quel. La borne basse reste au millier.
+  it('la borne haute ne dépasse jamais le dernier prix affiché', () => {
+    expect(goneListingConclusion(50, 129900)).toMatchObject({
+      estimatedMin: 123000,
+      estimatedMax: 129900,
+    });
+    for (const price of [129900, 99500, 1699000, 250499, 15500]) {
+      for (const days of [10, 150, 250]) {
+        const conclusion = goneListingConclusion(days, price);
+        if (conclusion.kind !== 'probable_sale') continue;
+        expect(conclusion.estimatedMax).toBeLessThanOrEqual(price);
+        expect(conclusion.estimatedMin).toBeLessThanOrEqual(conclusion.estimatedMax);
+      }
+    }
+  });
+
   it('le prix de vente estimé est une fourchette au millier, jamais un chiffre seul', () => {
     const conclusion = goneListingConclusion(150, 1699000);
     expect(conclusion).toMatchObject({ estimatedMin: 1529000, estimatedMax: 1614000 });
@@ -561,6 +578,62 @@ describe('le document Point marché', () => {
     expect(
       frenchLeaks(html, ['Mr and Mrs Bernard', 'Vence', 'Agence Test', 'Camille Martin']),
     ).toEqual([]);
+  });
+
+  // Lot « Point marché » (Jean-Guy, 09/12) — 129 900 € retiré après 63 jours (0 à 5 %) : jamais
+  // 130 000 €, au-dessus du prix affiché, ni sur l'écran du Suivi ni dans le document du vendeur.
+  it('le prix de vente estimé ne dépasse jamais le prix affiché, à l’écran et dans le document, en français et en anglais', () => {
+    const base = input();
+    const summary = buildMarketUpdateSummary({
+      ...base,
+      competitors: base.competitors.map((item) =>
+        item.id === ids[1]
+          ? { ...item, price: 129900, meeting_price: 129900, listing_published_at: '2026-09-01' }
+          : item,
+      ),
+    });
+    const gone = summary.competitors.find((item) => item.id === ids[1])!;
+    expect(gone.conclusion).toMatchObject({ estimatedMin: 123000, estimatedMax: 129900 });
+    expect(plain(competitorFactLine(gone, MADE_AT.toISOString()))).toContain(
+      'négociation estimée de 0 à 5 % (123 000 € à 129 900 €)',
+    );
+    const render = (language: 'fr' | 'en') =>
+      plain(
+        renderToStaticMarkup(
+          createElement(MarketUpdateDocument, {
+            document: {
+              language,
+              updateId: UPDATE,
+              madeAt: MADE_AT.toISOString(),
+              sellerName: '',
+              propertyLabel: null,
+              subjectLabel: 'Votre bien',
+              commune: null,
+              coverPhotoUrl: null,
+              summary,
+              competitors: [],
+              agency: {
+                name: 'Agence Test',
+                logoUrl: null,
+                postalAddress: null,
+                professionalCard: null,
+                professionalCardIssuer: null,
+                financialGuarantee: null,
+                advisorName: null,
+                advisorPhone: null,
+                advisorEmail: null,
+                advisorPhotoUrl: null,
+                advisorQr: null,
+              },
+              brandDeclarations: '',
+            },
+          }),
+        ),
+      );
+    expect(render('fr')).toContain('Prix de vente estimé : entre 123 000 € et 129 900 €');
+    expect(render('fr')).not.toContain('130 000');
+    expect(render('en')).toContain('Estimated sale price: between €123,000 and €129,900');
+    expect(render('en')).not.toContain('130,000');
   });
 
   it('le message d’envoi suit la langue ; en français il ne change pas', () => {

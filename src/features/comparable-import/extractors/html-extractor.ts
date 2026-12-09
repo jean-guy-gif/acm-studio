@@ -35,7 +35,12 @@ export function extractHtml(html: string): PartialListingData {
 
   // Conservative: only accept a price explicitly tied to a "prix" label, never
   // the first monetary fragment in the page.
-  const priceText = firstMatch(html, /prix\D{0,40}?([\d][\d\s.,]{0,14})(?:€|eur\b)/i);
+  // Lot « Point marché » (09/12) — jamais un montant par mois (« 30€/mois », « 2 452 € par
+  // mois ») : un abonnement, un loyer ou une mensualité n'est jamais le prix de vente du bien.
+  const priceText = firstMatch(
+    html,
+    /prix\D{0,40}?([\d][\d\s.,]{0,14})(?:€|eur\b)(?!\s*(?:\/|par|per)\s*(?:mois|month))/i,
+  );
   const price = normalizePrice(priceText);
   if (price != null) {
     result.price = price;

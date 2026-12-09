@@ -27,6 +27,7 @@ import { extractListingPublishedAt } from '@/features/comparable-import/utils/ex
 import { extractVisibleDescription } from '@/features/comparable-import/utils/extract-visible-description';
 import { extractVisibleFeatures } from '@/features/comparable-import/utils/extract-visible-features';
 import { mainAdvertRegion } from '@/features/comparable-import/utils/main-advert-region';
+import { withoutInjectedWidgets } from '@/features/comparable-import/utils/without-injected-widgets';
 import type { ListingMandate } from '@/features/competitor-mandate/types';
 
 export type ExtractedParts = {
@@ -63,7 +64,10 @@ export type ExtractedParts = {
 // Runs the domain-specific extractor (if any) plus the generic ones. The portal
 // extractor has the highest priority in the merge. originalUrl is the URL the
 // advisor pasted (used e.g. for SeLoger location, before any canonical redirect).
-export function extractListingData(html: string, originalUrl: string): ExtractedParts {
+export function extractListingData(pageHtml: string, originalUrl: string): ExtractedParts {
+  // Lot « Point marché » (09/12) — ce qu'une autre extension a injecté dans la page n'est pas
+  // l'annonce : il est retiré avant toute lecture (`without-injected-widgets`).
+  const html = withoutInjectedWidgets(pageHtml);
   let hostname = '';
   try {
     hostname = new URL(originalUrl).hostname;

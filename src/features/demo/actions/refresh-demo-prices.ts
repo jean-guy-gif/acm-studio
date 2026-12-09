@@ -48,7 +48,7 @@ export async function refreshDemoPrices(projectId: string): Promise<PriceCheckOu
 
   const { data: competitors } = await supabase
     .from('comparables')
-    .select('id, price, listing_url, listing_gone_at')
+    .select('id, price, listing_url, listing_gone_at, fields_to_verify')
     .eq('project_id', projectId)
     .eq('agency_id', profile.agency_id)
     .eq('is_selected', true)
