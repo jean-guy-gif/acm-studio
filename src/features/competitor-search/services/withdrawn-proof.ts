@@ -26,11 +26,16 @@ const WITHDRAWN_MENTIONS = [
   'bien a ete vendu',
 ];
 
-// Une liste par portail. Les cinq portails que l'extension relit partagent aujourd'hui les mêmes
-// formules ; aucune page retirée n'a pu être capturée par portail (M47) : une formule propre à un
-// portail s'ajoute ICI quand « page sans données » monte sur ce portail dans `/erreurs`.
+// Lot « Point marché » (Jean-Guy, 09/12) — la page « Annonce supprimée » de SeLoger écrit « Cette
+// annonce a déjà été supprimée » (relevée le 09/12 sur trois annonces de vrais dossiers) : le
+// « déjà » au milieu échappait à « annonce a été supprimée ».
+const SELOGER_MENTIONS = [...WITHDRAWN_MENTIONS, 'annonce a deja ete supprimee'];
+
+// Une liste par portail. Les portails que l'extension relit partagent les mêmes formules ; une
+// formule propre à un portail s'ajoute ICI quand sa page retirée a été relevée (M47), ou quand
+// « page sans données » monte sur ce portail dans `/erreurs`.
 const PORTAL_MENTIONS: Record<string, readonly string[]> = {
-  'seloger.com': WITHDRAWN_MENTIONS,
+  'seloger.com': SELOGER_MENTIONS,
   'bienici.com': WITHDRAWN_MENTIONS,
   'green-acres.fr': WITHDRAWN_MENTIONS,
   'lefigaro.fr': WITHDRAWN_MENTIONS,
