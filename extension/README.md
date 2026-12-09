@@ -50,6 +50,7 @@ de Google.
 ## Origines ACM Studio autorisées
 
 - `https://acm-studio-henna.vercel.app` (travail)
+- `https://acm.myacademia.ai` (production, le nom de domaine d'ACM Studio, depuis la version 1.0.1)
 - `https://acm-studio-essai.vercel.app` (essai, branche `essai`)
 - `http://localhost:3000` (développement)
 
