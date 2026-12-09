@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ACM Studio — Accès annonces",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lit, à la demande du conseiller, les annonces immobilières des portails pour ACM Studio. Ne stocke rien, n'envoie rien ailleurs.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -25,6 +25,7 @@
   "externally_connectable": {
     "matches": [
       "https://acm-studio-henna.vercel.app/*",
+      "https://acm.myacademia.ai/*",
       "https://acm-studio-essai.vercel.app/*",
       "http://localhost:3000/*"
     ]
@@ -33,6 +34,7 @@
     {
       "matches": [
         "https://acm-studio-henna.vercel.app/*",
+        "https://acm.myacademia.ai/*",
         "https://acm-studio-essai.vercel.app/*",
         "http://localhost:3000/*"
       ],
