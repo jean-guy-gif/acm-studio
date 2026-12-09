@@ -2,12 +2,14 @@ import 'server-only';
 
 import { monthStart, nextMonth } from '@/features/pilotage/services/months';
 import type { PilotageCount, PilotageRead } from '@/features/pilotage/types';
+import { reportServerError } from '@/lib/app-errors/report-server-error';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 // Lot L — À APPELER APRÈS `requireOperator` : le seul fichier du pilotage qui parle à la base, par
 // la clé de service, et seulement aux deux fonctions qui comptent (`pilotage_counted_agencies`,
 // `pilotage_counts`) — jamais une table : « des compteurs seulement » (Jean-Guy, 09/12), garanti
-// par un test de garde. Une lecture en échec rend null : jamais « rien à compter » (M98).
+// par un test de garde. Une lecture en échec va au journal (M100) et rend null : jamais « rien à
+// compter » (M98).
 export async function getPilotage(
   fromMonth: string,
   toMonth: string,
@@ -20,7 +22,10 @@ export async function getPilotage(
       p_to: monthStart(nextMonth(toMonth)),
     }),
   ]);
-  if (agencies.error || counts.error || !agencies.data || !counts.data) return null;
+  if (agencies.error || counts.error || !agencies.data || !counts.data) {
+    await reportServerError('pilotage', agencies.error ?? counts.error ?? 'lecture vide');
+    return null;
+  }
   // Les types générés disent toutes ces colonnes non nulles ; la base rend pourtant une agence
   // nulle (le total), une valeur nulle (sous le seuil) et des plafonds nuls (non posés).
   return {

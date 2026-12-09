@@ -2,20 +2,19 @@ import { expect, test } from './test';
 
 import { expectOneFilled, login, openAccountMenu } from './support';
 
-// Lot L — « Pilotage », pour les opérateurs seuls. Un compte qui n'est pas opérateur ne voit ni la
-// page (introuvable), ni l'export (404), ni l'entrée du menu. Quand le compte des tests est
-// opérateur sur l'essai (`ACM_OPERATOR_EMAILS` de la branche `essai`, geste de Jean-Guy, et
-// `E2E_OPERATOR=1` dans `.env.e2e.local`), la spec joue la vue de l'opérateur : sur la base d'essai,
-// aucune agence ne compte (la démonstration et les tests ne comptent jamais), la page ne montre donc
-// que des totaux à zéro ; la preuve des chiffres est le test SQL (`supabase/tests/pilotage.sql`).
+// Lot L — « Pilotage », pour les opérateurs seuls. Le compte des tests, qui n'est pas opérateur, ne
+// voit ni la page (introuvable), ni l'export (404), ni l'entrée du menu. La vue de l'opérateur se
+// joue avec un compte à part, opérateur sur l'essai seulement (`E2E_OPERATOR_EMAIL` et
+// `E2E_OPERATOR_PASSWORD` dans `.env.e2e.local`, son adresse dans `ACM_OPERATOR_EMAILS` de la branche
+// `essai`) : jamais le compte des tests partagé, qu'un opérateur ouvrirait à la lecture des notes
+// par l'IA (payante) et à d'autres écrans (relecteur, 09/12). Sur la base d'essai, aucune agence ne
+// compte (la démonstration et les tests ne comptent jamais) : la page n'y montre que des totaux à
+// zéro ; la preuve des chiffres est le test SQL (`supabase/tests/pilotage.sql`).
 
-const operator = process.env.E2E_OPERATOR === '1';
+const operatorEmail = process.env.E2E_OPERATOR_EMAIL;
+const operatorPassword = process.env.E2E_OPERATOR_PASSWORD;
 
 test('un compte qui n’est pas opérateur ne voit pas le pilotage', async ({ page }) => {
-  test.skip(
-    operator,
-    'Le compte des tests est opérateur sur l’essai : la vue de l’opérateur se joue.',
-  );
   await page.setViewportSize({ width: 1280, height: 900 });
   await login(page);
 
@@ -33,9 +32,12 @@ test('un compte qui n’est pas opérateur ne voit pas le pilotage', async ({ pa
 });
 
 test('un opérateur lit des compteurs, par mois, et les exporte', async ({ page }) => {
-  test.skip(!operator, 'Le compte des tests n’est pas opérateur sur l’essai (E2E_OPERATOR).');
+  test.skip(
+    !operatorEmail || !operatorPassword,
+    'Pas de compte opérateur pour l’essai (E2E_OPERATOR_EMAIL, E2E_OPERATOR_PASSWORD).',
+  );
   await page.setViewportSize({ width: 1280, height: 900 });
-  await login(page);
+  await login(page, { email: operatorEmail!, password: operatorPassword! });
 
   const menu = await openAccountMenu(page);
   await menu.getByRole('menuitem', { name: /^Pilotage/ }).click();
@@ -52,9 +54,12 @@ test('un opérateur lit des compteurs, par mois, et les exporte', async ({ page 
   await expectOneFilled(page, 'Pilotage');
 
   // Le mois d'avant, par la flèche : l'adresse le porte.
+  const shown = await page.getByTestId('pilotage-month').inputValue();
   await page.getByRole('link', { name: 'Mois précédent' }).click();
   await expect(page).toHaveURL(/\/pilotage\?mois=\d{4}-\d{2}$/);
-  await expect(page.getByTestId('pilotage-month')).not.toHaveValue('');
+  const previous = new URL(page.url()).searchParams.get('mois');
+  expect(previous! < shown).toBe(true);
+  await expect(page.getByTestId('pilotage-month')).toHaveValue(previous!);
   await expect(page.getByTestId('pilotage-vendeur')).toBeVisible();
 
   const exported = await page.request.get('/pilotage/export');

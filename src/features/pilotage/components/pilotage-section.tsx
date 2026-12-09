@@ -32,7 +32,7 @@ export function PilotageSection({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th scope="col" className="sticky left-0 bg-white px-0 py-1.5 stage:bg-zinc-950">
+                <th scope="col" className="sticky left-0 bg-white px-0 py-1.5 stage:bg-[#122331]">
                   <span className="sr-only">Compteur</span>
                 </th>
                 {columns.map((column, index) => (
@@ -57,7 +57,7 @@ export function PilotageSection({
                 >
                   <th
                     scope="row"
-                    className={`sticky left-0 min-w-52 bg-white py-2 pr-3 text-left font-semibold text-zinc-800 stage:bg-zinc-950 stage:text-white ${
+                    className={`sticky left-0 min-w-52 bg-white py-2 pr-3 text-left font-semibold text-zinc-800 stage:bg-[#122331] stage:text-white ${
                       row.sub ? 'pl-4 font-medium text-zinc-600 stage:text-white/70' : 'pl-0'
                     }`}
                   >

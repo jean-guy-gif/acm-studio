@@ -603,3 +603,9 @@ balayage se note ici, il ne se corrige pas. Les idées de produit restent dans `
 - 08/12 · Relecteur (lot K) · Une visite déjà confirmée : « Proposer une visite au vendeur » redit
   encore ses propositions et demande « Ces horaires vous conviennent-ils ? », quand le jour est déjà
   fixé (Visites, elle, ne les montre plus).
+
+- 09/12 · Lot L · Le pilotage relit tout dans l'état d'aujourd'hui : archiver un dossier ou une fiche, ou changer une issue, change aussi les mois passés ; un CSV ne se rejoue donc pas à l'identique (gardien-sql). Figer un mois clos demanderait une table et une tâche de nuit.
+- 09/12 · Lot L · La prospection du pilotage dédoublonne par l'adresse de l'annonce, sans la fusion par adresse confirmée de la Prospection (M98) ni `listingIdentityKey`, et compte aussi les concurrents écartés ou d'un mandat clos : ses chiffres peuvent dépasser les tuiles de Prospection (gardien-sql).
+- 09/12 · Lot L · Le coût de recherche du pilotage compte les réservations en cours (`reserved`), comme le budget, et écrit « une annonce = un centime » dans la migration au lieu de `CENTS_PER_ADVERT` ; le coût d'IA du total s'arrondit une fois sur la somme (un centime d'écart possible par agence).
+- 09/12 · Lot L · `pilotage_counts` refuse plus de cinq ans : l'export « tous les mois » depuis août 2026 cessera de marcher en août 2031. Excel en français peut lire la colonne « Mois » (« 2026-12 ») comme une date. Une agence renommée « TEST AUTOMATIQUE… » par son manager sort du pilotage.
+
