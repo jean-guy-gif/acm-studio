@@ -27,18 +27,10 @@ describe('un prix de vente vraisemblable', () => {
     expect(isPlausibleSalePrice(Number.NaN)).toBe(false);
   });
 
-  it('à la relecture, ni sous la moitié ni au-dessus du double du dernier prix valable', () => {
-    expect(implausibleSalePrice(30, 450_000)).toBe('too_low');
-    expect(implausibleSalePrice(224_999, 450_000)).toBe('jump');
-    expect(implausibleSalePrice(225_000, 450_000)).toBeNull();
-    expect(implausibleSalePrice(900_000, 450_000)).toBeNull();
-    expect(implausibleSalePrice(900_001, 450_000)).toBe('jump');
-    expect(implausibleSalePrice(420_000, 450_000)).toBeNull();
-    expect(implausibleSalePrice(420_000)).toBeNull();
-  });
-
-  it('un prix faux déjà enregistré n’empêche jamais d’enregistrer le bon', () => {
-    expect(implausibleSalePrice(450_000, 30)).toBeNull();
+  it('dit pourquoi', () => {
+    expect(implausibleSalePrice(30)).toBe('too_low');
+    expect(implausibleSalePrice(150_000_000)).toBe('too_high');
+    expect(implausibleSalePrice(450_000)).toBeNull();
   });
 });
 

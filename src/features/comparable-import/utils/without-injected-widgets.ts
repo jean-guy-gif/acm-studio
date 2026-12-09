@@ -8,19 +8,14 @@
 // Chrome de Jean-Guy, Castorus installé). Ce que le portail n'a pas écrit lui-même ne se lit
 // jamais : le bloc injecté est retiré avant toute lecture. Pur.
 
-// Le conteneur d'injection entier (son composant est son dernier enfant), puis, à défaut, le
-// composant seul.
-const CASTORUS_INJECTION =
-  /<div\b[^>]*\bid=["']castorus-injection-[^"']*["'][^>]*>[\s\S]*?<\/castorus-webcomponent>\s*<\/div>/gi;
-const CASTORUS_COMPONENT = /<castorus-webcomponent\b[\s\S]*?<\/castorus-webcomponent>/gi;
-const CASTORUS_EMPTY_COMPONENT = /<castorus-webcomponent\b[^>]*>/gi;
+// Le composant seul, qui porte les données : son conteneur, laissé vide, ne dit rien. Jamais au-delà
+// de la balise fermante du composant, pour ne rien emporter de la page.
+const CASTORUS_COMPONENT = /<castorus-webcomponent\b[^>]*>[\s\S]*?<\/castorus-webcomponent>/gi;
+const CASTORUS_UNCLOSED_COMPONENT = /<castorus-webcomponent\b[^>]*>/gi;
 
 export function withoutInjectedWidgets(html: string): string {
-  if (!/castorus-/i.test(html)) {
+  if (!/castorus-webcomponent/i.test(html)) {
     return html;
   }
-  return html
-    .replace(CASTORUS_INJECTION, '')
-    .replace(CASTORUS_COMPONENT, '')
-    .replace(CASTORUS_EMPTY_COMPONENT, '');
+  return html.replace(CASTORUS_COMPONENT, '').replace(CASTORUS_UNCLOSED_COMPONENT, '');
 }

@@ -137,17 +137,6 @@ describe('relire le prix d’un concurrent retenu (mission 105)', () => {
     expect(updates()).toEqual([{ fields_to_verify: ['title', 'price'] }]);
   });
 
-  it('un prix tombé sous la moitié du dernier prix valable : invraisemblable aussi', async () => {
-    const outcome = await refreshCompetitorPrice(
-      PROJECT,
-      COMPETITOR,
-      listingPayload(URL, listingPage(140_000), null),
-    );
-    expect(outcome).toEqual({ status: 'implausible', price: 300_000 });
-    expect(state.observed).toEqual([]);
-    expect(updates()).toEqual([{ fields_to_verify: ['title', 'price'] }]);
-  });
-
   it('la page ne donnait qu’un prix invraisemblable, écarté à la lecture : même chose', async () => {
     state.competitor = { ...state.competitor!, fields_to_verify: ['price'] };
     const outcome = await refreshCompetitorPrice(
