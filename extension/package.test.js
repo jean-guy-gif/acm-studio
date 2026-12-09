@@ -37,8 +37,8 @@ describe('paquet de l’extension', () => {
     for (const icon of Object.values(manifest.icons)) expect(names).toContain(icon);
   });
 
-  it('déclare la version 1.0.0 et les quatre icônes', () => {
-    expect(manifest.version).toBe('1.0.0');
+  it('déclare la version 1.0.1 et les quatre icônes', () => {
+    expect(manifest.version).toBe('1.0.1');
     expect(Object.keys(manifest.icons)).toEqual(ICON_SIZES.map(String));
   });
 
