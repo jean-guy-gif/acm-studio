@@ -127,3 +127,4 @@ puis tout sur le code final, de 23 h 31 à 0 h 07) : le menu change sous toutes 
 | 08/12 | K0 et la virgule — le test avant le code, deux specs sur l'essai, la mise en production ; de 7 h 05 à 7 h 35 | Petit | 30 min | 0 | 7 min |
 | 08/12 | Lot K, le « valide » — la CI, la fusion avec `main` et ses barrières, les décisions, la mise en production | Sensible | 20 min | 0 | 5 min |
 | 09/12 | Lot L, Pilotage — la maquette, l'architecte, la migration (le gardien-sql deux fois, la base d'essai), la page et l'export, le relecteur (un bloquant levé), deux specs sur l'essai, de 8 h 40 à 9 h 30 ; la migration de Jean-Guy, puis le recomptage et la mise en production à midi | Sensible | 3 h 20 | 2 h 20 | 8 min |
+| 09/12 | Lot L3, les quatre taux du pilotage — le test avant le code, le code, la spec sur l'essai, la mise en production ; de 12 h à 12 h 30 | Petit | 30 min | 5 min | 1 min |
