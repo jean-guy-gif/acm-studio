@@ -221,6 +221,8 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
       const menu = await openAccountMenu(page);
       await expect(menu.getByRole('menuitem', { name: /^Ma démo/ })).toBeVisible();
       await expect(menu.getByRole('menuitem', { name: /^Erreurs/ })).toHaveCount(0);
+      // Lot L — « Pilotage » non plus.
+      await expect(menu.getByRole('menuitem', { name: /^Pilotage/ })).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
     });

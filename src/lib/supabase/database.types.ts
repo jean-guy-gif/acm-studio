@@ -4265,6 +4265,26 @@ export type Database = {
         Args: { p_comparable_id: string; p_direction: string };
         Returns: undefined;
       };
+      pilotage_counted_agencies: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          agency_id: string;
+          agency_name: string;
+          ai_cap_cents: number;
+          search_cap_cents: number;
+        }[];
+      };
+      pilotage_counts: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          agency_id: string;
+          indicator: string;
+          month: string;
+          sample: number;
+          section: string;
+          value: number;
+        }[];
+      };
       proposed_moments_ok: { Args: { p_max: number; p_moments: string[] }; Returns: boolean };
       purge_old_app_errors: { Args: Record<PropertyKey, never>; Returns: number };
       purge_stale_buyer_prospect_addresses: { Args: Record<PropertyKey, never>; Returns: number };

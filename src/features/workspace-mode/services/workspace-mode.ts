@@ -111,6 +111,12 @@ export function accountMenuFor({
       until: item.from,
     })),
     ...(demo ? [{ href: '/ma-demo', label: 'Ma démo' }] : []),
-    ...(operator ? [{ href: '/erreurs', label: 'Erreurs' }] : []),
+    // Lot L — le pilotage, pour les opérateurs seuls, à côté des erreurs.
+    ...(operator
+      ? [
+          { href: '/pilotage', label: 'Pilotage' },
+          { href: '/erreurs', label: 'Erreurs' },
+        ]
+      : []),
   ];
 }
