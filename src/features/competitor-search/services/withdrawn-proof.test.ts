@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { provesWithdrawn } from '@/features/competitor-search/services/withdrawn-proof';
+import { extractListingData } from '@/features/comparable-import/services/extract-listing-data';
+import { normalizeListingData } from '@/features/comparable-import/services/normalize-listing-data';
+import {
+  emptyPageCode,
+  provesWithdrawn,
+} from '@/features/competitor-search/services/withdrawn-proof';
 
 const page = (body: string, title = 'SeLoger') =>
   `<html><head><title>${title}</title><style>.a{color:red}</style></head><body>${body}<script>var annonce = "Cette annonce n'est plus disponible";</script></body></html>`;
@@ -57,5 +65,35 @@ describe('provesWithdrawn — « Annonce retirée » seulement sur une preuve (m
 
   it('ne lit ni les scripts ni les styles : seulement ce que la page affiche', () => {
     expect(provesWithdrawn(page('<p>Chargement…</p>'), 'www.seloger.com')).toBe(false);
+  });
+});
+
+// Lot « Point marché » (Jean-Guy, 09/12) — la page « Annonce supprimée » de SeLoger, relevée le 09/12
+// sur trois annonces de vrais dossiers, écrit « Cette annonce a déjà été supprimée » : un retrait.
+describe('la page « Annonce supprimée » de SeLoger', () => {
+  const FIXTURES = join(process.cwd(), 'src/features/comparable-import/extractors/__fixtures__');
+  const real = readFileSync(join(FIXTURES, 'seloger-annonce-supprimee.html'), 'utf8');
+  const URL =
+    'https://www.seloger.com/annonce/achat/provence-alpes-cote-d-azur/alpes-maritimes-06/cagnes-sur-mer-06800/26YP2FGW5U1H';
+
+  it('prouve le retrait, sur la page réelle', () => {
+    expect(real).toContain('Cette annonce a déjà été supprimée');
+    expect(provesWithdrawn(real, 'www.seloger.com')).toBe(true);
+    expect(emptyPageCode(real, 'www.seloger.com')).toBe('listing_withdrawn');
+  });
+
+  it('sans prix ni donnée à lire : la relecture la dit retirée, jamais un prix', () => {
+    const { data } = normalizeListingData(extractListingData(real, URL), URL, 'SeLoger');
+    expect(data.price).toBeNull();
+  });
+
+  it('avec le bloc de Castorus (les lectures des 23/11, 25/11, 02/12) : retirée aussi', () => {
+    const withCastorus = readFileSync(
+      join(FIXTURES, 'seloger-sans-prix-avec-castorus.html'),
+      'utf8',
+    );
+    const { data } = normalizeListingData(extractListingData(withCastorus, URL), URL, 'SeLoger');
+    expect(data.price).toBeNull();
+    expect(emptyPageCode(withCastorus, 'www.seloger.com')).toBe('listing_withdrawn');
   });
 });
