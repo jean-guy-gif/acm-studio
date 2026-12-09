@@ -111,7 +111,7 @@ describe('la feuille du compte', () => {
   const labels = (demo: boolean, operator: boolean) =>
     accountMenuFor({ demo, operator }).map((link) => link.label);
 
-  it('Mon profil, Administration ; Ma démo à la démo ; Erreurs à un opérateur', () => {
+  it('Mon profil, Administration ; Ma démo à la démo ; Pilotage et Erreurs à un opérateur', () => {
     expect(labels(false, false)).toEqual(['Mon profil', 'Administration', 'Prospection', 'Aide']);
     expect(labels(true, false)).toEqual([
       'Mon profil',
@@ -125,6 +125,7 @@ describe('la feuille du compte', () => {
       'Administration',
       'Prospection',
       'Aide',
+      'Pilotage',
       'Erreurs',
     ]);
   });
