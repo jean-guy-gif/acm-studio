@@ -65,7 +65,7 @@ export async function mainText(page: Page): Promise<string> {
 // L'URL d'essai est protégée par Vercel (Deployment Protection). Le secret « Protection
 // Bypass for Automation » (facultatif, E2E_VERCEL_BYPASS) se présente une fois : Vercel
 // pose alors un cookie qui couvre toute la suite de la session du navigateur.
-function loginPath(): string {
+export function loginPath(): string {
   const bypass = process.env.E2E_VERCEL_BYPASS;
   if (!bypass) return '/login';
   const query = new URLSearchParams({
