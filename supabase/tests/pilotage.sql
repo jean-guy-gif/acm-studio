@@ -4,7 +4,8 @@
 --   §2 ne comptent jamais : l'agence de démonstration, l'agence des tests, les dossiers d'exemple,
 --      les dossiers archivés, les fiches archivées ou de démonstration ;
 --   §3 vendeur : chaque fait à son mois de Paris (le minuit de Paris n'est pas celui d'UTC), les
---      comptes, la part d'exclusifs, les médianes, les moyennes, le seuil de 3, le total ;
+--      comptes, la part d'exclusifs, les médianes, les moyennes, le seuil de 3, le total (masqué
+--      quand une agence est sous le seuil) ;
 --   §4 acquéreur : les biens envoyés une fois par fiche et par mois (M135), les réponses, les
 --      visites, le délai jusqu'à la première visite ; les documents et les offres du mois en cours
 --      (la base date elle-même un document signé) ;
@@ -12,7 +13,7 @@
 --   §6 prospection : un bien une fois, concurrent de deux mandats ou démarché pour un acquéreur ;
 --   §7 plateforme : les comptes et les comptes actifs (connexion ou session), les coûts, les
 --      plafonds ;
---   §8 une période hors bornes est refusée.
+--   §8 une période hors bornes est refusée : des mois entiers seulement, cinq ans au plus.
 --
 --   docker exec -i supabase_db_acm-studio psql -U postgres -d postgres \
 --     -v ON_ERROR_STOP=1 < supabase/tests/pilotage.sql
@@ -194,12 +195,15 @@ select pg_temp.expect('3 mandats signés A', 'vendeur', 'mandats_signes', 'f1aaa
 select pg_temp.expect('3 mandats signés au total', 'vendeur', 'mandats_signes', null, '2025-03-01', '2025-04-01', 4);
 select pg_temp.expect('3 part d''exclusifs A', 'vendeur', 'part_exclusifs', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 66.67, 3);
 select pg_temp.expect('3 part d''exclusifs B, sous le seuil', 'vendeur', 'part_exclusifs', 'f1bbbbbb-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', null, 1);
-select pg_temp.expect('3 part d''exclusifs au total', 'vendeur', 'part_exclusifs', null, '2025-03-01', '2025-04-01', 75, 4);
+-- B est sous le seuil : le total ne se montre pas (sinon 4 × 75 − 3 × 66,67 rendrait B).
+select pg_temp.expect('3 part d''exclusifs au total, masquée avec B', 'vendeur', 'part_exclusifs', null, '2025-03-01', '2025-04-01', null, 4);
 select pg_temp.expect('3 prix au départ A (médiane de 4)', 'vendeur', 'prix_depart', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 450000, 4);
-select pg_temp.expect('3 prix au départ au total (la médiane, pas une somme)', 'vendeur', 'prix_depart', null, '2025-03-01', '2025-04-01', 500000, 5);
+select pg_temp.expect('3 prix au départ au total, masqué avec B', 'vendeur', 'prix_depart', null, '2025-03-01', '2025-04-01', null, 5);
 select pg_temp.expect('3 prix après le marché A, sous le seuil', 'vendeur', 'prix_apres_marche', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', null, 2);
 select pg_temp.expect('3 prix du mandat A', 'vendeur', 'prix_mandat', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 470000, 3);
-select pg_temp.expect('3 prix du mandat au total', 'vendeur', 'prix_mandat', null, '2025-03-01', '2025-04-01', 535000, 4);
+select pg_temp.expect('3 prix du mandat au total, masqué avec B', 'vendeur', 'prix_mandat', null, '2025-03-01', '2025-04-01', null, 4);
+-- B n'a pas d'analyse du conseiller : le total se lit, celui de A seul.
+select pg_temp.expect('3 face au conseiller au total, B sans fait', 'vendeur', 'ecart_conseiller', null, '2025-03-01', '2025-04-01', 2.36, 3);
 select pg_temp.expect('3 prix de vente A, sous le seuil', 'vendeur', 'prix_vente', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', null, 1);
 select pg_temp.expect('3 du départ au mandat A', 'vendeur', 'depart_au_mandat', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', -2.83, 3);
 select pg_temp.expect('3 face au conseiller A', 'vendeur', 'ecart_conseiller', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 2.36, 3);
@@ -309,8 +313,10 @@ begin
   perform pg_temp.expect('4 offres acceptées A', 'acquereur', 'offres_acceptees', v_a, v_from, v_to, 2);
 end $$;
 
--- §5 — les raisons de refus : le prix deux fois sur les réponses et une fois après la visite.
-select pg_temp.expect('5 refus : le prix', 'refus', 'price', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 3);
+-- §5 — les raisons de refus : le prix une fois sur les réponses (deux moments, un bien) et une fois
+-- après la visite.
+-- Le même « Pas pour moi · le prix » en présentation puis par le lien : une fois.
+select pg_temp.expect('5 refus : le prix', 'refus', 'price', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 2);
 select pg_temp.expect('5 refus : la surface', 'refus', 'surface', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 1);
 select pg_temp.expect('5 refus : la luminosité', 'refus', 'light', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', 1);
 select pg_temp.expect('5 refus : une raison que personne n''a donnée', 'refus', 'parking', 'f1aaaaaa-0000-0000-0000-000000000000', '2025-03-01', '2025-04-01', null);
@@ -377,6 +383,24 @@ begin
     return;
   end;
   raise exception 'FAIL 8: une période de plus de cinq ans est acceptée';
+end $$;
+do $$
+begin
+  begin
+    perform * from public.pilotage_counts('2025-03-10', '2025-04-01');
+  exception when raise_exception then
+    return;
+  end;
+  raise exception 'FAIL 8: une période qui ne commence pas le 1er du mois est acceptée';
+end $$;
+do $$
+begin
+  begin
+    perform * from public.pilotage_counts('2025-03-01', '2025-03-11');
+  exception when raise_exception then
+    return;
+  end;
+  raise exception 'FAIL 8: une période qui ne finit pas le 1er du mois est acceptée';
 end $$;
 do $$
 begin

@@ -18,8 +18,10 @@
 --
 --      Quatre sortes de valeur : `count` (une somme), `median`, `mean`, `share` (une part, en %).
 --      `sample` dit sur combien de faits la valeur est calculée. Sous trois faits, une médiane, une
---      moyenne ou une part n'est pas rendue (`value` nulle), total compris : elle désignerait un
---      dossier (réponse par défaut de la question 1 du lot L). Les comptes sont toujours rendus.
+--      moyenne ou une part n'est pas rendue (`value` nulle) : elle désignerait un dossier (réponse
+--      par défaut de la question 1 du lot L). Le total non plus, quand une agence est sous le
+--      seuil : le total moins les autres agences la rendrait. Les comptes sont toujours rendus.
+--      Des mois entiers seulement (une fenêtre d'un jour daterait chaque fait).
 --
 -- Les deux fonctions sont `security definer` (elles lisent toutes les agences, et `auth.users` /
 -- `auth.sessions` pour les comptes actifs), sans chemin de recherche (`search_path = ''`, chaque nom
@@ -75,8 +77,11 @@ declare
   v_from timestamptz;
   v_to timestamptz;
 begin
-  if p_from is null or p_to is null or p_to <= p_from or p_to > p_from + interval '5 years' then
-    raise exception 'pilotage_counts : une période d''un jour à cinq ans';
+  -- Des mois entiers seulement : une fenêtre d'un jour daterait chaque fait, et deux fenêtres qui
+  -- se recouvrent rendraient la valeur d'un seul dossier sous le seuil (gardien-sql, 09/12).
+  if p_from is null or p_to is null or p_to <= p_from or p_to > p_from + interval '5 years'
+     or extract(day from p_from) <> 1 or extract(day from p_to) <> 1 then
+    raise exception 'pilotage_counts : des mois entiers, du premier du mois au premier du mois, cinq ans au plus';
   end if;
   v_from := p_from::timestamp at time zone 'Europe/Paris';
   v_to := p_to::timestamp at time zone 'Europe/Paris';
@@ -298,14 +303,16 @@ begin
       ) f
      where f.first_visit >= f.created_at
     union all
-    -- 3 · Raisons de refus : les « Pas pour moi » de l'acquéreur (présentation, lien, M122) et,
-    -- après une visite « Pas pour moi », ce qui l'a gêné (M139). Un bien écarté par le conseiller
-    -- n'est pas un refus de l'acquéreur.
-    select 'refus', reason, 'count', b.agency_id, r.answered_at, 1
+    -- 3 · Raisons de refus : les « Pas pour moi » de l'acquéreur (présentation, lien, M122), une
+    -- raison une fois par fiche, par bien et par mois, et, après une visite « Pas pour moi », ce
+    -- qui l'a gêné (M139). Un bien écarté par le conseiller n'est pas un refus de l'acquéreur.
+    select 'refus', reason, 'count', b.agency_id, min(r.answered_at), 1
       from public.buyer_item_responses r
       join real_buyers b on b.id = r.buyer_id
      cross join lateral unnest(r.reasons) as reason
      where r.answer = 'no'
+     group by b.agency_id, r.buyer_id, r.selection_item_id, reason,
+              date_trunc('month', r.answered_at at time zone 'Europe/Paris')
     union all
     select 'refus', reason, 'count', b.agency_id, v.visited_at, 1
       from public.buyer_visit_requests v
@@ -396,17 +403,31 @@ begin
              when 'mean' then avg(g.v)
              when 'share' then avg(g.v) * 100
            end as value,
-           count(g.v)::integer as sample
+           count(g.v)::integer as sample,
+           grouping(g.agency_id) = 1 as is_total
       from in_period g
      group by grouping sets (
        (g.section, g.indicator, g.kind, g.agency_id, g.month),
        (g.section, g.indicator, g.kind, g.month)
      )
+  ),
+  -- Une agence sous le seuil pour un indicateur et un mois masque aussi le total : sinon, le total
+  -- moins les autres agences rendrait sa valeur (gardien-sql, 09/12).
+  guarded as (
+    select r.*,
+           bool_or(not r.is_total and r.sample < 3)
+             over (partition by r.section, r.indicator, r.month) as one_agency_below
+      from grouped r
   )
   select r.section, r.indicator, r.agency_id, r.month,
-         case when r.kind <> 'count' and r.sample < 3 then null else r.value end,
+         case
+           when r.kind = 'count' then r.value
+           when r.sample < 3 then null
+           when r.is_total and r.one_agency_below then null
+           else r.value
+         end,
          r.sample
-    from grouped r
+    from guarded r
    order by r.month, r.section, r.indicator, r.agency_id nulls first;
 end;
 $$;
