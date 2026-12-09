@@ -1053,6 +1053,20 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - 09/12 · Lot L · Faire du compte des tests partagé un opérateur l'ouvrirait aussi à la lecture des
   notes par l'IA (payante) et à d'autres écrans : des specs de la nuit tomberaient (relecteur). Une
   vue d'opérateur se joue avec son propre compte, opérateur sur l'essai seulement.
+- 09/12 · Lot Point marché · L'extension lit la page telle que Chrome l'affiche CHEZ LE
+  CONSEILLER : les blocs qu'y injectent ses autres extensions en font partie. Castorus (historique
+  des prix) met son abonnement, « 30€/mois », dans chaque annonce ; le lecteur générique « prix … € »
+  l'a pris quand le portail ne donnait aucun prix. Un prix absurde en base se cherche d'abord dans la
+  page vue dans le Chrome du conseiller, pas seulement dans les pages du dépôt.
+- 09/12 · Lot Point marché · L'outil du navigateur refuse de rendre le HTML brut d'une page
+  (« Cookie/query string data », données encodées) : une fixture ne sort pas du Chrome de Jean-Guy
+  par lui. Ce qu'il rend : du JSON structuré et les attributs courts — le bloc de Castorus en est
+  sorti à l'octet (empreinte comparée). Le reste s'assemble de pièces réelles, et se dit tel quel.
+- 09/12 · Lot Point marché · Reproduire un défaut avec le code de `main` sans toucher la branche :
+  un worktree détaché dans le dossier temporaire, `node_modules` en lien, la fixture copiée, un
+  test d'une ligne ; puis le worktree retiré (lien d'abord, `git worktree remove --force`).
+- 09/12 · Lot Point marché · `getByText('2/2')` d'une galerie trouvait aussi « 05/12/2026 » (le
+  texte contient « 2/2 ») : un compteur de photos se cherche avec `{ exact: true }`.
 
 ## La base
 
