@@ -150,6 +150,14 @@ export const REFUSAL_LABELS: Record<string, string> = {
   other: 'Autre',
 };
 export const REFUSAL_KEYS = Object.keys(REFUSAL_LABELS);
+// Les raisons qui ne viennent que d'un côté le disent.
+export const REFUSAL_HELP: Record<string, string | undefined> = {
+  light: 'après la visite',
+  overlooked: 'après la visite',
+  noise: 'après la visite',
+  pool: 'après la visite',
+  photos: 'sur le lien ou en présentation',
+};
 
 // Ce que rend la base pour la plateforme ; la page en tire le coût, le coût par mandat et la
 // part du forfait.

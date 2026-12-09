@@ -62,6 +62,31 @@ describe('le pilotage ne lit que des compteurs', () => {
     }
   });
 
+  // Une liste d'autorisation des imports : une requête d'une autre feature (qui lirait une table)
+  // n'entre pas par un import.
+  it('le pilotage n’importe que ce qui ne lit rien', () => {
+    const allowed = [
+      /^@\/features\/pilotage\//,
+      /^@\/features\/operations\/services\/require-operator$/,
+      /^@\/features\/search-budget\/services\/budget$/,
+      /^@\/features\/expert-mode\/services\/comparison-csv$/,
+      /^@\/lib\/format$/,
+      /^@\/lib\/app-errors\/report-server-error$/,
+      /^@\/lib\/supabase\/service-role$/,
+      /^@\/components\/ui\/styles$/,
+      /^next\/(link|navigation)$/,
+      /^server-only$/,
+    ];
+    for (const file of files) {
+      for (const match of file.text.matchAll(/(?:from|import)\s+'([^']+)'/g)) {
+        expect(
+          allowed.some((rule) => rule.test(match[1])),
+          `${file.path} importe ${match[1]}`,
+        ).toBe(true);
+      }
+    }
+  });
+
   it('un seul fichier tient la clé de service', () => {
     const holders = files
       .filter((file) => /createServiceRoleClient|service-role/.test(file.text))

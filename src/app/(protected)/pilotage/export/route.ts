@@ -19,7 +19,8 @@ export async function GET(): Promise<Response> {
     return new Response('Les compteurs n’ont pas pu être lus\u00a0: réessayez.', { status: 503 });
   }
   const csv = buildPilotageCsv({ ...read, months, currentMonth });
-  const day = now.toISOString().slice(0, 10);
+  // Le jour de Paris (entre minuit et 1 h ou 2 h, UTC dirait la veille).
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(now);
   return new Response(csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

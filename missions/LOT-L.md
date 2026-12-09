@@ -59,9 +59,17 @@ Découpage :
 3. Les comptes actifs : l'état du jour seulement (la base ne garde pas l'historique des connexions),
    donc sur le mois en cours seulement. Défaut : oui ; un historique demanderait une table et une
    tâche de nuit.
-4. L'e2e de la vue opérateur : aucun compte de test n'est opérateur. Défaut : Jean-Guy ajoute, pour la
-   seule branche `essai` dans Vercel, `ACM_OPERATOR_EMAILS` avec son adresse et celle du compte des
-   tests ; la production ne change pas. Sans cela, l'e2e ne prouve que la page introuvable.
+4. L'e2e de la vue opérateur : aucun compte de test n'est opérateur, et le compte des tests partagé
+   ne doit pas le devenir (un opérateur ouvre la lecture des notes par l'IA, payante, et d'autres
+   écrans : des specs de la nuit tomberaient ; relecteur, 09/12). Défaut : un compte à part, sur la
+   base d'essai seulement, dans l'agence des tests, créé par le chef (son mot de passe dans
+   `.env.e2e.local`, jamais ailleurs) ; Jean-Guy ajoute son adresse à `ACM_OPERATOR_EMAILS` pour la
+   seule branche `essai` dans Vercel (avec la sienne) ; la production ne change pas. Sans cela, l'e2e
+   ne prouve que la page introuvable, et Jean-Guy voit la vue opérateur en production.
+5. Le total caché (gardien-sql, 09/12) : quand une agence a 1 ou 2 faits pour un prix, un écart, une
+   part ou un délai, le total de ce chiffre est caché aussi — sinon le total moins les autres agences
+   rendrait le chiffre de cette agence, donc d'un dossier. Écart à la maquette, qui montrait le total.
+   Défaut : caché ; avec une petite agence, les prix du total disparaîtront souvent.
 
 Tranché par le chef : « prix du conseiller » = l'analyse de valeur figée à la conclusion (M116) ;
 « prix du mandat » = le prix à la signature ; l'agence des tests reconnue à son nom (« TEST

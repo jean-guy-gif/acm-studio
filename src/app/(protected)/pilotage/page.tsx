@@ -85,8 +85,9 @@ function PilotageTables({
         />
       ))}
       <p className="text-xs text-zinc-500 stage:text-white/50">
-        «&nbsp;{BELOW_THRESHOLD}&nbsp;»&nbsp;: moins de trois dossiers dans le mois, le prix,
-        l’écart, la part ou le délai n’est pas montré, pour qu’il ne désigne pas un dossier.
+        «&nbsp;{BELOW_THRESHOLD}&nbsp;»&nbsp;: moins de trois faits dans le mois pour une agence, le
+        prix, l’écart, la part ou le délai n’est pas montré, pour qu’il ne désigne pas un dossier ni
+        une fiche&#x202f;; le total ne l’est pas non plus, sinon il la trahirait.
         «&nbsp;—&nbsp;»&nbsp;: rien à compter.
       </p>
     </>

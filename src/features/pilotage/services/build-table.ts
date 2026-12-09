@@ -1,8 +1,8 @@
 import {
-  BUYER_INDICATORS,
   COUNTED_SECTIONS,
   DEFAULT_SEARCH_CAP_CENTS,
   REFUSAL_KEYS,
+  REFUSAL_HELP,
   REFUSAL_LABELS,
   type PilotageFormat,
 } from '@/features/pilotage/services/indicators';
@@ -173,6 +173,7 @@ export function buildPilotageTable(input: {
       (reason) => ({
         key: reason,
         label: REFUSAL_LABELS[reason],
+        help: REFUSAL_HELP[reason],
         cells: columns.map((agencyId) => cellOf(at('refus', reason, agencyId, month), 'count')),
       }),
     ),
@@ -234,11 +235,3 @@ export function buildPilotageTable(input: {
     sections: [countedSections[0], countedSections[1], refusal, countedSections[2], platform],
   };
 }
-
-// Pour les tests et la garde : les clés de compteurs que la page lit dans la base.
-export const READ_KEYS = {
-  vendeur: COUNTED_SECTIONS[0].indicators.map((indicator) => indicator.key),
-  acquereur: BUYER_INDICATORS.indicators.map((indicator) => indicator.key),
-  prospection: COUNTED_SECTIONS[2].indicators.map((indicator) => indicator.key),
-  refus: REFUSAL_KEYS,
-};
