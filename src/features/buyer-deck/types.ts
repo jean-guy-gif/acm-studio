@@ -163,6 +163,9 @@ export type BuyerDeck = {
   // Les créneaux donnés en rendez-vous, rangés dans le déroulé figé à « Terminer » (décision de
   // Jean-Guy, 25/10) ; vide avant, et pour une présentation terminée sans eux.
   meetingAvailability: AvailabilitySlot[];
+  // Lot K (07/12) — les jours et heures qu'il a proposés en rendez-vous (instants ISO, triés, trois
+  // au plus), rangés dans le déroulé figé à « Terminer » ; absents d'un déroulé figé avant le lot.
+  meetingProposals?: string[];
 };
 
 export const PITCH_MAX = 140;

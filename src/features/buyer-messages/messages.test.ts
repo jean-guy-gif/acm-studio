@@ -15,6 +15,7 @@ import {
   propertyKind,
   visitBuyerMessage,
   visitSellerMessage,
+  visitRequestSellerMessage,
   weeklyReportMessage,
   type VisitReport,
 } from '@/features/buyer-messages/messages';
@@ -459,5 +460,71 @@ describe('la langue des messages, côté client', () => {
       ].join('\n'),
     );
     expect(message).not.toMatch(/Keller|offer|budget|Bonjour|visite/i);
+  });
+});
+
+// Lot K (07/12) — avant la visite, au vendeur : les jours et heures qu'il propose, puis ses créneaux.
+describe('visitRequestSellerMessage — proposer une visite au vendeur', () => {
+  it('ses propositions, puis ses créneaux, et la question ; jamais son nom', () => {
+    const message = visitRequestSellerMessage({
+      sellerName: 'M. et Mme Lopez',
+      proposals: ['2026-12-10T17:00:00.000Z', '2026-12-12T09:30:00.000Z'],
+      availability: ['weekday_evening', 'sat_morning'],
+      advisorFirstName: 'Claire',
+    });
+    expect(message).toBe(
+      [
+        'Bonjour M. et Mme Lopez,',
+        'Un acquéreur souhaite visiter votre bien.',
+        'Il propose le jeudi 10 décembre à 18 h ou le samedi 12 décembre à 10 h 30.',
+        'Il est aussi disponible le samedi matin et en semaine en soirée.',
+        'Ces horaires vous conviennent-ils\u202f?',
+        'Claire',
+      ].join('\n'),
+    );
+  });
+
+  it('ses créneaux seuls ; rien du tout : la question de ses disponibilités', () => {
+    expect(
+      visitRequestSellerMessage({
+        sellerName: 'M. et Mme Lopez',
+        proposals: [],
+        availability: ['sunday'],
+        advisorFirstName: null,
+      }),
+    ).toContain('Il est disponible le dimanche.');
+    expect(
+      visitRequestSellerMessage({
+        sellerName: 'M. et Mme Lopez',
+        proposals: [],
+        availability: [],
+        advisorFirstName: null,
+      }),
+    ).toContain('Quand seriez-vous disponible pour une visite\u202f?');
+  });
+
+  it('une seule proposition : la question au singulier', () => {
+    expect(
+      visitRequestSellerMessage({
+        sellerName: 'M. et Mme Lopez',
+        proposals: ['2026-12-10T17:00:00.000Z'],
+        availability: [],
+        advisorFirstName: null,
+      }),
+    ).toContain('Ce moment vous convient-il\u202f?');
+  });
+
+  it('dans la langue du dossier vendeur', () => {
+    const message = visitRequestSellerMessage({
+      sellerName: 'Mr and Mrs Bernard',
+      proposals: ['2026-12-10T17:00:00.000Z'],
+      availability: ['sunday'],
+      advisorFirstName: 'Claire',
+      language: 'en',
+    });
+    expect(message).toContain('A buyer would like to view your property.');
+    expect(message).toContain('They suggest Thursday 10 December at 6:00 pm.');
+    expect(message).toContain('They are also available on Sunday.');
+    expect(message).toContain('Would any of these times suit you?');
   });
 });

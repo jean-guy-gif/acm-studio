@@ -73,13 +73,13 @@ end $$;
 
 -- §1
 select pg_temp.expect('§1 fermée au navigateur',
-  (has_function_privilege('authenticated', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[])', 'execute')
-   or has_function_privilege('anon', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[])', 'execute'))::text, 'false');
+  (has_function_privilege('authenticated', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')
+   or has_function_privilege('anon', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[], timestamptz[])', 'execute'))::text, 'false');
 select pg_temp.expect('§1 les créneaux du lien fermés au navigateur, en écriture',
   (has_column_privilege('authenticated', 'public.buyer_selections', 'dossier_availability', 'UPDATE')
    or has_column_privilege('authenticated', 'public.buyer_selections', 'dossier_availability', 'INSERT'))::text, 'false');
 select pg_temp.expect('§1 ouverte au serveur',
-  has_function_privilege('service_role', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[])', 'execute')::text, 'true');
+  has_function_privilege('service_role', 'public.submit_buyer_dossier_answers(uuid, uuid, jsonb, text[], timestamptz[])', 'execute')::text, 'true');
 
 -- §3 (refus d'abord, rien ne doit être écrit)
 select pg_temp.act_as_service();

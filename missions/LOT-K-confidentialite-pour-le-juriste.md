@@ -1,6 +1,6 @@
 # Lot K — L'acquéreur propose un jour et une heure : les phrases pour `/confidentialite`
 
-Préparées le 07/12, **à valider par la juriste** avant la mise en production du lot K : la page,
+Validées par la juriste et **publiées** avec le code du lot K (Jean-Guy, 08/12). Préparées le 07/12, à valider par la juriste avant la mise en production du lot K : la page,
 validée le 07/11, dit aujourd'hui « ses créneaux de visite parmi une liste ; aucun texte libre »,
 deux fois. Avec le lot K, l'acquéreur peut aussi proposer jusqu'à trois jours et heures de visite.
 Elles se publient avec le code du lot K, le jour de sa mise en production.
@@ -11,7 +11,8 @@ Aujourd'hui, l'acquéreur ne donne ses disponibilités que parmi cinq créneaux 
 matin », « En semaine en soirée »…). Avec le lot K, il peut aussi proposer un jour et une heure
 précis (« le jeudi 10 décembre à 18 h »), trois au plus, facultatifs, sur le lien du dossier ou
 pendant la présentation. Ce n'est pas un texte libre (une date et une heure, choisies dans le
-calendrier et l'horloge de l'appareil), mais c'est une donnée que la page ne nomme pas.
+calendrier de l'appareil, l'heure dans une liste au quart d'heure, de 8 h à 20 h 45), mais c'est une
+donnée que la page ne nomme pas.
 
 ## Où
 

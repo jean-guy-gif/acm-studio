@@ -29,7 +29,13 @@ const USAGE_AMOUNT = /Cents\b|\bbilled\b|\badverts\b|PER_ADVERT|millicents/i;
 const NOT_SHOWN = new Set(['className', 'd', 'href', 'viewBox', 'data-testid']);
 
 // Réservé à l'opérateur : il voit les coûts et règle les plafonds.
-const OPERATOR_ONLY = [/^app\/\(protected\)\/erreurs\//, /^features\/operations\//];
+const OPERATOR_ONLY = [
+  /^app\/\(protected\)\/erreurs\//,
+  /^features\/operations\//,
+  // Lot L — le pilotage, pour les opérateurs seuls (404 pour tout autre compte).
+  /^app\/\(protected\)\/pilotage\//,
+  /^features\/pilotage\//,
+];
 // Hors des écrans du conseiller, avec la raison.
 const NOT_ADVISOR_SCREENS = [
   // Textes validés par la juriste : on n'y touche pas (ils parlent du budget de l'agence, des

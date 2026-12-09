@@ -216,8 +216,9 @@ describe('la feuille ouverte du compte', () => {
       }),
     );
 
-  it('un opérateur : « Erreurs », avec la pastille à côté', () => {
+  it('un opérateur : « Pilotage », puis « Erreurs », avec la pastille à côté', () => {
     const html = entries(true, { count: 2, label: '2 erreurs depuis hier' });
+    expect(links(html)).toContain('/pilotage');
     expect(links(html)).toContain('/erreurs');
     expect(html).toMatch(
       /href="\/erreurs"[^>]*>.*Erreurs.*data-testid="account-errors-label"[^>]*>2 erreurs depuis hier</,
@@ -230,9 +231,10 @@ describe('la feuille ouverte du compte', () => {
     expect(html).not.toContain('account-errors-label');
   });
 
-  it('un conseiller : ni « Erreurs », ni pastille', () => {
+  it('un conseiller : ni « Pilotage », ni « Erreurs », ni pastille', () => {
     const html = entries(false, null);
     expect(links(html)).toEqual(['/profil', '/admin', '/prospection', '/bienvenue']);
+    expect(html).not.toContain('Pilotage');
     expect(html).not.toContain('Erreurs');
     expect(html).not.toContain('account-errors-label');
     for (const label of ['Sombre', 'Déconnexion']) expect(html).toContain(label);

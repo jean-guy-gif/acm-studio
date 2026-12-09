@@ -1,4 +1,5 @@
 import type { TextLanguage } from '@/lib/client-texts';
+import { parisOffsetMinutes } from '@/lib/paris-time';
 
 // Mission 142 — le jour et l'heure de « Confirmer la visite », saisis à Paris : relus, jamais dans
 // le passé ni à plus d'un an ; dits dans la langue de l'acquéreur. Service pur.
@@ -14,22 +15,6 @@ export type VisitMoment =
 
 const LOCALES: Record<TextLanguage, string> = { fr: 'fr-FR', en: 'en-GB' };
 const YEAR_MS = 366 * 86_400_000;
-
-// Le décalage de Paris à un instant donné, en minutes.
-function parisOffsetMinutes(at: Date): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Paris',
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(at);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
-  return Math.round((asUtc - at.getTime()) / 60_000);
-}
 
 export function visitMoment(rawDay: unknown, rawTime: unknown, now: Date): VisitMoment {
   const day = typeof rawDay === 'string' ? rawDay.trim() : '';

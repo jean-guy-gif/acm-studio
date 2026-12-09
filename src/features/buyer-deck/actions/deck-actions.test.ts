@@ -1,4 +1,5 @@
 import { meetingSlots } from '@/features/buyer-deck/services/meeting-slots';
+import { FRENCH_TEXTS } from '@/lib/client-texts/fr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSupabase, type FakeCall } from '@/test-fixtures/fake-supabase';
@@ -198,6 +199,98 @@ describe('les gestes du dossier qui fait agir', () => {
       (rpcArgs('finish_buyer_presentation')?.p_deck as { meetingAvailability: string[] })
         .meetingAvailability,
     ).toEqual([]);
+  });
+
+  // Lot K (07/12) — ses jours et heures proposés : relus au serveur, figés et passés à la base
+  // seulement s'il veut visiter au moins un bien ; sans eux, l'appel reste celui d'avant.
+  it('« Terminer » avec ses jours et heures proposés : relus, triés, figés et passés à la base', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T21:00:00Z'));
+    try {
+      // Un bien dans la sélection, et sa réponse « visiter » relue en base.
+      const liveItem = {
+        id: ITEM,
+        agency_id: 'agency-a',
+        selection_id: SELECTION,
+        position: 1,
+        source: 'listing',
+        reference: 'u1',
+        label: 'A',
+        category: 'strong',
+        listed_price: 390_000,
+        price_seen_on: '2026-10-24',
+        gaps: [],
+        snapshot: null,
+        imported: null,
+        created_at: '2026-10-24T10:00:00Z',
+        dossier_hide_photo: false,
+        pitch: null,
+        removed_at: null,
+      };
+      state.queue = [
+        { data: buyerRow },
+        { data: selectionRow() },
+        { data: [liveItem] },
+        { data: [{ selection_item_id: ITEM }] },
+        { data: true },
+      ];
+      expect(
+        await finishPresentation(
+          BUYER,
+          SELECTION,
+          ['sunday'],
+          [
+            { day: '2026-12-12', time: '10:30' },
+            { day: '2026-12-10', time: '18:00' },
+          ],
+        ),
+      ).toEqual({ ok: true });
+      const moments = ['2026-12-10T17:00:00.000Z', '2026-12-12T09:30:00.000Z'];
+      expect(rpcArgs('finish_buyer_presentation')?.p_proposals).toEqual(moments);
+      expect(
+        (rpcArgs('finish_buyer_presentation')?.p_deck as { meetingProposals: string[] })
+          .meetingProposals,
+      ).toEqual(moments);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sans bien à visiter, ses propositions ne sont ni figées ni passées : l’appel d’avant', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T21:00:00Z'));
+    try {
+      state.queue = [{ data: buyerRow }, { data: selectionRow() }, { data: [] }, { data: true }];
+      expect(
+        await finishPresentation(BUYER, SELECTION, [], [{ day: '2026-12-10', time: '18:00' }]),
+      ).toEqual({ ok: true });
+      const args = rpcArgs('finish_buyer_presentation') ?? {};
+      expect('p_proposals' in args).toBe(false);
+      expect('meetingProposals' in (args.p_deck as object)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('une proposition passée : refusée, rien n’est écrit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T21:00:00Z'));
+    try {
+      state.queue = [{ data: buyerRow }, { data: selectionRow() }];
+      const result = await finishPresentation(
+        BUYER,
+        SELECTION,
+        [],
+        [{ day: '2026-12-07', time: '20:45' }],
+      );
+      expect(result).toEqual({
+        ok: false,
+        error: FRENCH_TEXTS.buyer.screens.proposalsRefused,
+      });
+      expect(service.writes()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('les créneaux figés : ceux choisis, s’il veut visiter au moins un bien ; sinon aucun', () => {

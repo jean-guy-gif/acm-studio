@@ -224,3 +224,49 @@ export function formatRelativeMoment(
     : day;
   return `${dated} à ${time}`;
 }
+
+// Lot K (07/12) — l'heure d'un jour proposé par l'acquéreur, à Paris : « 18 h », « 10 h 30 » ;
+// en anglais « 6:00 pm », comme « Confirmer la visite » (M142).
+export function formatClockTime(
+  value: string | number | Date,
+  language: ClientLanguage = 'fr',
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return MISSING;
+  if (language === 'en') {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Paris',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(date);
+  }
+  const [hour, minute] = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(date)
+    .split(':');
+  return `${Number(hour)} h${minute === '00' ? '' : ` ${minute}`}`;
+}
+
+// Lot K (07/12) — un jour et une heure proposés par l'acquéreur, pour le CONSEILLER, tels quels :
+// « jeudi 10/12 à 18 h », « samedi 12/12 à 10 h 30 » (l'exemple de Jean-Guy) ; une autre année,
+// « jeudi 07/01/2027 à 18 h ».
+export function formatProposedMoment(
+  value: string | number | Date,
+  now: Date = new Date(),
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return MISSING;
+  const weekday = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris',
+    weekday: 'long',
+  }).format(date);
+  const [year, month, day] = parisDayOf(date).split('-');
+  const dated =
+    year === parisDayOf(now).slice(0, 4) ? `${day}/${month}` : `${day}/${month}/${year}`;
+  return `${weekday} ${dated} à ${formatClockTime(date, 'fr')}`;
+}

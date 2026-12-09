@@ -1047,6 +1047,9 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
   qui suit une ouverture doit attendre les onglets. La première recherche le cachait (Stream Estate
   laissait le temps) ; un chemin plus rapide qu'elle (relecture, recherche sans Stream Estate) le
   révèle. Aucune spec ne charge l'extension : un défaut de ce chemin ne se voit qu'en production.
+- 08/12 · Lot K · Un agent qui relit en faisant `git checkout` dans le même dossier de travail déplace le chef avec lui : le commit suivant est tombé sur la branche relue, pas sur la sienne (rien de perdu, la branche remise en place à la main). Dire à chaque agent de relire par `git diff` et `git show <commit>:<chemin>`, sans `checkout` ni `switch`, et vérifier `git branch --show-current` avant chaque commit.
+- 08/12 · Lot K · À minuit, le dossier de travail temporaire de la séance a été en partie vidé : les deux scripts d'aide (l'attente de l'essai, la tranche de specs) ont disparu et le worktree de l'essai a perdu son lien (`git worktree prune` puis un worktree neuf). Rien de ce qui compte ne doit vivre seulement là.
+- 08/12 · Lot K · La spec `demo` échoue entre minuit et 1 h (2 h l'été) : la démo date la relance par le jour UTC (`PLUS_TARD.md`). Un rouge dans cette heure-là sur « relance prévue aujourd'hui » n'est pas un défaut du code testé : rejouer après 1 h.
 
 ## La base
 

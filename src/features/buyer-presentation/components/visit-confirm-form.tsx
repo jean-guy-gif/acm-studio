@@ -4,6 +4,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import {
+  chipNeutral,
+  chipSelected,
   errorText,
   fieldLabel,
   hintText,
@@ -20,6 +22,8 @@ import {
   LIVING_HERE_SKIP,
 } from '@/features/buyer-presentation/services/confirm-visit-texts';
 import { followUpShareHrefs } from '@/features/meeting-conclusion/services/follow-up-share';
+import { parisDayAndTime, upcomingProposals } from '@/features/buyer-deck/services/visit-proposals';
+import { formatProposedMoment } from '@/lib/format';
 
 const LOST = 'Connexion perdue — réessayez.';
 
@@ -27,7 +31,16 @@ const LOST = 'Connexion perdue — réessayez.';
 // l'acquéreur avec un lien vers sa sélection. L'outil n'envoie rien. Mission 146 (partie B) —
 // l'étape ou le lien de la carte l'ouvre (`VisitActions`). Mission 147 (partie A) — et le lien
 // « Vivre ici » d'Academia du bien, s'il est collé sur le mandat.
-export function VisitConfirmForm({ visitId }: { visitId: string }) {
+// Lot K (07/12) — le jour et l'heure qu'il a proposés : la première proposition à venir remplit le
+// formulaire ; ses autres propositions, en pastilles, le remplissent d'un toucher ; tout se change à
+// la main. Sans proposition, le formulaire est vide, comme avant.
+export function VisitConfirmForm({
+  visitId,
+  proposals = [],
+}: {
+  visitId: string;
+  proposals?: readonly string[];
+}) {
   const router = useRouter();
   // Sur la fiche acquéreur, la prochaine étape porte déjà le seul bouton plein de l'écran (M146,
   // Lancement 10) : « Préparer le message » y est en contour, comme « Enregistrer le compte rendu »
@@ -35,8 +48,13 @@ export function VisitConfirmForm({ visitId }: { visitId: string }) {
   const onBuyerPage = /^\/acquereurs\/[^/]+$/.test(usePathname());
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [day, setDay] = useState('');
-  const [time, setTime] = useState('');
+  const [upcoming] = useState(() => upcomingProposals(proposals));
+  const [day, setDay] = useState(
+    () => (upcoming[0] ? parisDayAndTime(upcoming[0])?.day : '') ?? '',
+  );
+  const [time, setTime] = useState(
+    () => (upcoming[0] ? parisDayAndTime(upcoming[0])?.time : '') ?? '',
+  );
   const [prepared, setPrepared] = useState<{
     message: string;
     phone: string | null;
@@ -74,6 +92,36 @@ export function VisitConfirmForm({ visitId }: { visitId: string }) {
 
   return (
     <div className="flex flex-col gap-2" data-testid="visit-confirm">
+      {upcoming.length > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <span className={fieldLabel}>Ses propositions</span>
+          <div className="flex flex-wrap gap-2">
+            {upcoming.map((at) => {
+              const moment = parisDayAndTime(at);
+              const on = moment != null && moment.day === day && moment.time === time;
+              return (
+                <button
+                  key={at}
+                  type="button"
+                  aria-pressed={on}
+                  className={on ? chipSelected : chipNeutral}
+                  onClick={() => {
+                    if (!moment) return;
+                    setDay(moment.day);
+                    setTime(moment.time);
+                  }}
+                  data-testid="visit-confirm-proposal"
+                >
+                  {formatProposedMoment(at)}
+                </button>
+              );
+            })}
+          </div>
+          <span className={hintText}>
+            Un toucher remplit le jour et l’heure&#x202f;; vous pouvez les changer.
+          </span>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
           <span className={fieldLabel}>Jour</span>
