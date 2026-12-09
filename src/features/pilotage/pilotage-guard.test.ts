@@ -115,7 +115,11 @@ describe('les clés de la page sont celles de la base', () => {
   it('chaque compteur lu par la page est écrit dans la migration', () => {
     for (const section of COUNTED_SECTIONS) {
       for (const indicator of section.indicators) {
-        expect(sql, `${section.key}.${indicator.key}`).toContain(`'${indicator.key}'`);
+        // Un taux se calcule sur deux comptes de la base (lot L3).
+        const keys = indicator.rate
+          ? [indicator.rate.numerator, indicator.rate.denominator]
+          : [indicator.key];
+        for (const key of keys) expect(sql, `${section.key}.${key}`).toContain(`'${key}'`);
       }
     }
     for (const key of PLATFORM_KEYS) expect(sql, key).toContain(`'${key}'`);
