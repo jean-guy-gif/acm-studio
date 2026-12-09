@@ -16,7 +16,8 @@ export type GoneListingConclusion =
       kind: 'probable_sale';
       negotiationMinPercent: number;
       negotiationMaxPercent: number;
-      // Le prix de vente estimé, au millier près : du plus bas (négociation maximale) au plus haut.
+      // Le prix de vente estimé : du plus bas (négociation maximale), au millier près, au plus haut,
+      // qui ne dépasse jamais le dernier prix affiché (lot « Point marché », Jean-Guy, 09/12).
       estimatedMin: number;
       estimatedMax: number;
     };
@@ -43,7 +44,13 @@ export function goneListingConclusion(
     negotiationMinPercent: band.min,
     negotiationMaxPercent: band.max,
     estimatedMin: thousand(priceAtGone * (1 - band.max / 100)),
-    estimatedMax: thousand(priceAtGone * (1 - band.min / 100)),
+    // Lot « Point marché » (Jean-Guy, 09/12) — la borne haute ne dépasse jamais le dernier prix
+    // affiché : à 0 % de négociation, c'est ce prix tel quel (129 900 € donnait 130 000 €, au-dessus
+    // du prix de l'annonce) ; ailleurs, le millier, jamais au-dessus de ce prix.
+    estimatedMax:
+      band.min === 0
+        ? priceAtGone
+        : Math.min(thousand(priceAtGone * (1 - band.min / 100)), priceAtGone),
   };
 }
 

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { deriveListingAge } from '@/features/comparable-import/services/derive-listing-age';
 import { derivePriceChange } from '@/features/comparable-import/services/derive-price-change';
+import { isPlausibleSalePrice } from '@/features/comparable-import/services/sale-price-guard';
 import type { ImportedComparableData, ListingHistory } from '@/features/comparable-import/types';
 import {
   LISTING_PORTAL_LABELS,
@@ -61,6 +62,11 @@ export async function observeListing(
 ): Promise<ListingHistory | null> {
   if (data.price == null) {
     return null; // no price → nothing worth observing
+  }
+  // Lot « Point marché » (09/12) — un prix invraisemblable n'est jamais un constat
+  // (`sale-price-guard`), quel que soit le chemin qui l'apporte.
+  if (!isPlausibleSalePrice(data.price)) {
+    return null;
   }
   const identity = extractListingKey(sourceUrl);
   if (!identity) {

@@ -6,6 +6,7 @@ import type { CompetitorCandidate } from '@/features/competitor-search/types';
 import { normalizePropertyType } from '@/features/competitor-search/utils/normalize-property-type';
 import { DPE_CLASSES } from '@/features/dpe/services/dpe';
 import { OUTDOOR_SPACES } from '@/features/subject-property/constants/property-options';
+import { isPlausibleSalePrice } from '@/features/comparable-import/services/sale-price-guard';
 
 // Mission 101 — ce que la RECHERCHE a déjà donné sur un bien retenu (carte Stream Estate ou carte
 // d'un portail), gardé côté serveur tant que son import n'a pas abouti. Si la page de l'annonce
@@ -105,7 +106,9 @@ export function snapshotToComparableInput(
   snapshot: SearchSnapshot,
   listingUrl: URL,
 ): ComparableInput | null {
-  if (snapshot.price == null) return null;
+  // Lot « Point marché » (09/12) — un prix invraisemblable ne crée jamais un concurrent
+  // (`sale-price-guard`) : le bien reste en attente, « la recherche ne donne pas le prix ».
+  if (!isPlausibleSalePrice(snapshot.price)) return null;
   return {
     title: snapshot.title,
     address: null,
