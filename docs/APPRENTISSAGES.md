@@ -1050,6 +1050,9 @@ de la fenêtre`), pas seulement qu'ils existent : sur ordinateur, « Écarter »
 - 08/12 · Lot K · Un agent qui relit en faisant `git checkout` dans le même dossier de travail déplace le chef avec lui : le commit suivant est tombé sur la branche relue, pas sur la sienne (rien de perdu, la branche remise en place à la main). Dire à chaque agent de relire par `git diff` et `git show <commit>:<chemin>`, sans `checkout` ni `switch`, et vérifier `git branch --show-current` avant chaque commit.
 - 08/12 · Lot K · À minuit, le dossier de travail temporaire de la séance a été en partie vidé : les deux scripts d'aide (l'attente de l'essai, la tranche de specs) ont disparu et le worktree de l'essai a perdu son lien (`git worktree prune` puis un worktree neuf). Rien de ce qui compte ne doit vivre seulement là.
 - 08/12 · Lot K · La spec `demo` échoue entre minuit et 1 h (2 h l'été) : la démo date la relance par le jour UTC (`PLUS_TARD.md`). Un rouge dans cette heure-là sur « relance prévue aujourd'hui » n'est pas un défaut du code testé : rejouer après 1 h.
+- 09/12 · Lot L · Faire du compte des tests partagé un opérateur l'ouvrirait aussi à la lecture des
+  notes par l'IA (payante) et à d'autres écrans : des specs de la nuit tomberaient (relecteur). Une
+  vue d'opérateur se joue avec son propre compte, opérateur sur l'essai seulement.
 
 ## La base
 
@@ -1252,6 +1255,14 @@ privileges for role postgres grant execute on functions to public` (sans schéma
   `select … for update` — deux premiers appels au même instant (un double clic) se rangent sur la
   même ligne au lieu de finir en clé dupliquée (relevé du gardien-sql). La comparaison de l'empreinte
   de la fonction (`md5(prosrc)`) entre l'essai et la production prouve en une ligne que c'est la même.
+- 09/12 · Lot L · Un seuil « rien sous trois faits » ne protège pas seul : le gardien-sql a trouvé
+  deux fuites qu'aucun test de valeur ne voit — des bornes au jour près (deux fenêtres qui se
+  recouvrent isolent un fait) et le total moins les autres agences. Refuser les bornes hors du 1er du
+  mois, masquer le total dès qu'une agence est sous le seuil, et le prouver dans le test SQL.
+- 09/12 · Lot L · Prouver sur une base hébergée une fonction réservée à la clé de service :
+  `db query --read-only` refuse `set role`, et son rôle n'a pas le droit d'exécuter la fonction
+  (« permission denied » : c'est la preuve de la fermeture) ; `set role service_role; select …` passe
+  sans `--read-only`, avec `--yes`, sur la base d'essai seulement.
 
 ## Les rendus
 
@@ -1399,3 +1410,8 @@ privileges for role postgres grant execute on functions to public` (sans schéma
   refresh, un e2e qui cherchait un texte changé). Le relecteur sur le delta coûte 3 à 6 min et a
   rattrapé ce que les barrières ne voient pas. Durées : architecte 4 min, designer 7 + 12 min,
   testeur 20 à 30 min par passage (quatre), parcoureur 9 min, designer sur les rendus 7 min.
+- 09/12 · Lot L · L'outil d'écriture des fichiers a écrit en caractères bruts des `\u00a0` et
+  `\uFEFF` tapés en échappement (gabarits, certaines chaînes) : après chaque fichier neuf, compter
+  `$'\xc2\xa0'` et `$'\xef\xbb\xbf'` avec `grep -c`, et réécrire en échappements.
+- 09/12 · Lot L · `timeout` n'existe pas sur le Mac : `timeout 540 gh run watch` rend la main
+  aussitôt, sans rien attendre ; appeler `gh run watch` seul, dans la limite de l'appel.
