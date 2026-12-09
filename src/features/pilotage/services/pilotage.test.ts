@@ -167,12 +167,15 @@ describe('l’export du pilotage', () => {
     months: ['2026-11', '2026-12'],
     currentMonth: '2026-12',
   });
-  const lines = csv.replace(/^﻿/, '').trimEnd().split('\r\n');
+  const lines = csv
+    .replace(/^\uFEFF/, '')
+    .trimEnd()
+    .split('\r\n');
   const cell = (line: string, header: string) =>
     line.split(';')[PILOTAGE_CSV_HEADER.indexOf(header)];
 
   it('un BOM, un en-tête, une ligne par mois et par agence, « Total » d’abord', () => {
-    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(lines).toHaveLength(1 + 2 * 4);
     expect(lines[0].split(';').slice(0, 3)).toEqual(['Mois', 'Agence', 'Dossiers vendeur créés']);
     expect(lines.slice(1).map((line) => line.split(';').slice(0, 2).join(' '))).toEqual([
@@ -201,5 +204,78 @@ describe('l’export du pilotage', () => {
   it('les comptes ne valent que pour le mois en cours', () => {
     expect(cell(lines[2], 'Comptes actifs sur 30 jours (aujourd’hui)')).toBe('');
     expect(cell(lines[6], 'Comptes actifs sur 30 jours (aujourd’hui)')).toBe('4');
+  });
+});
+
+// Lot L3 (Jean-Guy, 09/12) — quatre taux, calculés sur les comptes affichés du même mois.
+describe('les taux du pilotage', () => {
+  const rated: PilotageCount[] = [
+    count('vendeur', 'rdv_conclus', null, 8, 8),
+    count('vendeur', 'rdv_conclus', A, 8, 8),
+    count('vendeur', 'mandats_signes', null, 2, 2),
+    count('vendeur', 'mandats_signes', A, 2, 2),
+    count('acquereur', 'biens_envoyes', A, 40, 40),
+    count('acquereur', 'biens_envoyes', null, 40, 40),
+    count('acquereur', 'visites_faites', A, 6, 6),
+    count('acquereur', 'visites_faites', null, 6, 6),
+    count('acquereur', 'bons_de_visite', A, 4, 4),
+    count('acquereur', 'bons_de_visite', null, 4, 4),
+    count('acquereur', 'offres', A, 1, 1),
+    count('acquereur', 'offres', null, 1, 1),
+    count('prospection', 'demarches', A, 12, 12),
+    count('prospection', 'demarches', null, 12, 12),
+    count('prospection', 'mandats_rentres', A, 1, 1),
+    count('prospection', 'mandats_rentres', null, 1, 1),
+  ];
+  const table = buildPilotageTable({
+    agencies,
+    counts: rated,
+    month: '2026-12',
+    currentMonth: '2026-12',
+  });
+  const texts = (section: string, key: string) =>
+    table.sections
+      .find((s) => s.key === section)!
+      .rows.find((r) => r.key === key)!
+      .cells.map((c) => c.text);
+
+  it('le taux de chaque agence et du total, « — » sans dénominateur', () => {
+    expect(texts('vendeur', 'taux_signature')).toEqual(['25\u00a0%', '25\u00a0%', NOTHING]);
+    expect(texts('acquereur', 'taux_visite')).toEqual(['15\u00a0%', '15\u00a0%', NOTHING]);
+    expect(texts('acquereur', 'taux_offre')).toEqual(['25\u00a0%', '25\u00a0%', NOTHING]);
+    expect(texts('prospection', 'taux_mandat_rentre')).toEqual(['8\u00a0%', '8\u00a0%', NOTHING]);
+  });
+
+  it('chaque taux suit son compte', () => {
+    const keys = (section: string) =>
+      table.sections.find((s) => s.key === section)!.rows.map((r) => r.key);
+    const after = (section: string, rate: string, count: string) =>
+      keys(section).indexOf(rate) > keys(section).indexOf(count);
+    expect(after('vendeur', 'taux_signature', 'mandats_signes')).toBe(true);
+    expect(after('acquereur', 'taux_visite', 'visites_faites')).toBe(true);
+    expect(after('acquereur', 'taux_offre', 'offres')).toBe(true);
+    expect(after('prospection', 'taux_mandat_rentre', 'mandats_rentres')).toBe(true);
+  });
+
+  it('l’export : le taux au dixième, vide sans dénominateur', () => {
+    const lines = buildPilotageCsv({
+      agencies,
+      counts: rated,
+      months: ['2026-12'],
+      currentMonth: '2026-12',
+    })
+      .replace(/^\uFEFF/, '')
+      .trimEnd()
+      .split('\r\n');
+    const cell = (line: string, header: string) => {
+      const index = PILOTAGE_CSV_HEADER.indexOf(header);
+      expect(index, header).toBeGreaterThan(-1);
+      return line.split(';')[index];
+    };
+    expect(cell(lines[2], 'Rendez-vous conclus → mandats signés (%)')).toBe('25');
+    expect(cell(lines[2], 'Biens envoyés → visites faites (%)')).toBe('15');
+    expect(cell(lines[2], 'Bons de visite → offres (%)')).toBe('25');
+    expect(cell(lines[2], 'Démarchés → mandats rentrés (%)')).toBe('8,3');
+    expect(cell(lines[3], 'Rendez-vous conclus → mandats signés (%)')).toBe('');
   });
 });

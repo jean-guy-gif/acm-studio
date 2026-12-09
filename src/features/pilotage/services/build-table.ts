@@ -92,6 +92,21 @@ export function formatValue(value: number, format: PilotageFormat): string {
   }
 }
 
+// Lot L3 — un taux sur les comptes du mois : le numérateur sur le dénominateur, en % ; rien sans
+// dénominateur.
+export function rateOf(
+  at: CountIndex,
+  section: string,
+  rate: { numerator: string; denominator: string },
+  agencyId: string | null,
+  month: string,
+): number | null {
+  const denominator = countOf(at(section, rate.denominator, agencyId, month));
+  return denominator > 0
+    ? (countOf(at(section, rate.numerator, agencyId, month)) / denominator) * 100
+    : null;
+}
+
 function cellOf(count: PilotageCount | undefined, format: PilotageFormat): PilotageCell {
   if (format === 'count') return shown(formatValue(countOf(count), 'count'));
   if (!count || count.sample === 0) return muted(NOTHING);
@@ -158,9 +173,13 @@ export function buildPilotageTable(input: {
       label: indicator.label,
       help: indicator.help,
       sub: indicator.sub,
-      cells: columns.map((agencyId) =>
-        cellOf(at(section.key, indicator.key, agencyId, month), indicator.format),
-      ),
+      cells: columns.map((agencyId) => {
+        if (indicator.rate) {
+          const rate = rateOf(at, section.key, indicator.rate, agencyId, month);
+          return rate == null ? muted(NOTHING) : shown(formatValue(rate, 'percent'));
+        }
+        return cellOf(at(section.key, indicator.key, agencyId, month), indicator.format);
+      }),
     })),
   }));
 

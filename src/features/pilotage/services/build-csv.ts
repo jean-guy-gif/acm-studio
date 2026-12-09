@@ -4,6 +4,7 @@ import {
   costPerMandateCents,
   countOf,
   indexCounts,
+  rateOf,
 } from '@/features/pilotage/services/build-table';
 import {
   COUNTED_SECTIONS,
@@ -46,8 +47,7 @@ export const PILOTAGE_CSV_HEADER = [
   'Agence',
   ...COUNTED_SECTIONS.flatMap((section) =>
     section.indicators.map(
-      (indicator) =>
-        `${indicator.sub ? 'Mandats signés ' : ''}${indicator.label}${UNITS[indicator.format]}`,
+      (indicator) => `${indicator.csvLabel ?? indicator.label}${UNITS[indicator.format]}`,
     ),
   ),
   ...REFUSAL_KEYS.map((reason) => `Refus\u00a0: ${REFUSAL_LABELS[reason].toLowerCase()}`),
@@ -79,6 +79,9 @@ export function buildPilotageCsv(input: {
         csvCell(agency?.name ?? 'Total'),
         ...COUNTED_SECTIONS.flatMap((section) =>
           section.indicators.map((indicator) => {
+            if (indicator.rate) {
+              return numberCell(rateOf(at, section.key, indicator.rate, agencyId, month), 1);
+            }
             const count = at(section.key, indicator.key, agencyId, month);
             return indicator.format === 'count'
               ? numberCell(countOf(count), 0)
