@@ -17,7 +17,10 @@ vi.mock('@/features/competitor-search/actions/pending-imports', () => ({
 
 import { DemoModeProvider } from '@/features/demo/components/demo-mode-provider';
 import { NewcomersSearchPanel } from '@/features/market-update/components/newcomers-search-panel';
-import { newcomerPhotoUrls } from '@/features/market-update/services/newcomer-photos';
+import {
+  newcomerListingLink,
+  newcomerPhotoUrls,
+} from '@/features/market-update/services/newcomer-photos';
 import {
   newcomersSearchSchema,
   type NewcomersSearch,
@@ -85,10 +88,14 @@ describe('la carte d’un nouveau venu du Point marché', () => {
     );
   });
 
-  it('jamais pour une annonce de démonstration, qui ne mène à aucun portail', () => {
-    const html = render(true);
-    expect(html).toContain('1/6');
-    expect(html).not.toContain('Voir l’annonce');
+  it('jamais pour une annonce de démonstration, qui ne mène à aucun portail (son hôte, M152 B)', () => {
+    expect(
+      newcomerListingLink('https://annonces.demonstration.invalid/valbonne/val-03'),
+    ).toBeNull();
+    expect(newcomerListingLink('javascript:alert(1)')).toBeNull();
+    expect(newcomerListingLink(LISTING)).toBe(LISTING);
+    // L'écran ne décide pas d'après le drapeau de la démo (M114) : une vraie annonce garde son lien.
+    expect(render(true)).toContain('Voir l’annonce');
   });
 
   it('les photos : celles de la recherche, en https seulement, sinon les quatre gardées', () => {

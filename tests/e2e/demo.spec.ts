@@ -823,9 +823,9 @@ test('la démo des closers : du bien importé à la prospection, sans rien d’e
       // Lot « Point marché » (09/12) — toutes les photos d'un nouveau venu, à faire défiler ;
       // « Voir l'annonce », jamais pour une annonce de démonstration (M152 B).
       const firstNewcomer = results.getByTestId('newcomer-card').first();
-      await expect(firstNewcomer.getByText('1/2')).toBeVisible();
+      await expect(firstNewcomer.getByText('1/2', { exact: true })).toBeVisible();
       await firstNewcomer.getByRole('button', { name: 'Photo suivante' }).click();
-      await expect(firstNewcomer.getByText('2/2')).toBeVisible();
+      await expect(firstNewcomer.getByText('2/2', { exact: true })).toBeVisible();
       await expect(results.getByTestId('newcomer-listing')).toHaveCount(0);
       await expect(
         results

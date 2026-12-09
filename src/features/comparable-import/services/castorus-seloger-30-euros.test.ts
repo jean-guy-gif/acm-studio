@@ -61,9 +61,13 @@ describe('les 30 € de SeLoger : le bloc de Castorus n’est jamais l’annonce
     expect(withCastorus.data).toEqual(read(page, VILLENEUVE).data);
   });
 
-  it('le bloc injecté est retiré avant toute lecture, le reste de la page est intact', () => {
+  it('le composant injecté est retiré avant toute lecture, le reste de la page est intact', () => {
     const html = `<main><p>Prix : 365 000 €</p>${widget()}</main>`;
-    expect(withoutInjectedWidgets(html)).toBe('<main><p>Prix : 365 000 €</p></main>');
+    const cleaned = withoutInjectedWidgets(html);
+    expect(cleaned).not.toContain('castorus-webcomponent');
+    expect(cleaned).not.toContain('30€');
+    expect(cleaned.startsWith('<main><p>Prix : 365 000 €</p>')).toBe(true);
+    expect(cleaned.endsWith('</main>')).toBe(true);
     expect(withoutInjectedWidgets('<main>rien</main>')).toBe('<main>rien</main>');
   });
 

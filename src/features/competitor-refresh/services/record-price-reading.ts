@@ -59,9 +59,8 @@ export async function recordPriceReading(
   data: ImportedComparableData,
   readPrice: number,
 ): Promise<PriceCheckOutcome> {
-  // Lot « Point marché » (09/12) — invraisemblable, seul ou face au dernier prix valable : rien
-  // n'est enregistré, ni constat ni prix.
-  if (implausibleSalePrice(readPrice, competitor.price) != null) {
+  // Lot « Point marché » (09/12) — invraisemblable : rien n'est enregistré, ni constat ni prix.
+  if (implausibleSalePrice(readPrice) != null) {
     return keepPriceToVerify(supabase, agencyId, competitor);
   }
   await observeListing(supabase, agencyId, url, data);

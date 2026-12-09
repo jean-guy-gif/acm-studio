@@ -30,7 +30,10 @@ import {
 import type { NewcomersSearch } from '@/features/market-update/services/market-update-summary';
 import { shortDay } from '@/features/market-update/components/market-update-panel';
 import { newcomerPriceRanges } from '@/features/market-update/services/newcomer-price-ranges';
-import { newcomerPhotoUrls } from '@/features/market-update/services/newcomer-photos';
+import {
+  newcomerListingLink,
+  newcomerPhotoUrls,
+} from '@/features/market-update/services/newcomer-photos';
 import type { NewcomerCandidate } from '@/features/market-update/services/newcomers-filter';
 import { formatEuro, formatEuroPerSquareMeter, formatNumber } from '@/lib/format';
 
@@ -298,7 +301,6 @@ export function NewcomersSearchPanel({
                   candidate={candidate}
                   state={state}
                   note={notes[candidate.url] ?? null}
-                  listingLink={!demo}
                   onRetain={() => void retain(candidate)}
                   onReject={(reason, comment) => void reject(candidate, reason, comment)}
                 />
@@ -380,22 +382,20 @@ function NewcomerCard({
   candidate,
   state,
   note,
-  listingLink,
   onRetain,
   onReject,
 }: {
   candidate: NewcomerCandidate;
   state: CardState;
   note: string | null;
-  // Lot « Point marché » (09/12) — « Voir l'annonce », jamais pour une annonce de démonstration, qui
-  // ne mène à aucun portail (M114, M152 B).
-  listingLink: boolean;
   onRetain: () => void;
   onReject: (reason: DecisionReason, comment: string) => void;
 }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState<DecisionReason>('price_too_high');
   const [comment, setComment] = useState('');
+  // Lot « Point marché » (09/12) — « Voir l'annonce », jamais pour une annonce de démonstration.
+  const listingLink = newcomerListingLink(candidate.url);
   const facts = [
     candidate.surfaceArea != null ? `${formatNumber(candidate.surfaceArea)} m²` : null,
     candidate.roomsCount != null
@@ -447,7 +447,7 @@ function NewcomerCard({
           </button>
           {listingLink ? (
             <a
-              href={candidate.url}
+              href={listingLink}
               target="_blank"
               rel="noreferrer noopener"
               className={`${btnSecondary} px-3 py-1.5`}
