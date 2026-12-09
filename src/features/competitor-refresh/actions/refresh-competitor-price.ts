@@ -13,7 +13,10 @@ import {
   canRefreshListings,
   type PriceCheckOutcome,
 } from '@/features/competitor-refresh/services/price-refresh';
-import { recordPriceReading } from '@/features/competitor-refresh/services/record-price-reading';
+import {
+  keepPriceToVerify,
+  recordPriceReading,
+} from '@/features/competitor-refresh/services/record-price-reading';
 import { readListingPayload } from '@/features/competitor-search/services/listing-payload';
 import { emptyPageCode } from '@/features/competitor-search/services/withdrawn-proof';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
@@ -79,7 +82,7 @@ export async function refreshCompetitorPrice(
   const { supabase, agencyId } = s;
   const { data: competitor } = await supabase
     .from('comparables')
-    .select('id, price, listing_url, listing_gone_at')
+    .select('id, price, listing_url, listing_gone_at, fields_to_verify')
     .eq('id', competitorId)
     .eq('project_id', projectId)
     .eq('agency_id', agencyId)
@@ -113,7 +116,7 @@ export async function refreshCompetitorPrice(
   if (html.trim() === '' || Buffer.byteLength(html, 'utf8') > MAX_HTML_BYTES) {
     return { status: 'unreadable' };
   }
-  const { data } = normalizeListingData(
+  const { data, implausiblePrice } = normalizeListingData(
     extractListingData(html, url.href),
     url.href,
     detectSource(url.hostname),
@@ -121,8 +124,11 @@ export async function refreshCompetitorPrice(
   const input = importedToComparableInput(data);
   if (input == null) {
     // Sans prix : retirée seulement sur preuve (M103) ; sinon, rien ne change.
-    return emptyPageCode(html, url.hostname) === 'listing_withdrawn'
-      ? markGone()
+    if (emptyPageCode(html, url.hostname) === 'listing_withdrawn') return markGone();
+    // Lot « Point marché » (09/12) — la page ne donnait qu'un prix invraisemblable : le dernier prix
+    // valable reste, « À vérifier ».
+    return implausiblePrice != null
+      ? keepPriceToVerify(supabase, agencyId, competitor)
       : { status: 'unreadable' };
   }
 

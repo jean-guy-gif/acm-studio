@@ -6,6 +6,7 @@ import type {
   PartialListingData,
 } from '@/features/comparable-import/types';
 import { mapComparableCharacteristics } from '@/features/comparable-import/services/map-comparable-characteristics';
+import { isPlausibleSalePrice } from '@/features/comparable-import/services/sale-price-guard';
 import { selectListingDescription } from '@/features/comparable-import/services/select-listing-description';
 import { deduplicatePhotoUrls } from '@/features/comparable-import/utils/deduplicate-photo-urls';
 import { isGenericImageUrl, isGenericTitle } from '@/features/comparable-import/utils/is-generic';
@@ -132,9 +133,11 @@ function pickCoherentPrice(
   pricePerSquareMeter: number | null,
   surfaceArea: number | null,
 ): number | null {
+  // Lot « Point marché » (09/12) — un prix invraisemblable n'est jamais candidat
+  // (`sale-price-guard`).
   const candidates = sources
     .map((source) => source.price)
-    .filter((value): value is number => typeof value === 'number' && value > 0);
+    .filter((value): value is number => isPlausibleSalePrice(value));
   if (candidates.length === 0) {
     return null;
   }
@@ -270,7 +273,14 @@ export function normalizeListingData(
   parts: ExtractedParts,
   listingUrl: string,
   source: string,
-): { data: ImportedComparableData; foundFields: string[]; missingFields: string[] } {
+): {
+  data: ImportedComparableData;
+  foundFields: string[];
+  missingFields: string[];
+  // Lot « Point marché » (09/12) — le prix invraisemblable écarté quand la page n'en donnait aucun
+  // autre, sinon null.
+  implausiblePrice: number | null;
+} {
   // Priority: portal extractor > JSON-LD > Open Graph > HTML.
   const ordered: PartialListingData[] = [parts.portal, parts.jsonLd, parts.openGraph, parts.html];
 
@@ -488,5 +498,18 @@ export function normalizeListingData(
 
   const { foundFields, missingFields } = summarizeListingFields(data);
 
-  return { data, foundFields, missingFields };
+  // Lot « Point marché » (09/12) — la page donnait un prix, mais aucun de vraisemblable : il n'est
+  // pas retenu (`data.price` reste vide), et l'appelant le sait, pour garder le dernier prix
+  // valable « À vérifier » plutôt que de dire la page illisible.
+  const implausiblePrice =
+    data.price == null
+      ? (ordered
+          .map((part) => part.price)
+          .find(
+            (value): value is number =>
+              typeof value === 'number' && value > 0 && !isPlausibleSalePrice(value),
+          ) ?? null)
+      : null;
+
+  return { data, foundFields, missingFields, implausiblePrice };
 }

@@ -31,9 +31,12 @@ vi.mock('@/features/comparable-import/services/extract-listing-data', () => ({
 vi.mock('@/features/comparable-import/services/normalize-listing-data', () => ({
   normalizeListingData: (parts: { html: string }) => {
     const price = /data-price="(\d+)"/.exec(parts.html)?.[1];
+    // Lot « Point marché » (09/12) — la page ne donnait qu'un prix invraisemblable, écarté.
+    const implausible = /data-implausible="(\d+)"/.exec(parts.html)?.[1];
     return {
       data: price ? { price: Number(price), title: 'x' } : { price: null },
       foundFields: [],
+      implausiblePrice: implausible ? Number(implausible) : null,
     };
   },
 }));
@@ -66,7 +69,13 @@ beforeEach(() => {
   state.status = 'meeting_completed';
   state.liveStartedAt = null;
   state.answers = 0;
-  state.competitor = { id: COMPETITOR, price: 300_000, listing_url: URL, listing_gone_at: null };
+  state.competitor = {
+    id: COMPETITOR,
+    price: 300_000,
+    listing_url: URL,
+    listing_gone_at: null,
+    fields_to_verify: ['title'],
+  };
 });
 
 describe('relire le prix d’un concurrent retenu (mission 105)', () => {
@@ -113,6 +122,43 @@ describe('relire le prix d’un concurrent retenu (mission 105)', () => {
     );
     expect(state.observed).toEqual([{ url: URL, price: 300_000 }]);
     expect(updates()).toEqual([]);
+  });
+
+  // Lot « Point marché » (Jean-Guy, 09/12) — un prix de vente invraisemblable n'est jamais
+  // enregistré : le dernier prix valable reste, et passe « À vérifier ».
+  it('30 € lus : ni constat ni prix, le dernier prix valable gardé « À vérifier »', async () => {
+    const outcome = await refreshCompetitorPrice(
+      PROJECT,
+      COMPETITOR,
+      listingPayload(URL, listingPage(30), null),
+    );
+    expect(outcome).toEqual({ status: 'implausible', price: 300_000 });
+    expect(state.observed).toEqual([]);
+    expect(updates()).toEqual([{ fields_to_verify: ['title', 'price'] }]);
+  });
+
+  it('la page ne donnait qu’un prix invraisemblable, écarté à la lecture : même chose', async () => {
+    state.competitor = { ...state.competitor!, fields_to_verify: ['price'] };
+    const outcome = await refreshCompetitorPrice(
+      PROJECT,
+      COMPETITOR,
+      listingPayload(URL, '<html><body data-implausible="30"></body></html>', null),
+    );
+    expect(outcome).toEqual({ status: 'implausible', price: 300_000 });
+    // Déjà « À vérifier » : rien à écrire.
+    expect(server.writes()).toEqual([]);
+  });
+
+  it('le bon prix relu sur un concurrent resté à 30 € est enregistré', async () => {
+    state.competitor = { ...state.competitor!, price: 30 };
+    const outcome = await refreshCompetitorPrice(
+      PROJECT,
+      COMPETITOR,
+      listingPayload(URL, listingPage(450_000), null),
+    );
+    expect(outcome).toEqual({ status: 'changed', previous: 30, price: 450_000 });
+    expect(state.observed).toEqual([{ url: URL, price: 450_000 }]);
+    expect(updates()).toEqual([{ price: 450_000 }]);
   });
 
   it('une redirection hors de l’annonce aussi', async () => {

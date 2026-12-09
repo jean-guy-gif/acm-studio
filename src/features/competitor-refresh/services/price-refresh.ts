@@ -16,9 +16,12 @@ export function canRefreshListings(status: string, liveStarted: boolean): boolea
 
 export const GONE_SINCE_MEETING_LABEL = 'Retirée depuis le rendez-vous';
 
+// Lot « Point marché » (09/12) — `implausible` : la page donnait un prix invraisemblable
+// (`sale-price-guard`) ; rien n'est enregistré, le dernier prix valable reste, « À vérifier ».
 export type PriceCheckOutcome =
   | { status: 'unchanged'; price: number }
   | { status: 'changed'; previous: number; price: number }
+  | { status: 'implausible'; price: number }
   | { status: 'gone' }
   | { status: 'unreadable' };
 
@@ -43,12 +46,16 @@ export function priceRefreshSummary(outcomes: PriceCheckOutcome[]): string {
   const rises = outcomes.filter((o) => o.status === 'changed' && o.price > o.previous).length;
   const gone = outcomes.filter((o) => o.status === 'gone').length;
   const unreadable = outcomes.filter((o) => o.status === 'unreadable').length;
+  const implausible = outcomes.filter((o) => o.status === 'implausible').length;
   const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
   return [
     plural(read, 'annonce relue', 'annonces relues'),
     drops > 0 ? plural(drops, 'baisse de prix', 'baisses de prix') : null,
     rises > 0 ? plural(rises, 'hausse de prix', 'hausses de prix') : null,
     gone > 0 ? `${gone} retirée${gone > 1 ? 's' : ''} depuis le rendez-vous` : null,
+    implausible > 0
+      ? `${plural(implausible, 'prix invraisemblable', 'prix invraisemblables')}\u00a0: ancien prix gardé, à vérifier`
+      : null,
     unreadable > 0
       ? `${unreadable} illisible${unreadable > 1 ? 's' : ''}, inchangée${unreadable > 1 ? 's' : ''}`
       : null,

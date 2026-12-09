@@ -4,10 +4,10 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { btnPrimary, btnSecondary, hintText, link as linkStyle } from '@/components/ui/styles';
-import { RemoteImage } from '@/components/ui/remote-image';
 import { pingExtension } from '@/features/browser-extension/client';
 import { NO_EXTENSION_FOR_REFRESH } from '@/features/competitor-refresh/components/refresh-prices-button';
 import { recordCompetitorDecision } from '@/features/competitor-search/actions/record-competitor-decision';
+import { CandidatePhotos } from '@/features/competitor-search/components/ranked-candidate-card';
 import { registerPendingImports } from '@/features/competitor-search/actions/pending-imports';
 import {
   importListing,
@@ -30,6 +30,10 @@ import {
 import type { NewcomersSearch } from '@/features/market-update/services/market-update-summary';
 import { shortDay } from '@/features/market-update/components/market-update-panel';
 import { newcomerPriceRanges } from '@/features/market-update/services/newcomer-price-ranges';
+import {
+  newcomerListingLink,
+  newcomerPhotoUrls,
+} from '@/features/market-update/services/newcomer-photos';
 import type { NewcomerCandidate } from '@/features/market-update/services/newcomers-filter';
 import { formatEuro, formatEuroPerSquareMeter, formatNumber } from '@/lib/format';
 
@@ -390,6 +394,8 @@ function NewcomerCard({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState<DecisionReason>('price_too_high');
   const [comment, setComment] = useState('');
+  // Lot « Point marché » (09/12) — « Voir l'annonce », jamais pour une annonce de démonstration.
+  const listingLink = newcomerListingLink(candidate.url);
   const facts = [
     candidate.surfaceArea != null ? `${formatNumber(candidate.surfaceArea)} m²` : null,
     candidate.roomsCount != null
@@ -402,14 +408,11 @@ function NewcomerCard({
       data-testid="newcomer-card"
       data-state={state}
     >
-      {candidate.photoUrls[0] ? (
-        <RemoteImage
-          src={candidate.photoUrls[0]}
-          alt={candidate.label}
-          className="h-32 w-full rounded-lg object-cover"
-          fallbackClassName="h-32 w-full rounded-lg"
-        />
-      ) : null}
+      {/* Lot « Point marché » (Jean-Guy, 09/12) — toutes les photos, à faire défiler, la galerie de
+          la carte de la recherche de concurrents. */}
+      <div className="overflow-hidden rounded-lg">
+        <CandidatePhotos photos={newcomerPhotoUrls(candidate)} alt={candidate.label} />
+      </div>
       <div className="flex flex-col gap-0.5">
         <span className="font-title text-sm font-bold text-zinc-900 stage:text-white">
           {candidate.label}
@@ -442,6 +445,17 @@ function NewcomerCard({
           >
             Retenir
           </button>
+          {listingLink ? (
+            <a
+              href={listingLink}
+              target="_blank"
+              rel="noreferrer noopener"
+              className={`${btnSecondary} px-3 py-1.5`}
+              data-testid="newcomer-listing"
+            >
+              Voir l’annonce
+            </a>
+          ) : null}
           {rejecting ? (
             <>
               <select

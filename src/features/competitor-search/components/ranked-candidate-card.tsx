@@ -152,7 +152,6 @@ export function RankedCandidateCard({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState<DecisionReason>('surface_too_different');
   const [comment, setComment] = useState('');
-  const [photoIndex, setPhotoIndex] = useState(0);
   const [detailOpen, setDetailOpen] = useState(false);
 
   const { candidate } = ranked;
@@ -165,54 +164,13 @@ export function RankedCandidateCard({
   const surface = candidate.surfaceArea;
   const rooms = candidate.roomsCount;
 
-  const shown = photos.length > 0 ? Math.min(photoIndex, photos.length - 1) : 0;
-  const step = (delta: number) =>
-    setPhotoIndex((index) => (index + delta + photos.length) % photos.length);
-
   return (
     <div
       className={`${card} group flex flex-col gap-2.5 overflow-hidden`}
       data-testid="ranked-candidate"
       data-listing={candidate.url}
     >
-      {photos.length > 0 ? (
-        <div className="relative h-36 w-full">
-          <RemoteImage
-            src={photos[shown]}
-            alt={candidate.title ?? 'Bien concurrent'}
-            className="h-36 w-full object-cover"
-            fallbackClassName="h-36 w-full"
-          />
-          {/* Point 4 — défiler la galerie du bien depuis la vignette de la carte. */}
-          {photos.length > 1 ? (
-            <>
-              <button
-                type="button"
-                aria-label="Photo précédente"
-                onClick={() => step(-1)}
-                className="absolute top-1/2 left-1 -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm leading-none text-white hover:bg-black/65"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label="Photo suivante"
-                onClick={() => step(1)}
-                className="absolute top-1/2 right-1 -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm leading-none text-white hover:bg-black/65"
-              >
-                ›
-              </button>
-              <span className="absolute right-1 bottom-1 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white">
-                {shown + 1}/{photos.length}
-              </span>
-            </>
-          ) : null}
-        </div>
-      ) : (
-        <div className="flex h-36 w-full items-center justify-center bg-zinc-50 text-xs text-zinc-500 stage:bg-white/5 stage:text-white/40">
-          Photo indisponible
-        </div>
-      )}
+      <CandidatePhotos photos={photos} alt={candidate.title ?? 'Bien concurrent'} />
 
       <div className="flex flex-1 flex-col gap-2 px-3.5 pb-3.5">
         <div className="flex items-start justify-between gap-2">
@@ -406,5 +364,57 @@ export function RankedCandidateCard({
         )}
       </div>
     </div>
+  );
+}
+
+// La galerie d'une carte de bien trouvé par la recherche : la photo, et, s'il y en a plusieurs, les
+// flèches pour les faire défiler et « 2/12 ». Lot « Point marché » (09/12) — partagée avec la carte
+// d'un nouveau venu du Point marché (`newcomers-search-panel`).
+export function CandidatePhotos({ photos, alt }: { photos: string[]; alt: string }) {
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const shown = photos.length > 0 ? Math.min(photoIndex, photos.length - 1) : 0;
+  const step = (delta: number) =>
+    setPhotoIndex((index) => (index + delta + photos.length) % photos.length);
+  return (
+    <>
+      {photos.length > 0 ? (
+        <div className="relative h-36 w-full">
+          <RemoteImage
+            src={photos[shown]}
+            alt={alt}
+            className="h-36 w-full object-cover"
+            fallbackClassName="h-36 w-full"
+          />
+          {/* Point 4 — défiler la galerie du bien depuis la vignette de la carte. */}
+          {photos.length > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Photo précédente"
+                onClick={() => step(-1)}
+                className="absolute top-1/2 left-1 -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm leading-none text-white hover:bg-black/65"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label="Photo suivante"
+                onClick={() => step(1)}
+                className="absolute top-1/2 right-1 -translate-y-1/2 rounded-full bg-black/45 px-2 py-1 text-sm leading-none text-white hover:bg-black/65"
+              >
+                ›
+              </button>
+              <span className="absolute right-1 bottom-1 rounded bg-black/45 px-1.5 py-0.5 text-[10px] text-white">
+                {shown + 1}/{photos.length}
+              </span>
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex h-36 w-full items-center justify-center bg-zinc-50 text-xs text-zinc-500 stage:bg-white/5 stage:text-white/40">
+          Photo indisponible
+        </div>
+      )}
+    </>
   );
 }
