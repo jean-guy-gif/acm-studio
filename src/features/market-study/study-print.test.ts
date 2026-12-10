@@ -632,7 +632,8 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
     expect(cut).toBeLessThan(sweep.length / 50);
     expect(descended).toBeGreaterThan(0);
     expect(descended).toBeLessThan(sweep.length / 50);
-  });
+    // Plus d'un millier d'Études : sur la machine de la CI, plus de 5 s (lot « Quartier »).
+  }, 30_000);
 
   it('quand rien d’entier ne peut commencer sous l’avis, sur de vraies Études', () => {
     const flat = (data: MarketStudyInput): MarketStudyInput => ({
