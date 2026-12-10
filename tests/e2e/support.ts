@@ -1088,6 +1088,7 @@ export type PrintedFrame = {
   firstGroup: number;
   units: string[];
   chapters: (string | null)[];
+  opens: boolean;
 };
 
 export async function printedStudyFrames(page: Page): Promise<PrintedFrame[]> {
@@ -1113,6 +1114,8 @@ export async function printedStudyFrames(page: Page): Promise<PrintedFrame[]> {
           firstGroup,
           units: units.map((unit) => unit.getAttribute('data-print-unit') ?? ''),
           chapters: units.map((unit) => unit.getAttribute('data-chapter')),
+          // Lot « Quartier » — la page s'ouvre d'elle-même (les ventes, chaque bloc du quartier).
+          opens: units[0]?.getAttribute('data-new-page') === 'true',
         };
       }),
     );
@@ -1148,7 +1151,7 @@ export async function expectStudyPrintedWell(page: Page): Promise<PrintedFrame[]
       frame.room + 1,
     );
     const next = printed[index + 1];
-    if (next) {
+    if (next && !next.opens) {
       expect(
         frame.used + next.firstGroup,
         `page ${frame.number} : « ${next.units[0]} » y tenait (${frame.units.join(', ')})`,

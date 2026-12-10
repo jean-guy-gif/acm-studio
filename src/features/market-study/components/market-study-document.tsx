@@ -948,6 +948,7 @@ function PrintedStudy({ document, vivreIci }: DocumentProps & { vivreIci: ReactN
       data-print-unit={attrs.kind}
       data-chapter={attrs.chapter}
       data-keep-next={attrs.keepWithNext ? 'true' : undefined}
+      data-new-page={attrs.newPage ? 'true' : undefined}
       data-mm={Math.round(attrs.mm * 10) / 10}
     >
       {content}
