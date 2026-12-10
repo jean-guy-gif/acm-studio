@@ -4,7 +4,7 @@ import {
 } from '@/features/comparable-import/utils/extract-listing-key';
 import type { CompetitorCandidate } from '@/features/competitor-search/types';
 import { normalizePropertyType } from '@/features/competitor-search/utils/normalize-property-type';
-import { DEMO_LISTING_HOST, DEMO_PORTAL } from '@/features/demo/constants';
+import { DEMO_PORTAL } from '@/features/demo/constants';
 import {
   EXPOSURE_LABELS,
   GENERAL_CONDITION_LABELS,
@@ -18,6 +18,7 @@ import {
   formatRelativeSince,
   formatSquareMeters,
 } from '@/lib/format';
+import { openableListingUrl } from '@/lib/listing-link';
 
 // Mission 152 (partie B) — la fiche complète d'un bien, pour le conseiller SEUL, pour qu'il soit
 // sûr des biens qu'il propose (Jean-Guy, 11/11) : toutes les photos, le prix et ses dates, toutes
@@ -116,19 +117,6 @@ export function httpsPhotos(values: readonly unknown[], max = 40): string[] {
   return photos;
 }
 
-function onlineUrl(raw: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    const host = url.hostname.toLowerCase();
-    if (host === DEMO_LISTING_HOST || host.endsWith(`.${DEMO_LISTING_HOST}`)) return null;
-    return url.href;
-  } catch {
-    return null;
-  }
-}
-
 // Le portail d'une annonce, nommé (« SeLoger ») ; celui de la démonstration ne se nomme pas.
 export function portalOf(url: string | null): string | null {
   if (!url) return null;
@@ -207,7 +195,7 @@ export function sheetCharacteristics(facts: SheetFacts): SheetCharacteristic[] {
 
 export function buildPropertySheet(facts: SheetFacts, now: Date = new Date()): PropertySheet {
   const external = facts.origin !== 'agency';
-  const url = external ? onlineUrl(facts.listingUrl) : null;
+  const url = external ? openableListingUrl(facts.listingUrl) : null;
   const portal = external ? portalOf(facts.listingUrl) : null;
   const priceLine = [
     facts.price != null && facts.priceSeenOn
