@@ -8,7 +8,8 @@ import type {
   MarketStudyStory,
   StudyCard,
   StudyChapter,
-  StudyTile,
+  StudyQuartierPage,
+  StudyQuartierRow,
 } from '@/features/market-study/types';
 import type { NeighbourhoodDocumentContent } from '@/features/neighbourhood-link/components/neighbourhood-document';
 import {
@@ -84,9 +85,8 @@ const CARDS_PER_PAGE = 3;
 // Le classement se coupe à ces nombres de lignes, page par page : le résumé cite ses vraies pages.
 const RANKING_ROWS_FIRST = 9;
 const RANKING_ROWS_NEXT = 18;
-// Le quartier : au-delà de cette hauteur estimée, « Comment en parler », Vivre ici et l'avis passent
-// sur une seconde page, explicitement.
-const QUARTIER_ONE_PAGE_MM = 262;
+// Lot « Quartier » — les permis listés sur leur page, les plus proches d'abord ; les autres comptés.
+const QUARTIER_PERMITS_SHOWN = 10;
 
 const positive = (value: number | null | undefined): number | null =>
   value != null && Number.isFinite(value) && value > 0 ? value : null;
@@ -166,28 +166,6 @@ export function rankingChunks<T>(rows: T[]): T[][] {
   for (let i = RANKING_ROWS_FIRST; i < rows.length; i += RANKING_ROWS_NEXT)
     chunks.push(rows.slice(i, i + RANKING_ROWS_NEXT));
   return chunks;
-}
-
-// La hauteur estimée de la page du quartier, en millimètres.
-export function quartierHeight(parts: {
-  tileLines: number;
-  riskCells: number;
-  condominium: boolean;
-  vivreIci: boolean;
-  avis: boolean;
-}): number {
-  // Mesuré à l'impression sur le dossier de démonstration (20/11) : le bandeau sur trois lignes,
-  // les cases, la grille des risques par rangée de deux, « Comment en parler », la copropriété et
-  // Vivre ici côte à côte, l'avis, la date et les espaces.
-  return (
-    BAND_MM +
-    (parts.tileLines > 0 ? 22 + parts.tileLines * 5 : 0) +
-    (parts.riskCells > 0 ? 18 + Math.ceil(parts.riskCells / 2) * 12.5 : 0) +
-    24 +
-    (parts.condominium ? 38 : parts.vivreIci ? 26 : 0) +
-    (parts.avis ? 22 : 0) +
-    18
-  );
 }
 
 // Les six ventes les plus proches du bien : la règle est partagée avec le choix du conseiller
@@ -412,7 +390,6 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
     const kept = keptIndexes
       .map((index) => ({ index, sale: list[index]! }))
       .sort((a, b) => b.sale.month.localeCompare(a.sale.month) || a.index - b.index);
-    const markOf = new Map(kept.map((entry, i) => [entry.index, i + 1]));
     const prices = list.map((sale) => sale.price);
     const surfaceRange =
       salesBlock.surfaceMin != null && salesBlock.surfaceMax != null
@@ -454,8 +431,13 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
     // Le grand titre dit toutes les ventes reçues : leurs prix extrêmes, même non cochées.
     const bandLow = chosen && salesBlock.receivedPrices ? salesBlock.receivedPrices.low : low;
     const bandHigh = chosen && salesBlock.receivedPrices ? salesBlock.receivedPrices.high : high;
-    const short = (value: number) =>
-      q.sales.shortPrice(formatNumber(Math.round(value / 1000), { language }));
+    const tableNote = chosen
+      ? kept.length < count
+        ? s.sales.chosenNote(kept.length, count)
+        : null
+      : likeness && kept.length < list.length
+        ? s.sales.tableNote(likeness)
+        : null;
     sales = {
       band: {
         number: numberOf('sales'),
@@ -464,40 +446,31 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
           from: euro(bandLow),
           to: euro(bandHigh),
         }),
+        // Lot « Quartier » (planche Q2) — les grands chiffres : les ventes reçues, le rayon, l'année.
+        kpis: [
+          { value: String(count), label: s.sales.kpiCount(count, kind, surfaceRange) },
+          ...(radius ? [{ value: radius, label: s.quartier.around }] : []),
+          { value: String(since), label: s.sales.kpiSince },
+        ],
       },
-      points: list.map((sale, index) => ({
-        month: sale.month,
-        price: sale.price,
-        mark: markOf.get(index) ?? null,
-      })),
-      low: short(low),
-      high: short(high),
-      legendKept: s.sales.legendKept(kept.length),
-      legendOthers:
-        list.length > kept.length ? s.sales.legendOthers(list.length - kept.length) : null,
       tableTitle: chosen
         ? s.sales.chosenTitle(kept.length, kind)
         : s.sales.tableTitle(list.length, kept.length, kind, likeness != null),
-      tableNote: chosen
-        ? kept.length < count
-          ? s.sales.chosenNote(kept.length, count)
-          : null
-        : likeness && kept.length < list.length
-          ? s.sales.tableNote(likeness)
-          : null,
-      columns: q.sales.columns,
-      rows: kept.map((entry, i) => ({
-        mark: i + 1,
+      tableNote,
+      columns: s.sales.columnsSold,
+      rows: kept.map((entry) => ({
         month: formatMonth(entry.sale.month, language),
         street: entry.sale.street,
-        rooms: entry.sale.rooms != null ? String(entry.sale.rooms) : null,
-        surface:
+        // Les ventes sont situées à 50 m près (M159) : « à environ 100 m ».
+        distance: entry.sale.distance != null ? q.sales.about(meters(entry.sale.distance)) : null,
+        sold: s.sales.sold(
+          entry.sale.type ?? kind,
           entry.sale.surface != null ? formatSquareMeters(entry.sale.surface, { language }) : null,
-        distance: entry.sale.distance != null ? meters(entry.sale.distance) : null,
+          entry.sale.rooms,
+        ),
         price: euro(entry.sale.price),
       })),
-      readTitle: s.sales.readTitle,
-      read: s.sales.read,
+      note: [tableNote, ...s.sales.read].filter(Boolean).join(' '),
       avis: s.sales.avis(
         kept.length,
         kind,
@@ -548,147 +521,235 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
     const parcelCount = planning
       ? PLANNING_CATEGORIES.reduce((sum, category) => sum + planning.parcel.counts[category], 0)
       : 0;
+    const levelCount = (level: { counts: Record<(typeof PLANNING_CATEGORIES)[number], number> }) =>
+      PLANNING_CATEGORIES.reduce((sum, category) => sum + level.counts[category], 0);
     const radius = permits?.radius != null ? meters(permits.radius) : meters(300);
     const permitsCount = permits?.build.length ?? 0;
     const permitsPhrase = permitsView ? s.quartier.permits(permitsCount, radius) : null;
-    const conclusion = planningView
+    const planningPhrase = planningView
       ? parcelCount === 0
         ? s.quartier.parcelNothing
         : s.quartier.parcelCount(parcelCount)
-      : permitsPhrase
-        ? permitsPhrase
-        : risksView
-          ? s.quartier.risks
-          : s.quartier.figures;
+      : null;
+    // Le titre du chapitre au résumé suit l'ordre des pages : les permis, les risques, l'urbanisme.
+    const conclusion =
+      permitsPhrase ??
+      (risksView ? s.quartier.risks : null) ??
+      planningPhrase ??
+      s.quartier.figures;
     const dwellings = permits?.build
       .map((permit) => permit.dwellings)
       .filter((value): value is number => value != null);
-    const avis = risks?.floodArea
-      ? s.quartier.avisFlood
-      : permitsView
-        ? s.quartier.avisPermits(
-            permitsCount,
-            // « en tout » seulement quand chaque permis dit son nombre de logements.
-            dwellings && dwellings.length > 0 && dwellings.length === permitsCount
-              ? dwellings.reduce((a, b) => a + b, 0)
-              : null,
-            radius,
-          )
-        : planningView
-          ? s.quartier.avisParcel(parcelCount)
-          : risksView
-            ? s.quartier.avisRisks
-            : null;
-    const tile = (
-      found: ReturnType<typeof view>,
-      detail: (legend: { title: string; text: string }[]) => string[],
-    ): StudyTile | null =>
-      found && found.kind === 'rings'
-        ? {
-            title: found.title,
-            headline: found.headline,
-            detail: detail(found.legend),
-            source: found.source,
-          }
-        : null;
-    const cells: { title: string; text: string }[] = [];
-    if (risksView && risksView.kind === 'risks') {
-      for (const gauge of risksView.gauges)
-        cells.push({ title: gauge.title, text: `${gauge.caption} · ${gauge.scale.toLowerCase()}` });
-      if (risksView.flood)
-        cells.push({ title: risksView.flood.title, text: risksView.flood.caption });
-      if (risksView.disasters)
-        cells.push({
-          title: risksView.disasters.title,
-          text: `${risksView.disasters.caption} · ${risksView.disasters.scale.toLowerCase()}`,
-        });
-    }
-    if (populationView && populationView.kind === 'population')
-      cells.push({
-        title: s.quartier.residents,
-        text: `${populationView.groups
-          .map((group) => `${group.value} ${group.label}`)
-          .join(
-            ' · ',
-          )} · ${populationView.scale.charAt(0).toLowerCase()}${populationView.scale.slice(1)}`,
-      });
-    quartier = {
-      band: {
-        number: numberOf('quartier'),
-        title: s.quartier.title(conclusion),
-        lead: s.quartier.lead(
-          (
-            [
-              planningView ? 'planning' : null,
-              permitsView ? 'permits' : null,
-              risksView ? 'risks' : null,
-              populationView ? 'population' : null,
-              condominiumView ? 'condominium' : null,
-            ] as const
-          ).filter((part): part is NonNullable<typeof part> => part != null),
-        ),
-      },
-      planning: tile(planningView, (legend) =>
-        legend
-          .slice(1)
-          .filter((line) => line.text !== q.nothing)
-          .map((line) => `${line.title}${language === 'en' ? ':' : '\u00a0:'} ${line.text}`),
-      ),
-      permits: tile(permitsView, (legend) =>
-        legend.map((line) => [line.title, line.text].filter(Boolean).join(' · ')),
-      ),
-      risks:
-        cells.length > 0
-          ? {
-              title: risksView?.title ?? populationView!.title,
-              cells,
-              source: [
-                [risksView ? q.sources.risques : null, populationView ? q.sources.population : null]
-                  .filter(Boolean)
-                  .join(' · '),
-                risksView ? s.quartier.risksNote : null,
+    const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+    const bare = (text: string) => text.replace(/\.$/, '');
+    const frozen = q.frozen(formatDay(input.quartier!.takenAt, language));
+    const sourceOf = (...parts: (string | null | undefined)[]) =>
+      [...parts, frozen]
+        .filter((part): part is string => Boolean(part))
+        .map((part) => part.replace(/\.$/, ''))
+        .join('. ') + '.';
+    const pages: StudyQuartierPage[] = [];
+    // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché, dans l'ordre : les permis, les
+    // risques, l'urbanisme, la population, la copropriété. Chaque fait dit son échelle (M159).
+    if (permitsView && permitsView.kind === 'rings' && permits) {
+      const sorted = [...permits.build].sort(
+        (a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity),
+      );
+      const shownPermits = sorted.slice(0, QUARTIER_PERMITS_SHOWN);
+      pages.push({
+        block: 'permis',
+        band: {
+          number: null,
+          title: capital(permitsPhrase!),
+          lead: s.quartier.permitsLead(permitsCount),
+          kpis: [
+            { value: String(permitsCount), label: s.quartier.permitsKpi(permitsCount) },
+            { value: radius, label: s.quartier.around },
+            ...(permits.since != null
+              ? [{ value: String(permits.since), label: s.quartier.permitsSince }]
+              : []),
+          ],
+        },
+        heading: null,
+        rows: [
+          ...shownPermits.map((permit) => ({
+            title: permit.street ?? '',
+            gauge: null,
+            text: q.permits.line({
+              dwellings: permit.dwellings,
+              surface:
+                permit.surface != null ? formatSquareMeters(permit.surface, { language }) : null,
+              state: permit.state,
+              month: permit.authorizedOn
+                ? formatMonth(permit.authorizedOn.slice(0, 7), language)
+                : null,
+              distance: permit.distance != null ? meters(permit.distance) : null,
+            }),
+            scale: null,
+          })),
+          ...(sorted.length > shownPermits.length
+            ? [
+                {
+                  title: '',
+                  gauge: null,
+                  text: s.quartier.permitsMore(sorted.length - shownPermits.length),
+                  scale: null,
+                },
               ]
-                .filter(Boolean)
-                .join('. '),
-            }
-          : null,
-      condominium:
-        condominiumView && condominiumView.kind === 'condominium'
-          ? {
-              title: condominiumView.title,
-              headline: condominiumView.headline,
-              detail: [
-                condominiumView.scale,
-                // Le nombre de lots est déjà dans la phrase : seul le syndic s'ajoute.
-                ...condominiumView.chips
-                  .filter((chip) => chip.text !== q.condominium.lots)
-                  .map((chip) => `${chip.big} ${chip.text}`),
-              ],
-              source: condominiumView.source,
-            }
-          : null,
-      talkTitle: s.quartier.talkTitle,
-      split: false,
-      talk: s.quartier.talk,
-      frozen: q.frozen(formatDay(input.quartier!.takenAt, language)),
-      avis,
-    };
-    quartier.split =
-      quartierHeight({
-        tileLines: Math.max(
-          quartier.planning ? quartier.planning.detail.length + 2 : 0,
-          quartier.permits ? quartier.permits.detail.length + 2 : 0,
+            : []),
+        ],
+        talk: false,
+        avis: s.quartier.avisPermits(
+          permitsCount,
+          // « en tout » seulement quand chaque permis dit son nombre de logements.
+          dwellings && dwellings.length > 0 && dwellings.length === permitsCount
+            ? dwellings.reduce((a, b) => a + b, 0)
+            : null,
+          radius,
         ),
-        riskCells: cells.length,
-        condominium: quartier.condominium != null,
-        vivreIci: input.neighbourhood != null,
-        avis: avis != null,
-      }) > QUARTIER_ONE_PAGE_MM;
-    const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+        source: sourceOf(permitsView.source),
+      });
+    }
+    if (risksView && risksView.kind === 'risks' && risks) {
+      const rows: StudyQuartierRow[] = [];
+      if (risksView.flood)
+        rows.push({
+          title: s.quartier.floodTitle,
+          gauge: null,
+          text: risksView.flood.caption,
+          scale: s.quartier.inCommune,
+        });
+      // L'ordre de la planche Q3 : l'inondation, les argiles (à l'adresse), le séisme, le radon.
+      const order = [q.risks.clay, q.risks.earthquake, q.risks.radon];
+      const gauges = [...risksView.gauges].sort(
+        (a, b) => order.indexOf(a.title) - order.indexOf(b.title),
+      );
+      for (const gauge of gauges)
+        rows.push({
+          title: gauge.title,
+          gauge: {
+            value: gauge.value,
+            max: gauge.labels.length,
+            label: s.quartier.outOf(gauge.value, gauge.labels.length),
+          },
+          text: gauge.caption,
+          scale:
+            gauge.scale === q.scale.address ? s.quartier.atAddress(kind) : s.quartier.inCommune,
+        });
+      const disasters = risks.disasters;
+      pages.push({
+        block: 'risques',
+        band: {
+          number: null,
+          title: s.quartier.risksTitle(rows.length),
+          lead: s.quartier.risksLead(rows.length),
+          kpis: disasters
+            ? [
+                {
+                  value: String(disasters.count),
+                  label: s.quartier.disastersTotal(
+                    disasters.count,
+                    disasters.latest ? formatDay(disasters.latest, language) : null,
+                  ),
+                },
+                // Trois sortes au plus en grand : au-delà, les dernières comptées ensemble.
+                ...(disasters.types.length > 3
+                  ? [
+                      ...disasters.types.slice(0, 2),
+                      {
+                        kind: 'other' as const,
+                        count: disasters.types.slice(2).reduce((sum, type) => sum + type.count, 0),
+                      },
+                    ]
+                  : disasters.types
+                ).map((type) => ({
+                  value: String(type.count),
+                  label: s.quartier.disasterKind(type.kind, type.count),
+                })),
+              ]
+            : [],
+          note: disasters && disasters.count > 0 ? s.quartier.disastersNote : null,
+        },
+        heading: rows.length > 0 ? s.quartier.permanent : null,
+        rows,
+        talk: true,
+        avis: risks.floodArea ? s.quartier.avisFlood : s.quartier.avisRisks,
+        source: sourceOf(risksView.source, s.quartier.risksNote),
+      });
+    }
+    if (planningView && planningView.kind === 'rings' && planning) {
+      pages.push({
+        block: 'urbanisme',
+        band: {
+          number: null,
+          title: capital(planningPhrase!),
+          lead: s.quartier.planningLead,
+          // Ce qui est compté, et où : sur la parcelle, à moins de 40 m, de 40 à 300 m.
+          kpis: [
+            [parcelCount, s.quartier.planningPlaces.parcel],
+            [levelCount(planning.within40), s.quartier.planningPlaces.near(meters(40))],
+            [levelCount(planning.within300), s.quartier.planningPlaces.around('40', meters(300))],
+          ].map(([count, place]) => ({
+            value: String(count),
+            label: s.quartier.planningKpi(count as number, place as string),
+          })),
+        },
+        heading: null,
+        rows: planningView.legend.map((line) => ({
+          title: line.title,
+          gauge: null,
+          text: line.text,
+          scale: null,
+        })),
+        talk: false,
+        avis: s.quartier.avisParcel(parcelCount),
+        source: sourceOf(planningView.source),
+      });
+    }
+    if (populationView && populationView.kind === 'population') {
+      pages.push({
+        block: 'population',
+        band: {
+          number: null,
+          title: bare(populationView.headline),
+          lead: populationView.scale,
+          kpis: populationView.groups.map((group) => ({ value: group.value, label: group.label })),
+        },
+        heading: null,
+        rows: [],
+        talk: false,
+        avis: null,
+        source: sourceOf(populationView.source),
+      });
+    }
+    if (condominiumView && condominiumView.kind === 'condominium') {
+      pages.push({
+        block: 'copropriete',
+        band: {
+          number: null,
+          title: bare(condominiumView.headline),
+          lead: condominiumView.scale,
+          // Un nombre en grand ; un fait qui n'est pas un nombre (le mandat du syndic) en ligne.
+          kpis: condominiumView.chips
+            .filter((chip) => /^\d/.test(chip.big))
+            .map((chip) => ({ value: chip.big, label: chip.text })),
+        },
+        heading: null,
+        rows: condominiumView.chips
+          .filter((chip) => !/^\d/.test(chip.big))
+          .map((chip) => ({ title: chip.big, gauge: null, text: chip.text, scale: null })),
+        talk: false,
+        avis: null,
+        source: sourceOf(condominiumView.source),
+      });
+    }
+    // Le numéro du chapitre sur sa première page.
+    if (pages[0]) pages[0].band.number = numberOf('quartier');
+    quartier = { pages, talkTitle: s.quartier.talkTitle, talk: s.quartier.talk };
     quartierItem = {
       title: s.quartier.item(conclusion),
       sub: [
-        permitsPhrase && planningView ? capital(permitsPhrase) : null,
+        planningPhrase && planningPhrase !== conclusion ? `${capital(planningPhrase)}.` : null,
         risksView ? s.quartier.riskPapers : null,
       ]
         .filter(Boolean)

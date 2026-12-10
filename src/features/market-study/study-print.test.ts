@@ -2,10 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import {
-  MarketStudyDocument,
-  SalesFrise,
-} from '@/features/market-study/components/market-study-document';
+import { MarketStudyDocument } from '@/features/market-study/components/market-study-document';
 import {
   buildMarketStudy,
   type MarketStudyCompetitorRow,
@@ -185,8 +182,10 @@ describe('l’Étude imprimée : des pages pleines', () => {
       // (le dernier bloc n'a pas d'espace après lui).
       if (page.units.length > 1) expect(page.mm - PRINT_GAP_MM).toBeLessThanOrEqual(PRINT_ROOM_MM);
       // La page suivante commence par un bloc qui n'y tenait pas.
+      // (Lot « Quartier » : sauf une page qui s'ouvre d'elle-même, les ventes et chaque bloc du
+      // quartier.)
       const next = pages[i + 1];
-      if (next)
+      if (next && !next.units[0]!.newPage)
         expect(page.mm + firstGroup(next.units) - PRINT_GAP_MM).toBeGreaterThan(
           PRINT_ROOM_MM - PRINT_SAFETY_MM,
         );
@@ -230,9 +229,20 @@ describe('l’Étude imprimée : des pages pleines', () => {
     const units: PrintUnit[] = [
       { kind: 'card', index: 0, mm: 200 },
       { kind: 'band', chapter: 'sales', mm: 50, keepWithNext: true },
-      { kind: 'sales-frise', mm: 60 },
+      { kind: 'sales-note', mm: 60 },
     ];
     expect(paginateUnits(units, 270).map((page) => page.units.length)).toEqual([1, 2]);
+    // Lot « Quartier » — un bloc qui ouvre sa page : jamais sous ce qui précède, même s'il y tient.
+    expect(
+      paginateUnits(
+        [
+          { kind: 'card', index: 0, mm: 50 },
+          { kind: 'band', chapter: 'quartier', mm: 40, keepWithNext: true, newPage: true },
+          { kind: 'quartier-rows', mm: 30 },
+        ],
+        270,
+      ).map((page) => page.units.map((unit) => unit.kind)),
+    ).toEqual([['card'], ['band', 'quartier-rows']]);
     expect(
       paginateUnits(
         [
@@ -264,22 +274,6 @@ describe('l’Étude imprimée : un numéro dans chaque page', () => {
     expect(numbers).toEqual(Array.from({ length: total - 1 }, (_, i) => [i + 2, total]));
     // Plus de numéro confié au navigateur : il ne l'imprimait pas chez Jean-Guy.
     expect(html).not.toContain('counter(page)');
-  });
-});
-
-describe('la frise des ventes : jamais un prix sur l’axe des années', () => {
-  it('le prix le plus bas et le plus haut s’écrivent au-dessus de l’axe', () => {
-    const sales = buildMarketStudy(garcia()).story.sales!;
-    for (const width of [640, 360]) {
-      const svg = renderToStaticMarkup(createElement(SalesFrise, { sales, width, className: '' }));
-      const axis = Number(/<line[^>]*y1="([\d.]+)"/.exec(svg)![1]);
-      const labels = [...svg.matchAll(/<text data-price-label=""[^>]*\by="([\d.]+)"/g)].map(
-        (match) => Number(match[1]),
-      );
-      expect(labels).toHaveLength(2);
-      // Une ligne de 10 px se lit au-dessus de sa ligne de base : elle doit finir avant l'axe.
-      for (const y of labels) expect(y).toBeLessThanOrEqual(axis - 4);
-    }
   });
 });
 
@@ -564,7 +558,9 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
           if (index === 0) {
             // En tête de page : ce qui suit commence sur la même page.
             expect(following, `${name}\u00a0: un avis seul sur sa page`).toBeDefined();
-            expect(following!.chapter, name).not.toBe(unit.chapter);
+            // Le chapitre suivant, ou la page suivante du même chapitre qui s'ouvre d'elle-même
+            // (une page par bloc du quartier, lot « Quartier »).
+            if (!following!.newPage) expect(following!.chapter, name).not.toBe(unit.chapter);
           } else {
             // Sinon, derrière le dernier bloc de son chapitre.
             expect(previous!.chapter, name).toBe(unit.chapter);
@@ -604,6 +600,8 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
         if (at < 1) continue;
         const group = units.slice(0, at);
         if (!group.slice(0, -1).every((unit) => unit.keepWithNext)) continue;
+        // Lot « Quartier » — une page qui s'ouvre d'elle-même n'est pas descendue avec son avis.
+        if (group[0]!.newPage) continue;
         const before = pages[p - 1]!;
         const cost = group.reduce(
           (sum, unit, k) =>
@@ -634,7 +632,8 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
     expect(cut).toBeLessThan(sweep.length / 50);
     expect(descended).toBeGreaterThan(0);
     expect(descended).toBeLessThan(sweep.length / 50);
-  });
+    // Plus d'un millier d'Études : sur la machine de la CI, plus de 5 s (lot « Quartier »).
+  }, 30_000);
 
   it('quand rien d’entier ne peut commencer sous l’avis, sur de vraies Études', () => {
     const flat = (data: MarketStudyInput): MarketStudyInput => ({
@@ -645,19 +644,18 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
     });
     const kindsOf = (data: MarketStudyInput) =>
       buildMarketStudy(data).story.print.pages.map((page) => page.units.map((unit) => unit.kind));
-    // Un appartement, le lien « Vivre ici », les ventes seules, pas de prix : « La suite » remplit
-    // presque une page et ne tient pas sous l'avis des ventes. Elle commence sous lui et se coupe
-    // après les papiers ; « Comment lire ces chiffres » ne descend pas, aucune page presque vide.
+    // Un appartement, le lien « Vivre ici », les ventes seules, pas de prix. Lot « Quartier » : sans
+    // frise, la page des ventes s'ouvre sous l'avis des biens en vente et garde son tableau et son
+    // avis ; « La suite » a sa page, entière.
     const sales = kindsOf(
       flat({ ...many(5), studyPrice: null, quartier: { ...quartier, keys: ['ventes'] } }),
     );
-    const read = sales.findIndex((page) => page.includes('sales-read'));
-    expect(sales[read]!.at(-1)).toBe('sales-read');
-    expect(sales[read]).toContain('sales-table');
-    expect(sales[read + 1]).toEqual(['avis', 'next-head', 'next-papers']);
-    expect(sales[read + 2]![0]).toBe('next-vivre');
-    expect(sales[read + 2]!.at(-1)).toBe('next-mentions');
-    expect(sales).toHaveLength(read + 3);
+    const table = sales.findIndex((page) => page.includes('sales-head'));
+    expect(sales[table]!.slice(0, 3)).toEqual(['avis', 'band', 'sales-head']);
+    expect(sales[table]!.slice(-2)).toEqual(['sales-note', 'avis']);
+    expect(sales[table + 1]![0]).toBe('next-head');
+    expect(sales[table + 1]!.at(-1)).toBe('next-mentions');
+    expect(sales).toHaveLength(table + 2);
     // Le même, avec un prix et 12 lignes au classement : le classement remplit sa page, son avis
     // ne peut ni rester ni l'emmener ; « La suite » commence sous lui, coupée au même endroit.
     const ranking = kindsOf(flat({ ...many(11), quartier: { ...quartier, keys: ['ventes'] } }));
@@ -871,25 +869,32 @@ describe('les hauteurs : la géométrie imprimée et la largeur réelle des cara
     },
   };
 
-  it('Mme Garcia : « Comment en parler à un acheteur » fait quatre lignes, l’avis du quartier reste sur sa page', () => {
+  it('Mme Garcia : « Comment en parler à un acheteur » sur la page des risques, avec son avis', () => {
     const pages = buildMarketStudy(garciaPrinted).story.print.pages;
-    expect(pages).toHaveLength(7);
-    const at = pages.findIndex((page) =>
-      page.units.some((unit) => unit.kind === 'band' && unit.chapter === 'quartier'),
-    );
-    expect(pages[at]!.units.map((unit) => unit.kind)).toEqual([
+    const risks = pages.find((page) => page.units.some((unit) => unit.kind === 'quartier-talk'))!;
+    expect(risks.units.map((unit) => unit.kind)).toEqual([
       'band',
-      'quartier-tiles',
-      'quartier-risks',
+      'quartier-rows',
       'quartier-talk',
-      'quartier-extra',
       'avis',
     ]);
-    expect(pages[at + 1]!.units[0]!.kind).toBe('next-head');
     // Mesuré à l'impression : 25,9 mm (le titre, puis quatre lignes de 17,5 px), plus 3 mm d'espace.
-    const talk = pages[at]!.units.find((unit) => unit.kind === 'quartier-talk')!;
+    const talk = risks.units.find((unit) => unit.kind === 'quartier-talk')!;
     expect(talk.mm).toBeGreaterThan(28.5);
     expect(talk.mm).toBeLessThan(29.5);
+  });
+
+  it('lot « Quartier » : une page par bloc coché, chacune ouverte d’elle-même', () => {
+    const pages = buildMarketStudy(garciaPrinted).story.print.pages;
+    const bands = pages.flatMap((page, index) =>
+      page.units
+        .filter((unit) => unit.kind === 'band' && unit.chapter === 'quartier')
+        .map((unit) => ({ index, first: page.units[0] === unit, newPage: unit.newPage })),
+    );
+    expect(bands).toHaveLength(5);
+    // Chacune sur sa page ; un bandeau ouvre sa page, sauf sous l'avis du bloc d'avant (règle 2).
+    expect(new Set(bands.map((band) => band.index)).size).toBe(5);
+    expect(bands.every((band) => band.newPage)).toBe(true);
   });
 
   it('les hauteurs mesurées sur les pages réelles de la démo, au demi-millimètre', () => {
@@ -899,21 +904,24 @@ describe('les hauteurs : la géométrie imprimée et la largeur réelle des cara
       PRINT_GAP_MM;
     // Une fiche sans différence ou presque : 62 mm.
     expect(mm('card')).toBeCloseTo(62, 0);
-    // Le bandeau des biens en vente : 51,2 mm ; les risques : 54,5 mm ; l'urbanisme et les permis :
-    // 41,6 mm (mesures du 23/11 sur l'essai).
+    // Le bandeau des biens en vente : 51,2 mm (mesure du 23/11 sur l'essai).
     expect(Math.abs(mm('band', 'competitors') - 51.2)).toBeLessThan(0.6);
-    expect(Math.abs(mm('quartier-risks') - 54.5)).toBeLessThan(0.6);
-    expect(Math.abs(mm('quartier-tiles') - 41.6)).toBeLessThan(0.6);
+    // Lot « Quartier » — mesurés à l'impression le 10/12 (Chromium, Montserrat et Rajdhani) : le
+    // bandeau des permis et ses grands chiffres, 64,3 mm ; les lignes des risques, 73,8 mm. Jamais
+    // estimés plus courts ; un peu plus longs, la page garde de la marge.
+    const at = (kind: string, block: string) => {
+      const story = buildMarketStudy(garciaPrinted).story;
+      const index = story.quartier!.pages.findIndex((page) => page.block === block);
+      return (
+        units.find(
+          (unit) => unit.kind === kind && unit.chapter === 'quartier' && unit.index === index,
+        )!.mm - PRINT_GAP_MM
+      );
+    };
+    expect(at('band', 'permis')).toBeGreaterThan(64.3 - 0.6);
+    expect(at('band', 'permis')).toBeLessThan(64.3 + 3);
+    expect(at('quartier-rows', 'risques')).toBeGreaterThan(73.8 - 0.6);
+    expect(at('quartier-rows', 'risques')).toBeLessThan(73.8 + 3);
     expect(Math.abs(mm('next-head') - 55.6)).toBeLessThan(0.8);
-  });
-
-  it('une case seule d’urbanisme ou de permis garde sa demi-largeur : elle est plus haute', () => {
-    const one = (keys: ('urbanisme' | 'permis')[]) =>
-      buildMarketStudy({ ...garciaPrinted, quartier: { ...quartier, keys } })
-        .story.print.pages.flatMap((page) => page.units)
-        .find((unit) => unit.kind === 'quartier-tiles')!.mm;
-    // Seule ou à côté de l'autre, la case des permis a la même largeur, donc la même hauteur.
-    expect(one(['permis'])).toBeCloseTo(one(['urbanisme', 'permis']), 5);
-    expect(one(['urbanisme'])).toBeLessThanOrEqual(one(['urbanisme', 'permis']));
   });
 });

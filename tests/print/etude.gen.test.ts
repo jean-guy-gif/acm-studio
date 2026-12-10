@@ -150,6 +150,29 @@ function base(): MarketStudyInput {
 }
 
 const blocks = parseNeighbourhoodBlocks(clientView)!;
+// Lot « Quartier » — les ventes cochées une par une : quelques-unes, ou toutes.
+const sales = blocks.ventes!;
+const chosenBlocks = (kept: number) => ({
+  ...blocks,
+  ventes: {
+    ...sales,
+    chosen: true,
+    received: sales.list.length,
+    receivedPrices: {
+      low: Math.min(...sales.list.map((sale) => sale.price)),
+      high: Math.max(...sales.list.map((sale) => sale.price)),
+    },
+    // Au-delà des ventes du fichier d'exemple, les mêmes, d'autres mois : le tableau imprimé qui
+    // continue sur la page suivante.
+    list: Array.from({ length: kept }, (_, i) => {
+      const sale = sales.list[i % sales.list.length]!;
+      const shift = Math.floor(i / sales.list.length);
+      return shift === 0
+        ? sale
+        : { ...sale, month: `${2021 + shift}-0${1 + (i % 9)}`, price: sale.price + shift * 1000 };
+    }),
+  },
+});
 const link = {
   url: 'https://app.myacademia.ai/l/abc',
   validUntil: '2026-12-23T00:00:00.000Z',
@@ -158,7 +181,8 @@ const link = {
 };
 
 // Sans quartier, tous les blocs, puis chaque bloc seul et les paires qui partagent une case.
-const KEYSETS: ((typeof NEIGHBOURHOOD_BLOCK_KEYS)[number][] | null)[] = [
+type Keys = (typeof NEIGHBOURHOOD_BLOCK_KEYS)[number][];
+const KEYSETS: (Keys | { keys: Keys; chosen: number } | null)[] = [
   null,
   [...NEIGHBOURHOOD_BLOCK_KEYS],
   ['urbanisme'],
@@ -171,6 +195,10 @@ const KEYSETS: ((typeof NEIGHBOURHOOD_BLOCK_KEYS)[number][] | null)[] = [
   ['ventes'],
   ['permis', 'ventes'],
   ['urbanisme', 'permis', 'risques', 'population', 'copropriete'],
+  { keys: ['ventes'], chosen: 3 },
+  { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: sales.list.length },
+  { keys: ['ventes'], chosen: 30 },
+  { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: 18 },
 ];
 
 it('fabrique les Études du banc', () => {
@@ -189,10 +217,12 @@ it('fabrique les Études du banc', () => {
   for (const language of ['fr', 'en'] as const)
     for (const n of FONT ? [1, 5, 12] : [1, 3, 5, 8, 12])
       for (const priced of [true, false])
-        for (const keys of KEYSETS)
+        for (const keyset of KEYSETS)
           for (const cards of ['variees', 'egales', 'simples'] as const)
             for (const vivre of [false, true])
               for (const flat of [false, true]) {
+                const keys = keyset == null || Array.isArray(keyset) ? keyset : keyset.keys;
+                const chosen = keyset == null || Array.isArray(keyset) ? null : keyset.chosen;
                 if (cards === 'simples' && n !== 5) continue;
                 if (cards === 'egales' && vivre) continue;
                 const whole = keys == null || keys.length === 6 || keys.join() === 'ventes';
@@ -202,7 +232,13 @@ it('fabrique les Études du banc', () => {
                   ...base(),
                   language,
                   studyPrice: priced ? base().studyPrice : null,
-                  quartier: keys ? { blocks, keys, takenAt: '2026-11-17T18:00:00Z' } : null,
+                  quartier: keys
+                    ? {
+                        blocks: chosen ? chosenBlocks(chosen) : blocks,
+                        keys,
+                        takenAt: '2026-11-17T18:00:00Z',
+                      }
+                    : null,
                   neighbourhood: vivre ? link : null,
                   property: flat
                     ? { ...base().property!, property_type: 'Appartement' }
@@ -222,7 +258,7 @@ it('fabrique les Études du banc', () => {
                   language,
                   `${n}c`,
                   priced ? 'prix' : 'sansprix',
-                  keys ? keys.join('+') : 'sansquartier',
+                  keys ? `${keys.join('+')}${chosen ? `-${chosen}cochees` : ''}` : 'sansquartier',
                   cards,
                   vivre ? 'vivre' : 'sansvivre',
                   flat ? 'appartement' : 'maison',

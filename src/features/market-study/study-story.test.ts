@@ -12,7 +12,6 @@ import {
   cardHeight,
   closestSales,
   packCards,
-  quartierHeight,
   rankingChunks,
   rankingPages,
   studyCivility,
@@ -124,14 +123,28 @@ function input(extra: Partial<MarketStudyInput> = {}): MarketStudyInput {
 const plain = (text: string) => text.replace(/[  ]/g, ' ');
 
 describe('le fil de l’Étude : les pages dans l’ordre', () => {
-  it('couverture, résumé, biens en vente, ventes, prix, quartier, la suite : 8 pages', () => {
+  it('couverture, résumé, biens en vente, ventes, prix, une page par bloc du quartier, la suite', () => {
     const study = buildMarketStudy(input());
     const story = study.story;
     expect(story.competitors?.pages.map((page) => page.length)).toEqual([3, 2]);
     expect(story.competitors?.band.number).toBe('01');
     expect(story.sales?.band.number).toBe('02');
     expect(story.ranking?.band.number).toBe('03');
-    expect(story.quartier?.band.number).toBe('04');
+    // Lot « Quartier » — une page par bloc coché, dans l'ordre ; le numéro sur la première.
+    expect(story.quartier?.pages.map((page) => page.block)).toEqual([
+      'permis',
+      'risques',
+      'urbanisme',
+      'population',
+      'copropriete',
+    ]);
+    expect(story.quartier?.pages.map((page) => page.band.number)).toEqual([
+      '04',
+      null,
+      null,
+      null,
+      null,
+    ]);
     // La place du prix en tête du résumé, encadrée à la couleur de son tiers.
     // Les renvois du résumé suivent les pages imprimées (`study-print.test.ts`).
     expect(story.summary.items.map((item) => [item.chapter, item.tier])).toEqual([
@@ -161,6 +174,10 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
       'sales',
       'ranking',
       'quartier',
+      'quartier',
+      'quartier',
+      'quartier',
+      'quartier',
       'next',
     ]);
   });
@@ -181,7 +198,14 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
     expect(plain(story.sales!.band.title)).toBe(
       'Onze maisons comme la vôtre se sont vendues autour de chez vous'.replace('Onze', '11'),
     );
-    expect(plain(story.quartier!.band.title)).toMatch(/^Ce que votre acheteur demandera\s: /);
+    // Lot « Quartier » (planches Q2, Q3) — chaque page a son titre, recomposé depuis les chiffres.
+    expect(story.quartier!.pages.map((page) => plain(page.band.title))).toEqual([
+      'Deux permis de construire à moins de 300 m',
+      'Quatre risques figureront dans le dossier de votre acheteur',
+      'Rien de relevé sur votre parcelle',
+      '1 120 habitants autour de votre bien',
+      'Une copropriété de 6 lots d’habitation, construite entre 1975 et 1993',
+    ]);
     expect(story.summary.lead.startsWith('Madame, voici ce que disent')).toBe(true);
     expect(story.summary.value).toContain('nous l’avons retenu ensemble\u00a0: 745');
   });
@@ -227,8 +251,10 @@ describe('un chapitre sans données disparaît du résumé et de la numérotatio
       input({ quartier: { ...quartier, keys: ['urbanisme', 'risques'] } }),
     ).story;
     expect(story.sales).toBeNull();
-    expect(story.quartier?.band.number).toBe('03');
-    expect(story.quartier?.permits).toBeNull();
+    expect(story.quartier?.pages.map((page) => [page.block, page.band.number])).toEqual([
+      ['risques', '03'],
+      ['urbanisme', null],
+    ]);
     expect(story.summary.items.map((item) => item.chapter)).toEqual([
       'ranking',
       'competitors',
@@ -313,19 +339,7 @@ describe('les règles de mise en page', () => {
     expect(rankingChunks(rows.slice(0, 4))).toEqual([[0, 1, 2, 3]]);
   });
 
-  it('le quartier trop long pour une feuille passe sur deux pages, et le résumé le compte', () => {
-    expect(
-      quartierHeight({ tileLines: 4, riskCells: 6, condominium: true, vivreIci: true, avis: true }),
-    ).toBeGreaterThan(
-      quartierHeight({
-        tileLines: 2,
-        riskCells: 2,
-        condominium: false,
-        vivreIci: false,
-        avis: true,
-      }),
-    );
-    const long = buildMarketStudy(input({ neighbourhood: undefined })).story;
+  it('une page par bloc coché ; le lien « Vivre ici » sur la dernière', () => {
     const study = buildMarketStudy(
       input({
         neighbourhood: {
@@ -336,11 +350,115 @@ describe('les règles de mise en page', () => {
         },
       }),
     );
-    // Le fichier d'exemple tient sur une page, Vivre ici compris.
-    expect(long.quartier?.split).toBe(false);
-    expect(study.story.quartier?.split).toBe(false);
     const html = renderToStaticMarkup(createElement(MarketStudyDocument, { document: study }));
-    expect(html.split('data-study-page="quartier"').length - 1).toBe(1);
+    const screen = html.slice(0, html.indexOf('data-testid="market-study-print"'));
+    expect(screen.split('data-study-page="quartier"').length - 1).toBe(5);
+    // « Vivre ici » sur la page de la copropriété, la dernière, et sur elle seule.
+    const last = screen.slice(screen.lastIndexOf('data-study-page="quartier"'));
+    expect(last).toContain('app.myacademia.ai/l/x');
+    expect(screen.split('app.myacademia.ai/l/x').length - 1).toBe(
+      last.split('app.myacademia.ai/l/x').length - 1,
+    );
+    // « Comment en parler à un acheteur » sur la page des risques seulement.
+    expect(study.story.quartier!.pages.map((page) => page.talk)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('aucune catastrophe reconnue, plus de dix permis, quatre sortes : rien de faux ni de caché', () => {
+    const blocks = structuredClone(quartier.blocks);
+    blocks.risques!.disasters = { count: 0, latest: null, types: [] };
+    const none = buildMarketStudy(
+      input({ quartier: { ...quartier, blocks }, language: 'en' }),
+    ).story.quartier!.pages.find((page) => page.block === 'risques')!;
+    expect(none.band.kpis).toEqual([
+      { value: '0', label: 'natural disasters recognised in the town' },
+    ]);
+    expect(none.band.note).toBeNull();
+    const many = structuredClone(quartier.blocks);
+    many.risques!.disasters = {
+      count: 9,
+      latest: '2023-03-31',
+      types: [
+        { kind: 'flood', count: 4 },
+        { kind: 'ground', count: 2 },
+        { kind: 'drought', count: 2 },
+        { kind: 'storm', count: 1 },
+      ],
+    };
+    const permit = many.permis!.build[0]!;
+    many.permis!.build = Array.from({ length: 12 }, (_, i) => ({
+      ...permit,
+      distance: 20 * (i + 1),
+    }));
+    const story = buildMarketStudy(input({ quartier: { ...quartier, blocks: many } })).story;
+    const risks = story.quartier!.pages.find((page) => page.block === 'risques')!;
+    // Trois sortes au plus en grand : la quatrième n'est pas perdue, elle est comptée avec la
+    // troisième.
+    expect(risks.band.kpis!.map((kpi) => [kpi.value, plain(kpi.label)])).toEqual([
+      ['9', 'catastrophes naturelles reconnues sur la commune, la dernière le 31 mars 2023'],
+      ['4', 'inondations et coulées de boue'],
+      ['2', 'mouvements de terrain'],
+      ['3', 'autres'],
+    ]);
+    const permits = story.quartier!.pages.find((page) => page.block === 'permis')!;
+    expect(permits.rows).toHaveLength(11);
+    expect(permits.rows.at(-1)!.text).toBe('Et 2 autres permis, plus loin.');
+    // Du plus proche au plus lointain.
+    expect(permits.rows[0]!.text).toMatch(/à 20\u00a0m$/);
+  });
+
+  it('en anglais : les grands chiffres des ventes et le titre des risques', () => {
+    const story = buildMarketStudy(input({ language: 'en' })).story;
+    expect(story.sales!.band.kpis!.map((kpi) => kpi.label)).toEqual([
+      expect.stringMatching(/^sales of houses from 101 to 169\u00a0m²$/),
+      'around your home',
+      'sales are counted from this year',
+    ]);
+    expect(story.sales!.columns).toEqual({
+      date: 'Date',
+      street: 'Street',
+      sold: 'Property sold',
+      price: 'Price',
+    });
+    const risks = story.quartier!.pages.find((page) => page.block === 'risques')!;
+    expect(risks.band.title).toBe('Four risks will be in your buyer’s file');
+    expect(risks.rows.map((row) => row.title)).toEqual(['Flooding', 'Clay', 'Earthquake', 'Radon']);
+    expect(risks.rows.find((row) => row.title === 'Clay')?.gauge?.label).toBe('2 of 3');
+    const planning = story.quartier!.pages.find((page) => page.block === 'urbanisme')!;
+    expect(planning.band.kpis!.map((kpi) => plain(kpi.label))).toEqual([
+      'planning items on your plot',
+      'planning items within 40 m',
+      'planning items 40 to 300 m away',
+    ]);
+    expect(JSON.stringify(story.quartier)).not.toMatch(/ sur \d|commune\b/);
+  });
+
+  it('les risques en jauges, les catastrophes par sorte, chaque fait à son échelle', () => {
+    const risks = buildMarketStudy(input()).story.quartier!.pages.find(
+      (page) => page.block === 'risques',
+    )!;
+    expect(risks.band.kpis?.map((kpi) => [kpi.value, plain(kpi.label)])).toEqual([
+      ['2', 'catastrophes naturelles reconnues sur la commune, la dernière le 31 mars 2023'],
+      ['1', 'inondation et coulée de boue'],
+      ['1', 'mouvement de terrain'],
+    ]);
+    expect(risks.heading).toBe('Les risques permanents');
+    expect(
+      risks.rows.map((row) => [row.title, row.gauge?.label ?? null, plain(row.scale ?? '')]),
+    ).toEqual([
+      ['Inondation', null, 'dans la commune'],
+      ['Argiles', '2 sur 3', 'à l’adresse de votre maison'],
+      ['Séisme', '4 sur 5', 'dans la commune'],
+      ['Radon', '1 sur 3', 'dans la commune'],
+    ]);
+    expect(risks.avis).toContain('territoire à risque important d’inondation');
+    // Jamais le libellé de la source pour une sorte de catastrophe.
+    expect(JSON.stringify(risks)).not.toMatch(/Coulées de Boue|Mouvement de Terrain/);
   });
 
   it('les six ventes les plus proches : pièces, puis surface, puis la plus récente', () => {
@@ -553,7 +671,9 @@ describe('les variantes des phrases', () => {
     const story = buildMarketStudy(
       input({ quartier: { ...quartier, blocks: { ...blocks, risques: null } } }),
     ).story;
-    expect(story.quartier!.avis).not.toContain('en tout');
+    const permits = story.quartier!.pages.find((page) => page.block === 'permis')!;
+    expect(permits.avis).toContain('Deux permis');
+    expect(permits.avis).not.toContain('en tout');
   });
 
   it('dans le fil, l’avantage partagé entre deux biens se dit « ou », jamais « et »', () => {

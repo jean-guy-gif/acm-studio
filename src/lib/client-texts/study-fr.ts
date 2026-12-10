@@ -312,12 +312,6 @@ export const FRENCH_STUDY: StudyTexts = {
             ? 'Choisies sur le nombre de pièces'
             : 'Choisies sur la surface'
       }${likeness.facts ? `\u00a0: ${likeness.facts}` : ''}.`,
-    legendKept: (kept) =>
-      kept === 1
-        ? 'la vente retenue, numérotée comme le tableau'
-        : `les ${kept} ventes retenues, numérotées comme le tableau`,
-    legendOthers: (others) => (others === 1 ? 'l’autre vente' : `les ${others} autres ventes`),
-    readTitle: 'Comment lire ces chiffres',
     read: [
       'Ce sont des prix de vente réels, pas des prix d’annonce.',
       'Une vente ancienne s’est signée aux prix de son année\u00a0: le marché a bougé depuis.',
@@ -332,6 +326,20 @@ export const FRENCH_STUDY: StudyTexts = {
       return `de ${sorted[0]} à ${sorted[sorted.length - 1]} pièces`;
     },
     surface: (range) => (range.from === range.to ? range.to : `de ${range.from} à ${range.to}`),
+    kpiCount: (count, kind, surface) => {
+      const of = { maison: 'de maison', appartement: 'd’appartement', bien: 'de bien' }[kind];
+      const ofMany = { maison: 'de maisons', appartement: 'd’appartements', bien: 'de biens' }[
+        kind
+      ];
+      const size = surface ? ` de ${surface.from} à ${surface.to}` : '';
+      return count === 1 ? `vente ${of}${size}` : `ventes ${ofMany}${size}`;
+    },
+    kpiSince: 'les ventes sont comptées depuis cette année',
+    columnsSold: { date: 'Date', street: 'Rue', sold: 'Le bien vendu', price: 'Prix' },
+    sold: (kind, surface, rooms) =>
+      `${cap(NOUNS[kind].one)}${surface ? ` de ${surface}` : ''}${
+        rooms != null ? `, ${rooms} pièce${rooms > 1 ? 's' : ''}` : ''
+      }`,
     avis: (kept, kind, rooms, surface) => {
       const n = NOUNS[kind];
       const facts = [rooms, surface].filter(Boolean).join(', ');
@@ -400,7 +408,6 @@ export const FRENCH_STUDY: StudyTexts = {
   },
 
   quartier: {
-    title: (conclusion) => `Ce que votre acheteur demandera\u00a0: ${conclusion}`,
     parcelNothing: 'rien de relevé sur votre parcelle',
     parcelCount: (count) =>
       `${word(count, false)} élément${count > 1 ? 's' : ''} d’urbanisme sur votre parcelle`,
@@ -410,22 +417,9 @@ export const FRENCH_STUDY: StudyTexts = {
         : `${word(count, false)} permis de construire ${within(radius)}`,
     risks: 'les risques de votre adresse',
     figures: 'votre quartier en chiffres',
-    lead: (parts) => {
-      const names = {
-        planning: 'le plan d’urbanisme',
-        permits: 'ce qui se construit autour',
-        risks: 'les risques',
-        population: 'les habitants du quartier',
-        condominium: 'la copropriété',
-      };
-      return `${cap(parts.map((part) => names[part]).join(', '))}. Votre acheteur ${
-        parts.includes('risks') ? 'les recevra avant de signer' : 'les demandera'
-      }\u00a0: les voici, tels que les données publiques les donnent.`;
-    },
     item: (conclusion) => `${cap(conclusion)}.`,
     riskPapers: 'Votre acheteur recevra l’état des risques avant de signer.',
     risksNote: 'Ce n’est pas l’état des risques officiel, à produire pour la vente.',
-    residents: 'Habitants',
     talkTitle: 'Comment en parler à un acheteur',
     talk: [
       {
@@ -459,6 +453,68 @@ export const FRENCH_STUDY: StudyTexts = {
         : `Le plan d’urbanisme relève ${word(count, false)} élément${count > 1 ? 's' : ''} sur votre parcelle\u00a0: nous ${
             count > 1 ? 'les' : 'le'
           } regarderons ensemble avant la mise en vente.`,
+    around: 'autour de chez vous',
+    permitsLead: (count) =>
+      count === 0
+        ? 'Votre acheteur demandera ce qui se construit autour\u00a0: aucun permis de construire n’est relevé.'
+        : `Votre acheteur ${count > 1 ? 'les' : 'le'} demandera\u00a0: ${
+            count > 1 ? 'les voici, du plus proche au plus lointain' : 'le voici'
+          }, tel${count > 1 ? 's' : ''} que les autorisations publiques ${count > 1 ? 'les' : 'le'} donnent.`,
+    // « permis » est invariable : le même mot au singulier et au pluriel.
+    permitsKpi: (count) => (count === 1 ? 'permis de construire' : 'permis de construire'),
+    permitsSince: 'les permis sont comptés depuis cette année',
+    permitsMore: (count) =>
+      count === 1 ? 'Et un autre permis, plus loin.' : `Et ${count} autres permis, plus loin.`,
+    planningLead:
+      'Le plan d’urbanisme, sur votre parcelle et autour d’elle. Votre acheteur le demandera\u00a0: le voici, tel que les données publiques le donnent.',
+    risksTitle: (count) =>
+      count === 0
+        ? 'Ce que l’état des risques dira à votre acheteur'
+        : count === 1
+          ? 'Un risque figurera dans le dossier de votre acheteur'
+          : `${cap(word(count, false))} risques figureront dans le dossier de votre acheteur`,
+    risksLead: (count) =>
+      count === 0
+        ? 'Votre acheteur recevra l’état des risques avant de signer\u00a0: voici ce que les cartes publiques donnent pour votre commune.'
+        : count === 1
+          ? 'Il le recevra avant de signer, dans l’état des risques. Le voici, tel que les cartes publiques le donnent pour votre adresse et votre commune.'
+          : 'Il les recevra avant de signer, dans l’état des risques. Les voici, tels que les cartes publiques les donnent pour votre adresse et votre commune.',
+    disastersTotal: (count, latest) =>
+      `${count > 1 ? 'catastrophes naturelles reconnues' : 'catastrophe naturelle reconnue'} sur la commune${
+        latest ? (count > 1 ? `, la dernière le ${latest}` : `, le ${latest}`) : ''
+      }`,
+    disasterKind: (kind, count) => {
+      const many = count > 1;
+      switch (kind) {
+        case 'flood':
+          return many ? 'inondations et coulées de boue' : 'inondation et coulée de boue';
+        case 'waves':
+          return many ? 'submersions marines' : 'submersion marine';
+        case 'drought':
+          return many ? 'sécheresses' : 'sécheresse';
+        case 'ground':
+          return many ? 'mouvements de terrain' : 'mouvement de terrain';
+        case 'earthquake':
+          return many ? 'séismes' : 'séisme';
+        case 'storm':
+          return many ? 'tempêtes' : 'tempête';
+        case 'other':
+          return many ? 'autres' : 'autre';
+      }
+    },
+    disastersNote:
+      'Chaque catastrophe est reconnue par arrêté, sur toute la commune\u00a0: elle ne dit pas ce que votre adresse a connu.',
+    permanent: 'Les risques permanents',
+    floodTitle: 'Inondation',
+    planningKpi: (count, place) => `${count > 1 ? 'éléments' : 'élément'} d’urbanisme ${place}`,
+    planningPlaces: {
+      parcel: 'sur votre parcelle',
+      near: (meters) => `à moins de ${meters}`,
+      around: (from, to) => `de ${from} à ${to}`,
+    },
+    outOf: (value, max) => `${value} sur ${max}`,
+    atAddress: (kind) => `à l’adresse de votre ${NOUNS[kind].one}`,
+    inCommune: 'dans la commune',
   },
 
   next: {
