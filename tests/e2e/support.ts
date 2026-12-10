@@ -1089,6 +1089,7 @@ export type PrintedFrame = {
   units: string[];
   chapters: (string | null)[];
   opens: boolean;
+  newPages: boolean[];
 };
 
 export async function printedStudyFrames(page: Page): Promise<PrintedFrame[]> {
@@ -1116,6 +1117,7 @@ export async function printedStudyFrames(page: Page): Promise<PrintedFrame[]> {
           chapters: units.map((unit) => unit.getAttribute('data-chapter')),
           // Lot « Quartier » — la page s'ouvre d'elle-même (les ventes, chaque bloc du quartier).
           opens: units[0]?.getAttribute('data-new-page') === 'true',
+          newPages: units.map((unit) => unit.getAttribute('data-new-page') === 'true'),
         };
       }),
     );
@@ -1166,7 +1168,9 @@ export async function expectStudyPrintedWell(page: Page): Promise<PrintedFrame[]
           frame.units.length,
           `page ${frame.number} : l’avis de « ${frame.chapters[0]} » seul sur sa page`,
         ).toBeGreaterThan(1);
-        expect(frame.chapters[1]).not.toBe(frame.chapters[0]);
+        // Ce qui suit est le chapitre suivant, ou la page suivante du même chapitre qui s'ouvre
+        // d'elle-même (une page par bloc du quartier, lot « Quartier »).
+        if (!frame.newPages[1]) expect(frame.chapters[1]).not.toBe(frame.chapters[0]);
       } else {
         // Sinon, derrière le dernier bloc de son chapitre.
         expect(
@@ -1224,11 +1228,13 @@ export async function expectStudyPrintedWell(page: Page): Promise<PrintedFrame[]
     );
   expect(items.length).toBeGreaterThan(0);
   for (const item of items) {
-    // Le renvoi est le numéro de la page imprimée où commence le chapitre (son titre)…
+    // Le renvoi est le numéro de la page imprimée où commence le chapitre (son premier titre : le
+    // quartier en a un par bloc, lot « Quartier »)…
     const at = await page
       .locator(
         `[data-print-page]:has(> [data-print-body] > [data-print-unit="band"][data-chapter="${item.chapter}"])`,
       )
+      .first()
       .getAttribute('data-print-page');
     expect(Number(at), `« page ${item.page} » pour ${item.chapter}`).toBe(item.page);
     // … et dans le vrai PDF, cette page porte bien le titre du chapitre.

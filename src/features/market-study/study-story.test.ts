@@ -369,6 +369,49 @@ describe('les règles de mise en page', () => {
     ]);
   });
 
+  it('aucune catastrophe reconnue, plus de dix permis, quatre sortes : rien de faux ni de caché', () => {
+    const blocks = structuredClone(quartier.blocks);
+    blocks.risques!.disasters = { count: 0, latest: null, types: [] };
+    const none = buildMarketStudy(
+      input({ quartier: { ...quartier, blocks }, language: 'en' }),
+    ).story.quartier!.pages.find((page) => page.block === 'risques')!;
+    expect(none.band.kpis).toEqual([
+      { value: '0', label: 'natural disasters recognised in the town' },
+    ]);
+    expect(none.band.note).toBeNull();
+    const many = structuredClone(quartier.blocks);
+    many.risques!.disasters = {
+      count: 9,
+      latest: '2023-03-31',
+      types: [
+        { kind: 'flood', count: 4 },
+        { kind: 'ground', count: 2 },
+        { kind: 'drought', count: 2 },
+        { kind: 'storm', count: 1 },
+      ],
+    };
+    const permit = many.permis!.build[0]!;
+    many.permis!.build = Array.from({ length: 12 }, (_, i) => ({
+      ...permit,
+      distance: 20 * (i + 1),
+    }));
+    const story = buildMarketStudy(input({ quartier: { ...quartier, blocks: many } })).story;
+    const risks = story.quartier!.pages.find((page) => page.block === 'risques')!;
+    // Trois sortes au plus en grand : la quatrième n'est pas perdue, elle est comptée avec la
+    // troisième.
+    expect(risks.band.kpis!.map((kpi) => [kpi.value, plain(kpi.label)])).toEqual([
+      ['9', 'catastrophes naturelles reconnues sur la commune, la dernière le 31 mars 2023'],
+      ['4', 'inondations et coulées de boue'],
+      ['2', 'mouvements de terrain'],
+      ['3', 'autres'],
+    ]);
+    const permits = story.quartier!.pages.find((page) => page.block === 'permis')!;
+    expect(permits.rows).toHaveLength(11);
+    expect(permits.rows.at(-1)!.text).toBe('Et 2 autres permis, plus loin.');
+    // Du plus proche au plus lointain.
+    expect(permits.rows[0]!.text).toMatch(/à 20\u00a0m$/);
+  });
+
   it('en anglais : les grands chiffres des ventes et le titre des risques', () => {
     const story = buildMarketStudy(input({ language: 'en' })).story;
     expect(story.sales!.band.kpis!.map((kpi) => kpi.label)).toEqual([
@@ -384,7 +427,14 @@ describe('les règles de mise en page', () => {
     });
     const risks = story.quartier!.pages.find((page) => page.block === 'risques')!;
     expect(risks.band.title).toBe('Four risks will be in your buyer’s file');
+    expect(risks.rows.map((row) => row.title)).toEqual(['Flooding', 'Clay', 'Earthquake', 'Radon']);
     expect(risks.rows.find((row) => row.title === 'Clay')?.gauge?.label).toBe('2 of 3');
+    const planning = story.quartier!.pages.find((page) => page.block === 'urbanisme')!;
+    expect(planning.band.kpis!.map((kpi) => plain(kpi.label))).toEqual([
+      'planning items on your plot',
+      'planning items within 40 m',
+      'planning items 40 to 300 m away',
+    ]);
     expect(JSON.stringify(story.quartier)).not.toMatch(/ sur \d|commune\b/);
   });
 
@@ -401,9 +451,9 @@ describe('les règles de mise en page', () => {
     expect(
       risks.rows.map((row) => [row.title, row.gauge?.label ?? null, plain(row.scale ?? '')]),
     ).toEqual([
-      ['Commune classée', null, 'dans la commune'],
-      ['Séisme', '4 sur 5', 'dans la commune'],
+      ['Inondation', null, 'dans la commune'],
       ['Argiles', '2 sur 3', 'à l’adresse de votre maison'],
+      ['Séisme', '4 sur 5', 'dans la commune'],
       ['Radon', '1 sur 3', 'dans la commune'],
     ]);
     expect(risks.avis).toContain('territoire à risque important d’inondation');

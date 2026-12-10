@@ -508,37 +508,48 @@ function Source({ text }: { text: string }) {
 type Sales = NonNullable<MarketStudyStory['sales']>;
 
 // Lot « Quartier » (planche Q2) — les ventes cochées : la date, la rue et sa distance, le bien vendu,
-// le prix ; jamais un numéro de rue ni un prix au m².
+// le prix ; jamais un numéro de rue ni un prix au m². À l'impression, le tableau peut continuer sur
+// la page suivante, sa tête répétée.
+function SalesRows({ sales, rows }: { sales: Sales; rows: Sales['rows'] }) {
+  return (
+    <table className="w-full border-collapse text-sm">
+      <thead className="[display:table-header-group]">
+        <tr className="border-b-[1.5px] border-zinc-800 text-left text-[0.66rem] text-zinc-500">
+          <th className="py-1 pr-2 font-semibold">{sales.columns.date}</th>
+          <th className="py-1 pr-2 font-semibold max-sm:hidden">{sales.columns.street}</th>
+          <th className="py-1 pr-2 font-semibold">{sales.columns.sold}</th>
+          <th className="py-1 text-right font-semibold">{sales.columns.price}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((sale, index) => (
+          <tr key={index} className="border-b border-zinc-200 align-top break-inside-avoid">
+            <td className="py-1.5 pr-2 whitespace-nowrap">{sale.month}</td>
+            <td className="py-1.5 pr-2 max-sm:hidden">
+              {sale.street ?? ''}
+              {sale.distance ? (
+                <span className="block text-xs text-zinc-500">{sale.distance}</span>
+              ) : null}
+            </td>
+            <td className="py-1.5 pr-2">{sale.sold}</td>
+            <td className="py-1.5 text-right font-bold whitespace-nowrap">{sale.price}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SalesNote({ sales }: { sales: Sales }) {
+  return <p className="text-xs text-zinc-600">◆ {sales.note}</p>;
+}
+
 function SalesTable({ sales }: { sales: Sales }) {
   return (
-    <div className="break-inside-avoid">
+    <div className="flex flex-col gap-2">
       <h3 className={h3}>{sales.tableTitle}</h3>
-      <table className="mt-1 w-full border-collapse text-sm">
-        <thead className="[display:table-header-group]">
-          <tr className="border-b-[1.5px] border-zinc-800 text-left text-[0.66rem] text-zinc-500">
-            <th className="py-1 pr-2 font-semibold">{sales.columns.date}</th>
-            <th className="py-1 pr-2 font-semibold max-sm:hidden">{sales.columns.street}</th>
-            <th className="py-1 pr-2 font-semibold">{sales.columns.sold}</th>
-            <th className="py-1 text-right font-semibold">{sales.columns.price}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sales.rows.map((sale, index) => (
-            <tr key={index} className="border-b border-zinc-200 align-top break-inside-avoid">
-              <td className="py-1.5 pr-2 whitespace-nowrap">{sale.month}</td>
-              <td className="py-1.5 pr-2 max-sm:hidden">
-                {sale.street ?? ''}
-                {sale.distance ? (
-                  <span className="block text-xs text-zinc-500">{sale.distance}</span>
-                ) : null}
-              </td>
-              <td className="py-1.5 pr-2">{sale.sold}</td>
-              <td className="py-1.5 text-right font-bold whitespace-nowrap">{sale.price}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-xs text-zinc-600">◆ {sales.note}</p>
+      <SalesRows sales={sales} rows={sales.rows} />
+      <SalesNote sales={sales} />
     </div>
   );
 }
@@ -1028,8 +1039,34 @@ function PrintedStudy({ document, vivreIci }: DocumentProps & { vivreIci: ReactN
           out.push(unit(key, u, <div className="flex flex-col gap-[3mm]">{content}</div>));
           break;
         }
-        case 'sales-table':
-          if (story.sales) out.push(unit(key, u, <SalesTable sales={story.sales} />));
+        case 'sales-head':
+          if (story.sales) out.push(unit(key, u, <h3 className={h3}>{story.sales.tableTitle}</h3>));
+          break;
+        case 'sales-row': {
+          // Les ventes qui se suivent sur la page forment un tableau, avec sa tête.
+          const run: PrintUnit[] = [u];
+          while (units[i + 1]?.kind === 'sales-row') run.push(units[(i += 1)]!);
+          if (story.sales)
+            out.push(
+              unit(
+                key,
+                {
+                  ...u,
+                  keepWithNext: run.at(-1)!.keepWithNext,
+                  mm: run.reduce((sum, row) => sum + row.mm, 0) + (u.runStartMm ?? 0),
+                },
+                <SalesRows
+                  sales={story.sales}
+                  rows={run
+                    .map((row) => story.sales!.rows[row.index ?? 0])
+                    .filter((row): row is Sales['rows'][number] => row != null)}
+                />,
+              ),
+            );
+          break;
+        }
+        case 'sales-note':
+          if (story.sales) out.push(unit(key, u, <SalesNote sales={story.sales} />));
           break;
         case 'ranking-head':
           if (story.ranking && ranking.subject)

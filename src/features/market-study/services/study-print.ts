@@ -37,7 +37,9 @@ export type PrintUnitKind =
   | 'band'
   | 'card'
   | 'avis'
-  | 'sales-table'
+  | 'sales-head'
+  | 'sales-row'
+  | 'sales-note'
   | 'ranking-head'
   | 'ranking-row'
   | 'ranking-legend'
@@ -274,6 +276,8 @@ export type PrintContext = {
 
 // Le classement se lit entier jusqu'à ce nombre de lignes, le bien du vendeur compris.
 export const RANKING_WHOLE_ROWS = 12;
+// Lot « Quartier » — le tableau des ventes cochées va d'un tenant jusqu'à ce nombre de ventes.
+export const SALES_WHOLE_ROWS = 12;
 
 // Les blocs de l'Étude, dans l'ordre du fil, avec leur hauteur estimée.
 export function studyPrintUnits(
@@ -494,30 +498,39 @@ export function studyPrintUnits(
       keepWithNext: true,
       newPage: true,
     });
-    // Lot « Quartier » (planche Q2) — le tableau des ventes cochées et sa note : une rue longue, ou
+    // Lot « Quartier » (planche Q2) — le titre du tableau, les ventes cochées une à une, puis la
+    // note. Jusqu'à 12 ventes, le tableau va d'un tenant ; au-delà, il continue sur la page
+    // suivante, sa tête répétée (M162), la dernière vente toujours avec la note. Une rue longue, ou
     // le bien vendu, passe à la ligne dans sa colonne ; la distance s'écrit sous la rue.
     units.push({
-      kind: 'sales-table',
+      kind: 'sales-head',
       chapter: 'sales',
-      mm: mm(
-        lines(sales.tableTitle, CONTENT, title(1.125)) * LINE.h3 +
-          3.5 +
-          21.7 +
-          sales.rows.reduce(
-            (sum, row) =>
-              sum +
-              13 +
-              Math.max(
-                lines(row.month, 110, SMALL) * LINE.small,
-                Math.max(1, lines(row.street, 200, SMALL)) * LINE.small +
-                  (row.distance ? lines(row.distance, 200, TINY) * LINE.tiny : 0),
-                lines(row.sold, 220, SMALL) * LINE.small,
-              ),
-            0,
-          ) +
-          7 +
-          lines(`◆ ${sales.note}`, CONTENT, TINY) * LINE.tiny,
-      ),
+      mm: mm(lines(sales.tableTitle, CONTENT, title(1.125)) * LINE.h3),
+      keepWithNext: true,
+    });
+    sales.rows.forEach((row, index, rows) => {
+      units.push({
+        kind: 'sales-row',
+        chapter: 'sales',
+        index,
+        mm:
+          (13 +
+            Math.max(
+              lines(row.month, 110, SMALL) * LINE.small,
+              Math.max(1, lines(row.street, 200, SMALL)) * LINE.small +
+                (row.distance ? lines(row.distance, 200, TINY) * LINE.tiny : 0),
+              lines(row.sold, 220, SMALL) * LINE.small,
+            )) *
+          MM,
+        // La tête du tableau, répétée sur chaque page, et l'espace qui suit le tableau.
+        runStartMm: (21.7 + GAP) * MM,
+        keepWithNext: rows.length <= SALES_WHOLE_ROWS || index === rows.length - 1,
+      });
+    });
+    units.push({
+      kind: 'sales-note',
+      chapter: 'sales',
+      mm: mm(lines(`◆ ${sales.note}`, CONTENT, TINY) * LINE.tiny),
     });
     units.push({ kind: 'avis', chapter: 'sales', mm: mm(avis(sales.avis, sales.source)) });
   }
