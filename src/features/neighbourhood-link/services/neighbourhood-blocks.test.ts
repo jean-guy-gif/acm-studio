@@ -87,6 +87,11 @@ describe('parseNeighbourhoodBlocks (la vue « bien-client »)', () => {
       floodArea: 'Nice Cannes Mandelieu',
       disasters: { count: 2, latest: '2023-03-31' },
     });
+    // Lot « Quartier » — le nombre par type, en liste fermée, jamais le libellé de la source.
+    expect(blocks?.risques?.disasters?.types).toEqual([
+      { kind: 'flood', count: 1 },
+      { kind: 'ground', count: 1 },
+    ]);
     expect(blocks?.population).toMatchObject({
       radius: 300,
       inhabitants: 1120,
@@ -154,7 +159,7 @@ describe('parseNeighbourhoodBlocks (la vue « bien-client »)', () => {
     walk(blocks, 'racine');
     for (const entry of strings) {
       expect(entry).toMatch(
-        /^(source|date|month|authorizedOn|latest|syndicMandateEnded|street|floodArea|type|state)=/,
+        /^(source|date|month|authorizedOn|latest|syndicMandateEnded|street|floodArea|type|state|kind)=/,
       );
     }
   });

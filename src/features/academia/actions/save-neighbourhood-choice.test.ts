@@ -4,6 +4,11 @@ import advisorView from '@/test-fixtures/academia-vue-bien.json';
 import clientView from '@/test-fixtures/academia-vue-bien-client.json';
 import { FAKE_ACADEMIA_ID, fakeAcademia } from '@/test-fixtures/fake-academia';
 import { fakeSupabase } from '@/test-fixtures/fake-supabase';
+import {
+  parseNeighbourhoodBlocks,
+  readStoredNeighbourhood,
+} from '@/features/neighbourhood-link/services/neighbourhood-blocks';
+import { proposedSaleKeys, saleKey } from '@/features/neighbourhood-link/services/sales-choice';
 
 // Mission 159 — « Enregistrer le choix » du quartier montré au vendeur, l'action appelée POUR DE
 // VRAI contre un faux serveur Academia et un faux Supabase (décisions de Jean-Guy, 17/11) : les
@@ -189,5 +194,75 @@ describe('« Enregistrer le choix » du quartier', () => {
     state.request = { ...state.request!, property_address: '1 autre rue, 06140 Vence' };
     expect(await saveNeighbourhoodChoice(PROJECT, ['risques'])).toMatchObject({ ok: false });
     expect(inserted()).toBeNull();
+  });
+});
+
+// Lot « Quartier » (Jean-Guy, 10/12) — les ventes cochées une par une, relues dans la vue du jour.
+describe('les ventes cochées une par une', () => {
+  const sales = parseNeighbourhoodBlocks(clientView)!.ventes!.list;
+  const stored = () =>
+    (inserted()!.blocks as { ventes: { chosenSales: boolean; list: { chosen: boolean }[] } })
+      .ventes;
+
+  it('sans clés (un onglet d’avant ce lot) : les six proposées, toute la liste gardée', async () => {
+    expect(await saveNeighbourhoodChoice(PROJECT, ['ventes'])).toMatchObject({ ok: true });
+    const ventes = stored();
+    expect(ventes.chosenSales).toBe(true);
+    expect(ventes.list).toHaveLength(sales.length);
+    const chosen = ventes.list.filter((sale) => sale.chosen);
+    expect(chosen.map((sale) => saleKey(sale as never))).toEqual(
+      proposedSaleKeys(sales, { rooms: 5, surface: 135 }).sort(
+        (a, b) =>
+          sales.findIndex((sale) => saleKey(sale) === a) -
+          sales.findIndex((sale) => saleKey(sale) === b),
+      ),
+    );
+  });
+
+  it('garde exactement les ventes cochées, relues dans la vue ; une clé inventée est ignorée', async () => {
+    const keys = [saleKey(sales[0]!), saleKey(sales[3]!), '2020-01|1|1|1|1|rue inventée'];
+    expect(await saveNeighbourhoodChoice(PROJECT, ['ventes'], keys)).toMatchObject({ ok: true });
+    const chosen = stored().list.filter((sale) => sale.chosen);
+    expect(chosen.map((sale) => saleKey(sale as never))).toEqual([keys[0], keys[1]]);
+    // Ce que le Live, l'Étude et la synthèse relisent : les deux seules ventes cochées.
+    const reread = readStoredNeighbourhood(inserted()!.blocks)!.ventes!;
+    expect(reread.chosen).toBe(true);
+    expect(reread.list).toHaveLength(2);
+    expect(reread.received).toBe(sales.length);
+  });
+
+  it('aucune vente cochée, ou seulement des inventées : rien n’est écrit', async () => {
+    for (const keys of [[], ['2020-01|1|1|1|1|rue inventée']]) {
+      db.reset();
+      expect(await saveNeighbourhoodChoice(PROJECT, ['risques', 'ventes'], keys)).toEqual({
+        ok: false,
+        error:
+          'Cochez au moins une vente, ou décochez « Ventes réelles » : le choix n’est pas enregistré.',
+      });
+      expect(inserted()).toBeNull();
+    }
+  });
+
+  it('des clés illisibles : refusées avant tout appel', async () => {
+    for (const keys of [
+      'clé',
+      [1],
+      Array.from({ length: 51 }, (_, i) => `k${i}`),
+      ['x'.repeat(301)],
+    ]) {
+      expect(await saveNeighbourhoodChoice(PROJECT, ['ventes'], keys)).toEqual({
+        ok: false,
+        error: 'Choix illisible : rechargez la page.',
+      });
+    }
+    expect(inserted()).toBeNull();
+    expect(server.calls).toEqual([]);
+  });
+
+  it('les ventes non cochées : leurs clés sont ignorées', async () => {
+    expect(await saveNeighbourhoodChoice(PROJECT, ['risques'], [saleKey(sales[0]!)])).toMatchObject(
+      { ok: true },
+    );
+    expect(Object.keys(inserted()!.blocks as object)).toEqual(['risques']);
   });
 });

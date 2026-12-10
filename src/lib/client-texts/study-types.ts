@@ -98,6 +98,10 @@ export type StudyTexts = {
     ) => string;
     tableTitle: (count: number, kept: number, kind: StudyKind, likeness: boolean) => string;
     tableNote: (likeness: StudyLikeness) => string;
+    // Lot « Quartier » — les ventes cochées une par une par le conseiller.
+    chosenTitle: (kept: number, kind: StudyKind) => string;
+    chosenNote: (kept: number, received: number) => string;
+    chosenSub: (count: number, kept: number) => string;
     legendKept: (kept: number) => string;
     legendOthers: (others: number) => string;
     readTitle: string;

@@ -71,6 +71,15 @@ export type NeighbourhoodSales = BlockSource & {
   surfaceMax: number | null;
   since: number | null;
   listRadius: number | null;
+  // Lot « Quartier » (Jean-Guy, 10/12) — le conseiller coche les ventes une par une. Un choix
+  // enregistré garde toute la liste reçue d'Academia, chaque vente marquée cochée ou non
+  // (`chosenSales`) ; relu, `list` ne porte plus que les ventes cochées — ce que voit le vendeur, et
+  // rien d'autre ne quitte le serveur —, `received` le nombre de ventes reçues et `receivedPrices`
+  // leurs prix extrêmes, pour le grand titre de l'Étude. Un choix d'avant ce lot n'a pas la marque :
+  // `chosen` faux, la liste entière, comme avant.
+  chosen: boolean;
+  received: number | null;
+  receivedPrices: { low: number; high: number } | null;
   list: NeighbourhoodSale[];
 };
 export type NeighbourhoodPlanning = BlockSource & {
@@ -98,8 +107,24 @@ export type NeighbourhoodRisks = BlockSource & {
   radon: number | null;
   // Le nom du territoire à risque important d'inondation où la commune est classée.
   floodArea: string | null;
-  disasters: { count: number; latest: string | null } | null;
+  // Lot « Quartier » (10/12) — et le nombre par sorte, rangé dans une liste fermée (jamais le nom
+  // que la source leur donne : ACM écrit les siens) ; vide dans un choix d'avant ce lot.
+  disasters: {
+    count: number;
+    latest: string | null;
+    types: { kind: DisasterKind; count: number }[];
+  } | null;
 };
+export const DISASTER_KINDS = [
+  'flood',
+  'waves',
+  'drought',
+  'ground',
+  'earthquake',
+  'storm',
+  'other',
+] as const;
+export type DisasterKind = (typeof DISASTER_KINDS)[number];
 export type NeighbourhoodPopulation = BlockSource & {
   radius: number | null;
   inhabitants: number | null;
@@ -188,19 +213,13 @@ function surfaceRange(
 }
 
 function sales(block: Json): NeighbourhoodSales {
-  return {
-    ...source(block),
-    type: propertyType(block.type),
-    rooms: int(block.rooms, 100),
-    ...surfaceRange(block.surfaceMin, block.surfaceMax),
-    since: year(block.since),
-    listRadius: int(block.listRadius, 10_000),
-    list: list(block.list, 50).flatMap((sale) => {
-      const price = int(sale.price);
-      const month = monthOf(sale.month);
-      return price != null && price > 0 && month
-        ? [
-            {
+  const all = list(block.list, 50).flatMap((sale) => {
+    const price = int(sale.price);
+    const month = monthOf(sale.month);
+    return price != null && price > 0 && month
+      ? [
+          {
+            sale: {
               month,
               type: propertyType(sale.type),
               rooms: int(sale.rooms, 100),
@@ -209,9 +228,26 @@ function sales(block: Json): NeighbourhoodSales {
               distance: round50(num(sale.distance, 100_000)),
               street: street(sale.street),
             },
-          ]
-        : [];
-    }),
+            chosen: sale.chosen === true,
+          },
+        ]
+      : [];
+  });
+  // Lot « Quartier » — un choix vente par vente : seules les ventes cochées restent dans la liste.
+  const chosen = block.chosenSales === true;
+  const prices = all.map((entry) => entry.sale.price);
+  return {
+    ...source(block),
+    type: propertyType(block.type),
+    rooms: int(block.rooms, 100),
+    ...surfaceRange(block.surfaceMin, block.surfaceMax),
+    since: year(block.since),
+    listRadius: int(block.listRadius, 10_000),
+    chosen,
+    received: chosen ? all.length : null,
+    receivedPrices:
+      chosen && prices.length > 0 ? { low: Math.min(...prices), high: Math.max(...prices) } : null,
+    list: (chosen ? all.filter((entry) => entry.chosen) : all).map((entry) => entry.sale),
   };
 }
 
@@ -262,7 +298,21 @@ function risks(block: Json): NeighbourhoodRisks {
     earthquake: level(block.earthquake, 5),
     radon: level(block.radon, 3),
     floodArea: text(block.floodArea, 120),
-    disasters: count != null ? { count, latest: day(disasters?.latest) } : null,
+    disasters:
+      count != null
+        ? {
+            count,
+            latest: day(disasters?.latest),
+            types: list(disasters?.types, DISASTER_KINDS.length).flatMap((type) => {
+              const found = int(type.count, 10_000);
+              return (DISASTER_KINDS as readonly unknown[]).includes(type.kind) &&
+                found != null &&
+                found > 0
+                ? [{ kind: type.kind as DisasterKind, count: found }]
+                : [];
+            }),
+          }
+        : null,
   };
 }
 
@@ -453,6 +503,37 @@ const leadingDigit = (value: unknown): number | null => {
 const floodName = (value: unknown): string | null =>
   text(value, 120)?.replace(/^TRI\s+/i, '') || null;
 
+// Lot « Quartier » — une sorte de catastrophe naturelle, telle que Géorisques la nomme, rangée dans
+// la liste fermée d'ACM ; la sécheresse et les vagues d'abord (« Mouvements de terrain consécutifs à
+// la sécheresse », « Inondations et chocs mécaniques liés à l'action des vagues »).
+export function disasterKindOf(label: string): DisasterKind {
+  const plain = label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (/secheresse/.test(plain)) return 'drought';
+  if (/vague|houle|submersion marine/.test(plain)) return 'waves';
+  if (/inondation|coulee|crue|nappe|submersion/.test(plain)) return 'flood';
+  if (/mouvement|glissement|eboulement|effondrement|affaissement|chute de blocs|lave/.test(plain))
+    return 'ground';
+  if (/seisme|tremblement/.test(plain)) return 'earthquake';
+  if (/tempete|vent|cyclone|ouragan/.test(plain)) return 'storm';
+  return 'other';
+}
+
+function disasterKinds(types: Json | null): Json[] {
+  const counts = new Map<DisasterKind, number>();
+  for (const [label, value] of Object.entries(types ?? {})) {
+    const found = int(value, 10_000);
+    if (found == null || found <= 0) continue;
+    const kind = disasterKindOf(label);
+    counts.set(kind, (counts.get(kind) ?? 0) + found);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || DISASTER_KINDS.indexOf(a[0]) - DISASTER_KINDS.indexOf(b[0]))
+    .map(([kind, count]) => ({ kind, count }));
+}
+
 function sourceRisks(block: Json): Json {
   const disasters = obj(block.catastrophesNaturelles);
   return {
@@ -461,7 +542,14 @@ function sourceRisks(block: Json): Json {
     earthquake: leadingDigit(block.seisme),
     radon: leadingDigit(block.radon),
     floodArea: floodName(block.tri),
-    disasters: disasters ? { count: disasters.nombre, latest: disasters.derniere } : null,
+    disasters: disasters
+      ? {
+          count: disasters.nombre,
+          latest: disasters.derniere,
+          // Lot « Quartier » — le nombre par sorte, reçu de la vue (« types »), rangé par sorte.
+          types: disasterKinds(obj(disasters.types)),
+        }
+      : null,
   };
 }
 

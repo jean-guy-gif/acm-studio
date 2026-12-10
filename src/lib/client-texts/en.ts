@@ -370,6 +370,8 @@ export const ENGLISH_TEXTS: ClientTexts = {
       },
       none: 'No sale recorded around you.',
       shortPrice: (thousands) => `€${thousands}k`,
+      kept: (count) =>
+        count === 1 ? 'the sale selected for you' : `the ${count} sales selected for you`,
     },
   },
   live: {
