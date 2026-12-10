@@ -1370,6 +1370,13 @@ privileges for role postgres grant execute on functions to public` (sans schéma
 
 ## L'atelier et les hooks
 
+- 10/12 · Bascule des liens · `atelier/cartes.test.mjs` (« la dernière fusion se lit par
+  ls-remote seul ») échoue en local sur `objects/maintenance.lock` : c'est la maintenance de git
+  sur la machine, pas le code (le même échec sans le changement, `git stash` du seul fichier) ; la
+  CI passe. Le comparer ainsi avant d'y voir un défaut.
+- 10/12 · Bascule des liens · Ce que publie le Chrome Web Store se constate sans compte :
+  `curl -sL` avec un User-Agent de navigateur sur la fiche (`/detail/<identifiant>`) rend la
+  version, « Dernière mise à jour » et l'adresse de la politique de confidentialité.
 - 29/10 · Les hooks de `.claude/settings.json` et les fiches de `.claude/agents/` ne prennent effet
   qu'au démarrage d'une session Claude Code : après la mission 126 (ou un nouvel agent), relancer
   la session, sinon l'atelier reste muet et « Agent type 'architecte' not found ».

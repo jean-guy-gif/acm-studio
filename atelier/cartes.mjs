@@ -9,9 +9,10 @@ import { join } from 'node:path';
 
 import { masquerSecrets } from './secrets.mjs';
 
-const PRODUCTION_URL = (
-  process.env.ACM_PRODUCTION_URL ?? 'https://acm-studio-henna.vercel.app'
-).replace(/\/$/, '');
+const PRODUCTION_URL = (process.env.ACM_PRODUCTION_URL ?? 'https://acm.myacademia.ai').replace(
+  /\/$/,
+  '',
+);
 export const DELAI_ADRESSE_MS = 15_000;
 
 // Une commande, bornée : l'entrée fermée (une invite de mot de passe n'attend pas), le groupe de
