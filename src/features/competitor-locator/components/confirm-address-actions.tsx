@@ -8,10 +8,50 @@ import { confirmCompetitorAddress } from '@/features/competitor-locator/actions/
 import { openLocatorProperty } from '@/features/competitor-locator/client';
 import { ADDRESS_MAX_LENGTH } from '@/features/competitor-locator/services/advisor-address';
 import { LOCATOR_SHARING_OFF_MESSAGE } from '@/features/competitor-locator/types';
+import { openableListingUrl } from '@/lib/listing-link';
 
 const smallBtn = `${btnSecondary} px-3 py-1.5 text-xs`;
 // Le Localisateur n'ouvre qu'une vue toutes les 2 s : le bouton attend autant.
 const OPEN_COOLDOWN_MS = 2_000;
+
+// Lot « Ouvrir l'annonce depuis la Prospection » (constat de Jean-Guy, 10/12) — le Localisateur
+// ne connaît un bien qu'une fois son annonce ouverte : le conseiller l'ouvre d'ici, d'un clic, dans
+// un nouvel onglet. Comme « Voir l'annonce » du Live (M152), le portail ne reçoit pas l'adresse
+// d'ACM (ni référent ni lien vers l'onglet d'ACM). Au retour sur l'onglet, la page relit le
+// Localisateur (M75, M84). Rien ne s'imprime.
+function ListingLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerPolicy="no-referrer"
+      className={`${smallBtn} self-start`}
+      data-testid="open-listing"
+    >
+      Ouvrir l’annonce ↗
+    </a>
+  );
+}
+
+// La phrase de l'écran ; quand c'est le Localisateur qui n'a pas ouvert le bien, le lien de
+// l'annonce vient juste dessous.
+export function LocatorMessage({
+  message,
+  listingHref,
+}: {
+  message: string;
+  listingHref: string | null;
+}) {
+  return (
+    <>
+      <p role="status" className="text-xs text-amber-700 stage:text-amber-300">
+        {message}
+      </p>
+      {listingHref ? <ListingLink href={listingHref} /> : null}
+    </>
+  );
+}
 
 // Mission 84 — sur une ligne de la liste de tournée, de quoi confirmer l'adresse sans quitter
 // ACM : valider celle que le Localisateur propose, l'ouvrir dans le Localisateur (ACM relit au
@@ -43,11 +83,16 @@ export function ConfirmAddressActions({
   const [typing, setTyping] = useState(startTyping);
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  // Le Localisateur n'a pas ouvert le bien : « Ouvrir l'annonce » passe sous sa phrase.
+  const [locatorRefused, setLocatorRefused] = useState(false);
   const [cooling, setCooling] = useState(false);
   const [pending, startTransition] = useTransition();
 
+  const listingHref = confirmed ? null : openableListingUrl(listingUrl);
+
   const submit = (input: { mode: 'accept' } | { mode: 'typed'; address: string }) => {
     setMessage(null);
+    setLocatorRefused(false);
     startTransition(async () => {
       const result = buyerProspectId
         ? await confirmBuyerProspectAddress(buyerProspectId, input)
@@ -67,10 +112,12 @@ export function ConfirmAddressActions({
       return;
     }
     setMessage(null);
+    setLocatorRefused(false);
     setCooling(true);
     window.setTimeout(() => setCooling(false), OPEN_COOLDOWN_MS);
     const result = await openLocatorProperty(listingUrl);
     if (!result.ok) {
+      setLocatorRefused(result.reason === 'refused');
       setMessage(
         result.reason === 'sharing_off'
           ? `${LOCATOR_SHARING_OFF_MESSAGE}.`
@@ -103,6 +150,7 @@ export function ConfirmAddressActions({
             {confirmed ? 'Corriger l’adresse' : 'Saisir l’adresse'}
           </button>
         ) : null}
+        {listingHref && !(message && locatorRefused) ? <ListingLink href={listingHref} /> : null}
       </div>
       {typing ? (
         <form
@@ -131,9 +179,7 @@ export function ConfirmAddressActions({
         </form>
       ) : null}
       {message ? (
-        <p role="status" className="text-xs text-amber-700 stage:text-amber-300">
-          {message}
-        </p>
+        <LocatorMessage message={message} listingHref={locatorRefused ? listingHref : null} />
       ) : null}
     </div>
   );
