@@ -98,3 +98,33 @@ export function storedSalesBlock(
     list: block.list.map((sale) => ({ ...sale, chosen: chosenKeys.has(saleKey(sale)) })),
   };
 }
+
+// À l'ouverture du panneau : les ventes cochées à l'écran, et celles que le choix enregistré montre
+// déjà au vendeur (ce qui diffère est « à enregistrer »). Un choix d'avant ce lot (le bloc entier,
+// sans choix vente par vente) montre toutes les ventes au Live : tant que le Live n'a pas commencé,
+// les six proposées sont cochées mais rien n'est encore enregistré ainsi ; le Live commencé, l'écran
+// dit ce que le vendeur a vu, toutes les ventes.
+export function openingSales(input: {
+  list: NeighbourhoodSale[];
+  subject: { rooms: number | null; surface: number | null };
+  saved: NeighbourhoodSales | null;
+  locked: boolean;
+}): { chosen: string[]; saved: string[]; legacy: boolean } {
+  const { list, subject, saved, locked } = input;
+  if (!saved) {
+    const proposed = proposedSaleKeys(list, subject);
+    return { chosen: proposed, saved: proposed, legacy: false };
+  }
+  if (!saved.chosen) {
+    if (locked) {
+      const all = [...new Set(list.map(saleKey))];
+      return { chosen: all, saved: all, legacy: true };
+    }
+    return { chosen: proposedSaleKeys(list, subject), saved: [], legacy: true };
+  }
+  return {
+    chosen: initialSaleKeys(list, subject, saved),
+    saved: [...new Set(saved.list.map(saleKey))],
+    legacy: false,
+  };
+}
