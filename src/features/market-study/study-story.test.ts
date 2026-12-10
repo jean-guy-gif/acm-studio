@@ -130,21 +130,16 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
     expect(story.competitors?.band.number).toBe('01');
     expect(story.sales?.band.number).toBe('02');
     expect(story.ranking?.band.number).toBe('03');
-    // Lot « Quartier » — une page par bloc coché, dans l'ordre ; le numéro sur la première.
+    // Lot « Quartier » — une page entière par bloc qui a quelque chose à montrer, dans l'ordre, puis
+    // la page « en bref » (les habitants, la copropriété) ; chacune son numéro, à la suite
+    // (corrections du 10/12).
     expect(story.quartier?.pages.map((page) => page.block)).toEqual([
       'permis',
       'risques',
       'urbanisme',
-      'population',
-      'copropriete',
+      'en-bref',
     ]);
-    expect(story.quartier?.pages.map((page) => page.band.number)).toEqual([
-      '04',
-      null,
-      null,
-      null,
-      null,
-    ]);
+    expect(story.quartier?.pages.map((page) => page.band.number)).toEqual(['04', '05', '06', '07']);
     // La place du prix en tête du résumé, encadrée à la couleur de son tiers.
     // Les renvois du résumé suivent les pages imprimées (`study-print.test.ts`).
     expect(story.summary.items.map((item) => [item.chapter, item.tier])).toEqual([
@@ -177,7 +172,6 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
       'quartier',
       'quartier',
       'quartier',
-      'quartier',
       'next',
     ]);
   });
@@ -203,9 +197,20 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
       'Deux permis de construire à moins de 300 m',
       'Quatre risques figureront dans le dossier de votre acheteur',
       'Rien de relevé sur votre parcelle',
-      '1 120 habitants autour de votre bien',
-      'Une copropriété de 6 lots d’habitation, construite entre 1975 et 1993',
+      'Votre quartier en chiffres',
     ]);
+    // La page « en bref » : une ligne par bloc, un seul avis.
+    const brief = story.quartier!.pages.at(-1)!;
+    expect(brief.rows.map((row) => [row.title, plain(row.text)])).toEqual([
+      ['Habitants', expect.stringMatching(/^1 120 habitants, /)],
+      [
+        'Copropriété',
+        expect.stringMatching(
+          /^Une copropriété de 6 lots d’habitation, construite entre 1975 et 1993\./,
+        ),
+      ],
+    ]);
+    expect(brief.avis).toMatch(/^Ces chiffres sont publics/);
     expect(story.summary.lead.startsWith('Madame, voici ce que disent')).toBe(true);
     expect(story.summary.value).toContain('nous l’avons retenu ensemble\u00a0: 745');
   });
@@ -234,6 +239,139 @@ describe('le fil de l’Étude : les pages dans l’ordre', () => {
   });
 });
 
+// Lot « Quartier », corrections (Jean-Guy, 10/12) — le dossier qu'il a essayé : cinq biens en vente,
+// six ventes cochées sur 29 reçues, aucun permis, rien à l'urbanisme, les risques et les habitants,
+// pas encore de prix. Dix pages avant ; plus de page presque vide.
+function emptyAround() {
+  const blocks = structuredClone(quartier.blocks);
+  blocks.permis!.build = [];
+  const zero = Object.fromEntries(
+    Object.keys(blocks.urbanisme!.parcel.counts).map((key) => [key, 0]),
+  ) as NonNullable<typeof blocks.urbanisme>['parcel']['counts'];
+  blocks.urbanisme = {
+    ...blocks.urbanisme!,
+    parcel: { counts: zero, nearest: null },
+    within40: { counts: zero, nearest: null },
+    within300: { counts: zero, nearest: null },
+  };
+  const sales = blocks.ventes!;
+  blocks.ventes = {
+    ...sales,
+    chosen: true,
+    received: 29,
+    receivedPrices: { low: 500000, high: 990000 },
+    list: sales.list.slice(0, 6),
+  };
+  return {
+    ...quartier,
+    blocks,
+    keys: ['permis', 'ventes', 'risques', 'urbanisme', 'population'] as typeof quartier.keys,
+  };
+}
+
+describe('corrections du 10/12 : plus de page presque vide', () => {
+  it('le grand chiffre des ventes du résumé dit toutes les ventes reçues', () => {
+    const story = buildMarketStudy(input({ quartier: emptyAround() })).story;
+    expect(story.summary.kpis[1]!.value).toBe('29');
+    expect(plain(story.summary.kpis[1]!.label)).toBe(
+      'maisons vendues autour de chez vous depuis 2021',
+    );
+    // Comme la ligne du chapitre des ventes, sur la même page.
+    expect(
+      plain(story.summary.items.find((item) => item.chapter === 'sales')!.title[0]!.text),
+    ).toMatch(/^29 /);
+  });
+
+  it('aucun permis, rien à l’urbanisme, les habitants : une seule page, une ligne chacun', () => {
+    const study = buildMarketStudy(
+      input({
+        quartier: emptyAround(),
+        studyPrice: null,
+        neighbourhood: {
+          url: 'https://app.myacademia.ai/l/x',
+          validUntil: null,
+          qr: { size: 21, path: '' },
+          printAddress: true,
+        },
+      }),
+    );
+    const story = study.story;
+    // Les risques gardent leur page ; le reste, « en bref ». Les numéros à la suite.
+    expect(story.quartier!.pages.map((page) => [page.block, page.band.number])).toEqual([
+      ['risques', '03'],
+      ['en-bref', '04'],
+    ]);
+    const brief = story.quartier!.pages[1]!;
+    expect(plain(brief.band.title)).toBe(
+      'Ni permis de construire ni élément d’urbanisme autour de chez vous',
+    );
+    expect(brief.rows.map((row) => [row.title, plain(row.text)])).toEqual([
+      ['Permis de construire', 'Aucun permis de construire à moins de 300 m.'],
+      ['Urbanisme', 'Rien de relevé sur votre parcelle ni à moins de 300 m.'],
+      ['Habitants', expect.stringMatching(/^1 120 habitants, /)],
+    ]);
+    expect(brief.avis).toMatch(/^Aucun permis de construire ni élément d’urbanisme/);
+    // « Vivre ici » sur la page « en bref », à l'écran et imprimé.
+    const html = renderToStaticMarkup(createElement(MarketStudyDocument, { document: study }));
+    const screen = html.slice(0, html.indexOf('data-testid="market-study-print"'));
+    expect(screen.slice(screen.lastIndexOf('data-study-page="quartier"'))).toContain(
+      'app.myacademia.ai/l/x',
+    );
+    // Dix pages imprimées avant (une page par bloc) : huit désormais — la couverture, le résumé, les
+    // biens en vente sur deux pages, les ventes, les risques, « en bref », la suite.
+    const pages = story.print.pages;
+    expect(pages).toHaveLength(8);
+    // Le résumé renvoie à la page imprimée où commence chaque chapitre.
+    for (const item of story.summary.items) {
+      const at = pages.findIndex((page) =>
+        page.units.some((unit) => unit.kind === 'band' && unit.chapter === item.chapter),
+      );
+      expect(item.page).toBe(`page ${at + 1}`);
+    }
+    // La ligne du quartier dit ce que montre sa première page, les risques ; le reste en dessous.
+    const item = story.summary.items.find((entry) => entry.chapter === 'quartier')!;
+    expect(item.title[0]!.text).toBe('Les risques de votre adresse.');
+    expect(plain(item.sub)).toBe(
+      'Aucun permis de construire à moins de 300 m. Rien de relevé sur votre parcelle. Votre acheteur recevra l’état des risques avant de signer.',
+    );
+    const quartierPage = pages.findIndex((page) =>
+      page.units.some((unit) => unit.kind === 'band' && unit.chapter === 'quartier'),
+    );
+    expect(
+      pages[quartierPage]!.units.find(
+        (unit) => unit.kind === 'band' && unit.chapter === 'quartier',
+      )!.index,
+    ).toBe(0);
+  });
+
+  it('les numéros des chapitres : chaque page du quartier le sien, à la suite', () => {
+    const study = buildMarketStudy(input());
+    const numbers = [
+      study.story.competitors!.band.number,
+      study.story.sales!.band.number,
+      study.story.ranking!.band.number,
+      ...study.story.quartier!.pages.map((page) => page.band.number),
+    ];
+    expect(numbers).toEqual(['01', '02', '03', '04', '05', '06', '07']);
+    const html = renderToStaticMarkup(createElement(MarketStudyDocument, { document: study }));
+    const screen = html.slice(0, html.indexOf('data-testid="market-study-print"'));
+    const quartierPages = screen.split('data-study-page="quartier"').slice(1);
+    expect(quartierPages.every((page, index) => page.includes(`>0${4 + index}</span>`))).toBe(true);
+  });
+
+  it('en anglais, la page « en bref »', () => {
+    const story = buildMarketStudy(input({ quartier: emptyAround(), language: 'en' })).story;
+    const brief = story.quartier!.pages.at(-1)!;
+    expect(brief.band.title).toBe('No building permit and no planning item around your home');
+    expect(brief.rows.map((row) => row.title)).toEqual([
+      'Building permits',
+      'Local plan',
+      'Residents',
+    ]);
+    expect(story.summary.kpis[1]!.value).toBe('29');
+  });
+});
+
 describe('un chapitre sans données disparaît du résumé et de la numérotation', () => {
   it('sans quartier ni ventes : 01 les biens, 02 le prix, et la suite', () => {
     const story = buildMarketStudy(input({ quartier: null })).story;
@@ -253,7 +391,7 @@ describe('un chapitre sans données disparaît du résumé et de la numérotatio
     expect(story.sales).toBeNull();
     expect(story.quartier?.pages.map((page) => [page.block, page.band.number])).toEqual([
       ['risques', '03'],
-      ['urbanisme', null],
+      ['urbanisme', '04'],
     ]);
     expect(story.summary.items.map((item) => item.chapter)).toEqual([
       'ranking',
@@ -339,7 +477,7 @@ describe('les règles de mise en page', () => {
     expect(rankingChunks(rows.slice(0, 4))).toEqual([[0, 1, 2, 3]]);
   });
 
-  it('une page par bloc coché ; le lien « Vivre ici » sur la dernière', () => {
+  it('une page par bloc qui a quelque chose à montrer, puis « en bref » ; « Vivre ici » sur la dernière', () => {
     const study = buildMarketStudy(
       input({
         neighbourhood: {
@@ -352,8 +490,8 @@ describe('les règles de mise en page', () => {
     );
     const html = renderToStaticMarkup(createElement(MarketStudyDocument, { document: study }));
     const screen = html.slice(0, html.indexOf('data-testid="market-study-print"'));
-    expect(screen.split('data-study-page="quartier"').length - 1).toBe(5);
-    // « Vivre ici » sur la page de la copropriété, la dernière, et sur elle seule.
+    expect(screen.split('data-study-page="quartier"').length - 1).toBe(4);
+    // « Vivre ici » sur la page « en bref », la dernière, et sur elle seule.
     const last = screen.slice(screen.lastIndexOf('data-study-page="quartier"'));
     expect(last).toContain('app.myacademia.ai/l/x');
     expect(screen.split('app.myacademia.ai/l/x').length - 1).toBe(
@@ -363,7 +501,6 @@ describe('les règles de mise en page', () => {
     expect(study.story.quartier!.pages.map((page) => page.talk)).toEqual([
       false,
       true,
-      false,
       false,
       false,
     ]);

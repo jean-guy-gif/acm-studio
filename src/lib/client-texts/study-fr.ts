@@ -515,6 +515,31 @@ export const FRENCH_STUDY: StudyTexts = {
     outOf: (value, max) => `${value} sur ${max}`,
     atAddress: (kind) => `à l’adresse de votre ${NOUNS[kind].one}`,
     inCommune: 'dans la commune',
+    groupTitle: (nothing, radius) =>
+      nothing.permits && nothing.planning
+        ? 'Ni permis de construire ni élément d’urbanisme autour de chez vous'
+        : nothing.permits
+          ? `Aucun permis de construire ${within(radius)}`
+          : nothing.planning
+            ? 'Aucun élément d’urbanisme autour de chez vous'
+            : 'Votre quartier en chiffres',
+    groupLead:
+      'Les autres questions que votre acheteur posera, une ligne chacune, telles que les données publiques y répondent.',
+    groupRows: {
+      permits: 'Permis de construire',
+      planning: 'Urbanisme',
+      population: 'Habitants',
+      condominium: 'Copropriété',
+    },
+    planningNothing: (radius) => `Rien de relevé sur votre parcelle ni à moins de ${radius}.`,
+    avisGroup: (nothing, radius) =>
+      nothing.permits && nothing.planning
+        ? 'Aucun permis de construire ni élément d’urbanisme n’est relevé autour de chez vous\u00a0: ce sont des questions qu’un acheteur pose souvent, et nous avons les réponses.'
+        : nothing.permits
+          ? `Aucun permis de construire n’est relevé ${within(radius)}\u00a0: c’est une question qu’un acheteur pose souvent, et nous avons la réponse.`
+          : nothing.planning
+            ? 'Rien n’est relevé sur votre parcelle ni autour d’elle au plan d’urbanisme\u00a0: c’est une question qu’un acheteur pose souvent, et nous avons la réponse.'
+            : 'Ces chiffres sont publics\u00a0: votre acheteur peut les trouver, et nous les avons déjà, avec leur source.',
   },
 
   next: {

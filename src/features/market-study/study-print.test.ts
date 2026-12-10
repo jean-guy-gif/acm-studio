@@ -884,16 +884,16 @@ describe('les hauteurs : la géométrie imprimée et la largeur réelle des cara
     expect(talk.mm).toBeLessThan(29.5);
   });
 
-  it('lot « Quartier » : une page par bloc coché, chacune ouverte d’elle-même', () => {
+  it('lot « Quartier » : une page par bloc à montrer, puis « en bref », chacune ouverte d’elle-même', () => {
     const pages = buildMarketStudy(garciaPrinted).story.print.pages;
     const bands = pages.flatMap((page, index) =>
       page.units
         .filter((unit) => unit.kind === 'band' && unit.chapter === 'quartier')
         .map((unit) => ({ index, first: page.units[0] === unit, newPage: unit.newPage })),
     );
-    expect(bands).toHaveLength(5);
+    expect(bands).toHaveLength(4);
     // Chacune sur sa page ; un bandeau ouvre sa page, sauf sous l'avis du bloc d'avant (règle 2).
-    expect(new Set(bands.map((band) => band.index)).size).toBe(5);
+    expect(new Set(bands.map((band) => band.index)).size).toBe(4);
     expect(bands.every((band) => band.newPage)).toBe(true);
   });
 

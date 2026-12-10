@@ -204,15 +204,33 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await page.goto(`/builder/${garcia}/etude-de-marche`);
       const study = page.getByTestId('market-study');
       await expect(study).toBeVisible({ timeout: 60_000 });
-      // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché, chacune avec son titre ; les
-      // ventes, leur propre chapitre.
+      // Lot « Quartier » (planches Q2, Q3), corrections du 10/12 — une page entière par bloc qui a
+      // quelque chose à montrer (les permis, les risques, l'urbanisme), puis « en bref » pour le
+      // reste (les habitants, la copropriété, un bloc vide), chacune avec son titre et son numéro ;
+      // les ventes, leur propre chapitre.
       await expect(study.getByTestId('study-quartier')).toBeVisible();
       await expect(study).toContainText('Informations publiques telles qu’au');
-      const blocks = checked.filter((id) => id !== 'ventes').length;
-      await expect(study.locator('[data-study-page="quartier"]')).toHaveCount(blocks);
+      const blocks = checked.filter((id) => id !== 'ventes');
+      const shown = await study
+        .locator('[data-study-page="quartier"] [data-study-block]')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-study-block')));
+      expect(shown.length).toBeGreaterThan(0);
+      expect(shown.length).toBeLessThanOrEqual(blocks.length);
+      expect(shown.filter((block) => block !== 'en-bref')).toEqual(
+        ['permis', 'risques', 'urbanisme'].filter((block) => shown.includes(block)),
+      );
+      if (blocks.includes('risques')) expect(shown).toContain('risques');
+      if (blocks.includes('population') || blocks.includes('copropriete'))
+        expect(shown.at(-1)).toBe('en-bref');
       await expect(
         study.locator('[data-study-page="quartier"] [data-testid="study-chapter-title"]'),
-      ).toHaveCount(blocks);
+      ).toHaveCount(shown.length);
+      // Toutes numérotées, à la suite.
+      const numbers = await study
+        .locator('[data-study-page="quartier"] header > span:first-child')
+        .allInnerTexts();
+      expect(numbers).toHaveLength(shown.length);
+      expect(numbers.map(Number)).toEqual(numbers.map((_, index) => Number(numbers[0]) + index));
       if (checked.includes('risques'))
         await expect(study.locator('[data-study-gauge]').first()).toBeVisible();
       if (checked.includes('ventes')) {
@@ -268,19 +286,18 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
         .locator('[data-study-page]')
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-study-page')));
       if (checked.includes('ventes') && checked.length === 6) {
+        const quartierPages = pages.filter((name) => name === 'quartier').length;
         expect(pages).toEqual([
           'cover',
           'summary',
           'competitors',
           'competitors',
           'sales',
-          'quartier',
-          'quartier',
-          'quartier',
-          'quartier',
-          'quartier',
+          ...Array.from({ length: quartierPages }, () => 'quartier'),
           'next',
         ]);
+        // Les habitants et la copropriété partagent la page « en bref » : jamais cinq pages.
+        expect(quartierPages).toBeLessThanOrEqual(4);
       }
       // Correctifs 163 — imprimée, une page de PDF par page décidée par le code ; et, quartier et
       // ventes compris, les règles des pages imprimées : pleines, numérotées, les renvois justes,

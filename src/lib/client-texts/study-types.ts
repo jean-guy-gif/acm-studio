@@ -12,6 +12,9 @@ export type StudyCivility = 'madame' | 'monsieur' | 'both';
 export type StudyRange = { from: string; to: string };
 // Lot « Quartier » — les sortes de catastrophes naturelles, en liste fermée (jamais le libellé de la
 // source).
+// Ce que la page regroupée dit vide : les permis, l'urbanisme.
+export type QuartierNothing = { permits: boolean; planning: boolean };
+
 export type StudyDisasterKind =
   'flood' | 'waves' | 'drought' | 'ground' | 'earthquake' | 'storm' | 'other';
 // Ce qui rapproche les ventes retenues du bien : les critères du choix (le nombre de pièces, puis la
@@ -166,6 +169,14 @@ export type StudyTexts = {
     outOf: (value: number, max: number) => string;
     atAddress: (kind: StudyKind) => string;
     inCommune: string;
+    // Lot « Quartier », corrections (Jean-Guy, 10/12) — les blocs sans rien à signaler (aucun
+    // permis, rien à l'urbanisme), les habitants et la copropriété, sur une seule page, une ligne
+    // chacun, avec un seul avis.
+    groupTitle: (nothing: QuartierNothing, radius: string | null) => string;
+    groupLead: string;
+    groupRows: { permits: string; planning: string; population: string; condominium: string };
+    planningNothing: (radius: string) => string;
+    avisGroup: (nothing: QuartierNothing, radius: string | null) => string;
   };
 
   next: {
