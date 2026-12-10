@@ -1224,11 +1224,13 @@ export async function expectStudyPrintedWell(page: Page): Promise<PrintedFrame[]
     );
   expect(items.length).toBeGreaterThan(0);
   for (const item of items) {
-    // Le renvoi est le numéro de la page imprimée où commence le chapitre (son titre)…
+    // Le renvoi est le numéro de la page imprimée où commence le chapitre (son premier titre : le
+    // quartier en a un par bloc, lot « Quartier »)…
     const at = await page
       .locator(
         `[data-print-page]:has(> [data-print-body] > [data-print-unit="band"][data-chapter="${item.chapter}"])`,
       )
+      .first()
       .getAttribute('data-print-page');
     expect(Number(at), `« page ${item.page} » pour ${item.chapter}`).toBe(item.page);
     // … et dans le vrai PDF, cette page porte bien le titre du chapitre.
