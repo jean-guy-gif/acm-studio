@@ -229,7 +229,7 @@ describe('l’Étude imprimée : des pages pleines', () => {
     const units: PrintUnit[] = [
       { kind: 'card', index: 0, mm: 200 },
       { kind: 'band', chapter: 'sales', mm: 50, keepWithNext: true },
-      { kind: 'sales-table', mm: 60 },
+      { kind: 'sales-note', mm: 60 },
     ];
     expect(paginateUnits(units, 270).map((page) => page.units.length)).toEqual([1, 2]);
     // Lot « Quartier » — un bloc qui ouvre sa page : jamais sous ce qui précède, même s'il y tient.
@@ -558,7 +558,9 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
           if (index === 0) {
             // En tête de page : ce qui suit commence sur la même page.
             expect(following, `${name}\u00a0: un avis seul sur sa page`).toBeDefined();
-            expect(following!.chapter, name).not.toBe(unit.chapter);
+            // Le chapitre suivant, ou la page suivante du même chapitre qui s'ouvre d'elle-même
+            // (une page par bloc du quartier, lot « Quartier »).
+            if (!following!.newPage) expect(following!.chapter, name).not.toBe(unit.chapter);
           } else {
             // Sinon, derrière le dernier bloc de son chapitre.
             expect(previous!.chapter, name).toBe(unit.chapter);
@@ -647,8 +649,9 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
     const sales = kindsOf(
       flat({ ...many(5), studyPrice: null, quartier: { ...quartier, keys: ['ventes'] } }),
     );
-    const table = sales.findIndex((page) => page.includes('sales-table'));
-    expect(sales[table]).toEqual(['avis', 'band', 'sales-table', 'avis']);
+    const table = sales.findIndex((page) => page.includes('sales-head'));
+    expect(sales[table]!.slice(0, 3)).toEqual(['avis', 'band', 'sales-head']);
+    expect(sales[table]!.slice(-2)).toEqual(['sales-note', 'avis']);
     expect(sales[table + 1]![0]).toBe('next-head');
     expect(sales[table + 1]!.at(-1)).toBe('next-mentions');
     expect(sales).toHaveLength(table + 2);

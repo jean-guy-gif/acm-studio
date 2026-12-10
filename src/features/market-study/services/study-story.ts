@@ -526,15 +526,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
     const radius = permits?.radius != null ? meters(permits.radius) : meters(300);
     const permitsCount = permits?.build.length ?? 0;
     const permitsPhrase = permitsView ? s.quartier.permits(permitsCount, radius) : null;
-    const conclusion = planningView
+    const planningPhrase = planningView
       ? parcelCount === 0
         ? s.quartier.parcelNothing
         : s.quartier.parcelCount(parcelCount)
-      : permitsPhrase
-        ? permitsPhrase
-        : risksView
-          ? s.quartier.risks
-          : s.quartier.figures;
+      : null;
+    // Le titre du chapitre au résumé suit l'ordre des pages : les permis, les risques, l'urbanisme.
+    const conclusion =
+      permitsPhrase ??
+      (risksView ? s.quartier.risks : null) ??
+      planningPhrase ??
+      s.quartier.figures;
     const dwellings = permits?.build
       .map((permit) => permit.dwellings)
       .filter((value): value is number => value != null);
@@ -612,12 +614,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
       const rows: StudyQuartierRow[] = [];
       if (risksView.flood)
         rows.push({
-          title: risksView.flood.title,
+          title: s.quartier.floodTitle,
           gauge: null,
           text: risksView.flood.caption,
           scale: s.quartier.inCommune,
         });
-      for (const gauge of risksView.gauges)
+      // L'ordre de la planche Q3 : l'inondation, les argiles (à l'adresse), le séisme, le radon.
+      const order = [q.risks.clay, q.risks.earthquake, q.risks.radon];
+      const gauges = [...risksView.gauges].sort(
+        (a, b) => order.indexOf(a.title) - order.indexOf(b.title),
+      );
+      for (const gauge of gauges)
         rows.push({
           title: gauge.title,
           gauge: {
@@ -645,7 +652,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
                     disasters.latest ? formatDay(disasters.latest, language) : null,
                   ),
                 },
-                ...disasters.types.slice(0, 3).map((type) => ({
+                // Trois sortes au plus en grand : au-delà, les dernières comptées ensemble.
+                ...(disasters.types.length > 3
+                  ? [
+                      ...disasters.types.slice(0, 2),
+                      {
+                        kind: 'other' as const,
+                        count: disasters.types.slice(2).reduce((sum, type) => sum + type.count, 0),
+                      },
+                    ]
+                  : disasters.types
+                ).map((type) => ({
                   value: String(type.count),
                   label: s.quartier.disasterKind(type.kind, type.count),
                 })),
@@ -665,13 +682,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
         block: 'urbanisme',
         band: {
           number: null,
-          title: capital(conclusion),
+          title: capital(planningPhrase!),
           lead: s.quartier.planningLead,
+          // Ce qui est compté, et où : sur la parcelle, à moins de 40 m, de 40 à 300 m.
           kpis: [
-            { value: String(parcelCount), label: planningView.legend[0]!.title },
-            { value: String(levelCount(planning.within40)), label: planningView.legend[1]!.title },
-            { value: String(levelCount(planning.within300)), label: planningView.legend[2]!.title },
-          ],
+            [parcelCount, s.quartier.planningPlaces.parcel],
+            [levelCount(planning.within40), s.quartier.planningPlaces.near(meters(40))],
+            [levelCount(planning.within300), s.quartier.planningPlaces.around('40', meters(300))],
+          ].map(([count, place]) => ({
+            value: String(count),
+            label: s.quartier.planningKpi(count as number, place as string),
+          })),
         },
         heading: null,
         rows: planningView.legend.map((line) => ({
@@ -728,7 +749,7 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
     quartierItem = {
       title: s.quartier.item(conclusion),
       sub: [
-        permitsPhrase && planningView ? `${capital(permitsPhrase)}.` : null,
+        planningPhrase && planningPhrase !== conclusion ? `${capital(planningPhrase)}.` : null,
         risksView ? s.quartier.riskPapers : null,
       ]
         .filter(Boolean)

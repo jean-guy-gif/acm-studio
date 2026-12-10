@@ -17,7 +17,6 @@ export type StudyDisasterKind =
 // Ce qui rapproche les ventes retenues du bien : les critères du choix (le nombre de pièces, puis la
 // surface) et leurs valeurs (« 5 pièces », « de 128 à 142 m² »).
 export type StudyLikeness = { rooms: boolean; surface: boolean; facts: string | null };
-export type StudyQuartierPart = 'planning' | 'permits' | 'risks' | 'population' | 'condominium';
 
 export type StudyTexts = {
   kicker: string;
@@ -106,9 +105,6 @@ export type StudyTexts = {
     chosenTitle: (kept: number, kind: StudyKind) => string;
     chosenNote: (kept: number, received: number) => string;
     chosenSub: (count: number, kept: number) => string;
-    legendKept: (kept: number) => string;
-    legendOthers: (others: number) => string;
-    readTitle: string;
     read: string[];
     rooms: (values: number[]) => string | null;
     surface: (range: StudyRange) => string;
@@ -133,17 +129,14 @@ export type StudyTexts = {
   };
 
   quartier: {
-    title: (conclusion: string) => string;
     parcelNothing: string;
     parcelCount: (count: number) => string;
     permits: (count: number, radius: string | null) => string;
     risks: string;
     figures: string;
-    lead: (parts: StudyQuartierPart[]) => string;
     item: (conclusion: string) => string;
     riskPapers: string;
     risksNote: string;
-    residents: string;
     talkTitle: string;
     talk: { lead: string; text: string }[];
     avisPermits: (count: number, dwellings: number | null, radius: string | null) => string;
@@ -163,6 +156,13 @@ export type StudyTexts = {
     disasterKind: (kind: StudyDisasterKind, count: number) => string;
     disastersNote: string;
     permanent: string;
+    floodTitle: string;
+    planningKpi: (count: number, place: string) => string;
+    planningPlaces: {
+      parcel: string;
+      near: (meters: string) => string;
+      around: (from: string, to: string) => string;
+    };
     outOf: (value: number, max: number) => string;
     atAddress: (kind: StudyKind) => string;
     inCommune: string;

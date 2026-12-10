@@ -162,7 +162,15 @@ const chosenBlocks = (kept: number) => ({
       low: Math.min(...sales.list.map((sale) => sale.price)),
       high: Math.max(...sales.list.map((sale) => sale.price)),
     },
-    list: sales.list.slice(0, kept),
+    // Au-delà des ventes du fichier d'exemple, les mêmes, d'autres mois : le tableau imprimé qui
+    // continue sur la page suivante.
+    list: Array.from({ length: kept }, (_, i) => {
+      const sale = sales.list[i % sales.list.length]!;
+      const shift = Math.floor(i / sales.list.length);
+      return shift === 0
+        ? sale
+        : { ...sale, month: `${2021 + shift}-0${1 + (i % 9)}`, price: sale.price + shift * 1000 };
+    }),
   },
 });
 const link = {
@@ -189,6 +197,8 @@ const KEYSETS: (Keys | { keys: Keys; chosen: number } | null)[] = [
   ['urbanisme', 'permis', 'risques', 'population', 'copropriete'],
   { keys: ['ventes'], chosen: 3 },
   { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: sales.list.length },
+  { keys: ['ventes'], chosen: 30 },
+  { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: 18 },
 ];
 
 it('fabrique les Études du banc', () => {

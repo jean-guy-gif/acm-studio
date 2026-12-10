@@ -312,12 +312,6 @@ export const FRENCH_STUDY: StudyTexts = {
             ? 'Choisies sur le nombre de pièces'
             : 'Choisies sur la surface'
       }${likeness.facts ? `\u00a0: ${likeness.facts}` : ''}.`,
-    legendKept: (kept) =>
-      kept === 1
-        ? 'la vente retenue, numérotée comme le tableau'
-        : `les ${kept} ventes retenues, numérotées comme le tableau`,
-    legendOthers: (others) => (others === 1 ? 'l’autre vente' : `les ${others} autres ventes`),
-    readTitle: 'Comment lire ces chiffres',
     read: [
       'Ce sont des prix de vente réels, pas des prix d’annonce.',
       'Une vente ancienne s’est signée aux prix de son année\u00a0: le marché a bougé depuis.',
@@ -414,7 +408,6 @@ export const FRENCH_STUDY: StudyTexts = {
   },
 
   quartier: {
-    title: (conclusion) => `Ce que votre acheteur demandera\u00a0: ${conclusion}`,
     parcelNothing: 'rien de relevé sur votre parcelle',
     parcelCount: (count) =>
       `${word(count, false)} élément${count > 1 ? 's' : ''} d’urbanisme sur votre parcelle`,
@@ -424,22 +417,9 @@ export const FRENCH_STUDY: StudyTexts = {
         : `${word(count, false)} permis de construire ${within(radius)}`,
     risks: 'les risques de votre adresse',
     figures: 'votre quartier en chiffres',
-    lead: (parts) => {
-      const names = {
-        planning: 'le plan d’urbanisme',
-        permits: 'ce qui se construit autour',
-        risks: 'les risques',
-        population: 'les habitants du quartier',
-        condominium: 'la copropriété',
-      };
-      return `${cap(parts.map((part) => names[part]).join(', '))}. Votre acheteur ${
-        parts.includes('risks') ? 'les recevra avant de signer' : 'les demandera'
-      }\u00a0: les voici, tels que les données publiques les donnent.`;
-    },
     item: (conclusion) => `${cap(conclusion)}.`,
     riskPapers: 'Votre acheteur recevra l’état des risques avant de signer.',
     risksNote: 'Ce n’est pas l’état des risques officiel, à produire pour la vente.',
-    residents: 'Habitants',
     talkTitle: 'Comment en parler à un acheteur',
     talk: [
       {
@@ -525,6 +505,13 @@ export const FRENCH_STUDY: StudyTexts = {
     disastersNote:
       'Chaque catastrophe est reconnue par arrêté, sur toute la commune\u00a0: elle ne dit pas ce que votre adresse a connu.',
     permanent: 'Les risques permanents',
+    floodTitle: 'Inondation',
+    planningKpi: (count, place) => `${count > 1 ? 'éléments' : 'élément'} d’urbanisme ${place}`,
+    planningPlaces: {
+      parcel: 'sur votre parcelle',
+      near: (meters) => `à moins de ${meters}`,
+      around: (from, to) => `de ${from} à ${to}`,
+    },
     outOf: (value, max) => `${value} sur ${max}`,
     atAddress: (kind) => `à l’adresse de votre ${NOUNS[kind].one}`,
     inCommune: 'dans la commune',

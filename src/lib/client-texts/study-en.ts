@@ -261,12 +261,6 @@ export const ENGLISH_STUDY: StudyTexts = {
             ? 'Chosen on the number of rooms'
             : 'Chosen on floor area'
       }${likeness.facts ? `: ${likeness.facts}` : ''}.`,
-    legendKept: (kept) =>
-      kept === 1
-        ? 'the selected sale, numbered as in the table'
-        : `the ${kept} selected sales, numbered as in the table`,
-    legendOthers: (others) => (others === 1 ? 'the other sale' : `the ${others} other sales`),
-    readTitle: 'How to read these figures',
     read: [
       'These are real sale prices, not asking prices.',
       'An older sale was signed at the prices of its year: the market has moved since.',
@@ -336,7 +330,6 @@ export const ENGLISH_STUDY: StudyTexts = {
   },
 
   quartier: {
-    title: (conclusion) => `What your buyer will ask: ${conclusion}`,
     parcelNothing: 'nothing recorded on your plot',
     parcelCount: (count) => `${word(count)} planning item${count > 1 ? 's' : ''} on your plot`,
     permits: (count, radius) =>
@@ -345,22 +338,9 @@ export const ENGLISH_STUDY: StudyTexts = {
         : `${word(count)} building permit${count > 1 ? 's' : ''} ${within(radius)}`,
     risks: 'the risks at your address',
     figures: 'your neighbourhood in figures',
-    lead: (parts) => {
-      const names = {
-        planning: 'the local plan',
-        permits: 'what is being built nearby',
-        risks: 'the risks',
-        population: 'the residents of the neighbourhood',
-        condominium: 'the building',
-      };
-      return `${cap(parts.map((part) => names[part]).join(', '))}. Your buyer will ${
-        parts.includes('risks') ? 'receive them before signing' : 'ask about them'
-      }: here they are, as the public data gives them.`;
-    },
     item: (conclusion) => `${cap(conclusion)}.`,
     riskPapers: 'Your buyer will receive the risk statement before signing.',
     risksNote: 'This is not the official risk statement, which must be provided for the sale.',
-    residents: 'Residents',
     talkTitle: 'How to talk about it with a buyer',
     talk: [
       {
@@ -420,7 +400,7 @@ export const ENGLISH_STUDY: StudyTexts = {
           ? 'They will receive it before signing, in the official risk statement. Here it is, as the public maps give it for your address and your town.'
           : 'They will receive them before signing, in the official risk statement. Here they are, as the public maps give them for your address and your town.',
     disastersTotal: (count, latest) =>
-      `natural disaster${count > 1 ? 's' : ''} recognised in the town${
+      `natural disaster${count === 1 ? '' : 's'} recognised in the town${
         latest ? (count > 1 ? `, the latest on ${latest}` : `, on ${latest}`) : ''
       }`,
     disasterKind: (kind, count) => {
@@ -445,6 +425,13 @@ export const ENGLISH_STUDY: StudyTexts = {
     disastersNote:
       'Each disaster is recognised by decree, for the whole town: it does not say what your address went through.',
     permanent: 'Permanent risks',
+    floodTitle: 'Flooding',
+    planningKpi: (count, place) => `planning item${count === 1 ? '' : 's'} ${place}`,
+    planningPlaces: {
+      parcel: 'on your plot',
+      near: (meters) => `within ${meters}`,
+      around: (from, to) => `${from} to ${to} away`,
+    },
     outOf: (value, max) => `${value} of ${max}`,
     atAddress: (kind) => `at your ${NOUNS[kind].one}’s address`,
     inCommune: 'in the town',
