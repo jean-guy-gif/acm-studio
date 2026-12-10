@@ -435,6 +435,31 @@ export const ENGLISH_STUDY: StudyTexts = {
     outOf: (value, max) => `${value} of ${max}`,
     atAddress: (kind) => `at your ${NOUNS[kind].one}’s address`,
     inCommune: 'in the town',
+    groupTitle: (nothing, radius) =>
+      nothing.permits && nothing.planning
+        ? 'No building permit and no planning item around your home'
+        : nothing.permits
+          ? `No building permit ${within(radius)}`
+          : nothing.planning
+            ? 'No planning item around your home'
+            : 'Your neighbourhood in figures',
+    groupLead:
+      'The other questions your buyer will ask, one line each, as the public data answers them.',
+    groupRows: {
+      permits: 'Building permits',
+      planning: 'Local plan',
+      population: 'Residents',
+      condominium: 'Co-ownership',
+    },
+    planningNothing: (radius) => `Nothing recorded on your plot or within ${radius}.`,
+    avisGroup: (nothing, radius) =>
+      nothing.permits && nothing.planning
+        ? 'No building permit and no planning item is recorded around your home: these are questions buyers often ask, and we have the answers.'
+        : nothing.permits
+          ? `No building permit is recorded ${within(radius)}: it is a question buyers often ask, and we have the answer.`
+          : nothing.planning
+            ? 'The local plan records nothing on your plot or around it: it is a question buyers often ask, and we have the answer.'
+            : 'These figures are public: your buyer can find them, and we already have them, with their source.',
   },
 
   next: {

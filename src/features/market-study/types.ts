@@ -138,7 +138,10 @@ export type StudyQuartierRow = {
   scale: string | null;
 };
 
-export type StudyQuartierBlock = 'permis' | 'risques' | 'urbanisme' | 'population' | 'copropriete';
+// Lot « Quartier », corrections (Jean-Guy, 10/12) — `en-bref` : la page qui regroupe les blocs sans
+// rien à signaler, les habitants et la copropriété, une ligne chacun.
+export type StudyQuartierBlock =
+  'permis' | 'risques' | 'urbanisme' | 'population' | 'copropriete' | 'en-bref';
 
 export type StudyQuartierPage = {
   block: StudyQuartierBlock;
@@ -200,8 +203,10 @@ export type MarketStudyStory = {
     source: string;
   } | null;
   ranking: { band: StudyBand; verdictNote: string; avis: string; source: string } | null;
-  // Lot « Quartier » — une page par bloc coché : les permis, les risques, l'urbanisme, la
-  // population, la copropriété, dans cet ordre ; le lien « Vivre ici » sur la dernière.
+  // Lot « Quartier » — une page entière par bloc qui a quelque chose à montrer : les permis (un au
+  // moins), les risques, l'urbanisme (un élément relevé au moins), dans cet ordre ; puis une page
+  // « en bref » pour le reste, une ligne chacun ; le lien « Vivre ici » sur la dernière. Chaque page
+  // porte son numéro, à la suite (corrections du 10/12).
   quartier: {
     pages: StudyQuartierPage[];
     talkTitle: string;

@@ -173,6 +173,24 @@ const chosenBlocks = (kept: number) => ({
     }),
   },
 });
+// Lot « Quartier », corrections (10/12) — aucun permis, rien à l'urbanisme : la page « en bref ».
+const emptyAround = (base: typeof blocks) => {
+  const zero = Object.fromEntries(
+    Object.keys(base.urbanisme!.parcel.counts).map((key) => [key, 0]),
+  ) as NonNullable<typeof base.urbanisme>['parcel']['counts'];
+  return {
+    ...base,
+    // Ses 29 ventes reçues, dont les six cochées.
+    ventes: { ...base.ventes!, received: 29 },
+    permis: { ...base.permis!, build: [] },
+    urbanisme: {
+      ...base.urbanisme!,
+      parcel: { counts: zero, nearest: null },
+      within40: { counts: zero, nearest: null },
+      within300: { counts: zero, nearest: null },
+    },
+  };
+};
 const link = {
   url: 'https://app.myacademia.ai/l/abc',
   validUntil: '2026-12-23T00:00:00.000Z',
@@ -182,7 +200,7 @@ const link = {
 
 // Sans quartier, tous les blocs, puis chaque bloc seul et les paires qui partagent une case.
 type Keys = (typeof NEIGHBOURHOOD_BLOCK_KEYS)[number][];
-const KEYSETS: (Keys | { keys: Keys; chosen: number } | null)[] = [
+const KEYSETS: (Keys | { keys: Keys; chosen: number; empty?: boolean } | null)[] = [
   null,
   [...NEIGHBOURHOOD_BLOCK_KEYS],
   ['urbanisme'],
@@ -199,6 +217,9 @@ const KEYSETS: (Keys | { keys: Keys; chosen: number } | null)[] = [
   { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: sales.list.length },
   { keys: ['ventes'], chosen: 30 },
   { keys: [...NEIGHBOURHOOD_BLOCK_KEYS], chosen: 18 },
+  // Le dossier essayé par Jean-Guy le 10/12 : six ventes cochées, ni permis ni urbanisme.
+  { keys: ['permis', 'ventes', 'risques', 'urbanisme', 'population'], chosen: 6, empty: true },
+  { keys: ['permis', 'urbanisme', 'population', 'copropriete'], chosen: 6, empty: true },
 ];
 
 it('fabrique les Études du banc', () => {
@@ -223,6 +244,7 @@ it('fabrique les Études du banc', () => {
               for (const flat of [false, true]) {
                 const keys = keyset == null || Array.isArray(keyset) ? keyset : keyset.keys;
                 const chosen = keyset == null || Array.isArray(keyset) ? null : keyset.chosen;
+                const empty = keyset != null && !Array.isArray(keyset) && keyset.empty === true;
                 if (cards === 'simples' && n !== 5) continue;
                 if (cards === 'egales' && vivre) continue;
                 const whole = keys == null || keys.length === 6 || keys.join() === 'ventes';
@@ -234,7 +256,11 @@ it('fabrique les Études du banc', () => {
                   studyPrice: priced ? base().studyPrice : null,
                   quartier: keys
                     ? {
-                        blocks: chosen ? chosenBlocks(chosen) : blocks,
+                        blocks: empty
+                          ? emptyAround(chosenBlocks(chosen!))
+                          : chosen
+                            ? chosenBlocks(chosen)
+                            : blocks,
                         keys,
                         takenAt: '2026-11-17T18:00:00Z',
                       }
@@ -258,7 +284,9 @@ it('fabrique les Études du banc', () => {
                   language,
                   `${n}c`,
                   priced ? 'prix' : 'sansprix',
-                  keys ? `${keys.join('+')}${chosen ? `-${chosen}cochees` : ''}` : 'sansquartier',
+                  keys
+                    ? `${keys.join('+')}${chosen ? `-${chosen}cochees` : ''}${empty ? '-vide' : ''}`
+                    : 'sansquartier',
                   cards,
                   vivre ? 'vivre' : 'sansvivre',
                   flat ? 'appartement' : 'maison',
