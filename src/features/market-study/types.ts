@@ -91,7 +91,17 @@ export type MarketStudyDocument = {
 
 export type StudyChapter = 'competitors' | 'sales' | 'ranking' | 'quartier';
 
-export type StudyBand = { number: string | null; title: string; lead: string };
+export type StudyBand = {
+  number: string | null;
+  title: string;
+  lead: string;
+  // Lot « Quartier » (planches Q2, Q3) — les grands chiffres du bandeau, au visuel du Dossier
+  // d'adresse, et la phrase qui les suit.
+  kpis?: StudyKpi[];
+  note?: string | null;
+};
+
+export type StudyKpi = { value: string; label: string };
 
 export type StudyCard = {
   id: string;
@@ -109,21 +119,36 @@ export type StudyCard = {
   equivalentAll: string | null;
 };
 
+// Lot « Quartier » (planche Q2) — une vente cochée : sa date, sa rue et sa distance, le bien vendu,
+// son prix. Jamais un numéro de rue ni un prix au m².
 export type StudySaleRow = {
-  mark: number;
   month: string;
   street: string | null;
-  rooms: string | null;
-  surface: string | null;
   distance: string | null;
+  sold: string;
   price: string;
 };
 
-export type StudyTile = {
+// Lot « Quartier » (planches Q3) — une ligne d'une page du quartier : un permis, une échelle de
+// l'urbanisme, un risque avec sa jauge.
+export type StudyQuartierRow = {
   title: string;
-  headline: string;
-  detail: string[];
-  source: string | null;
+  gauge: { value: number; max: number; label: string } | null;
+  text: string;
+  scale: string | null;
+};
+
+export type StudyQuartierBlock = 'permis' | 'risques' | 'urbanisme' | 'population' | 'copropriete';
+
+export type StudyQuartierPage = {
+  block: StudyQuartierBlock;
+  band: StudyBand;
+  heading: string | null;
+  rows: StudyQuartierRow[];
+  // « Comment en parler à un acheteur », sur la page des risques.
+  talk: boolean;
+  avis: string | null;
+  source: string;
 };
 
 export type MarketStudyStory = {
@@ -163,44 +188,24 @@ export type MarketStudyStory = {
   } | null;
   sales: {
     band: StudyBand;
-    points: { month: string; price: number; mark: number | null }[];
-    low: string;
-    high: string;
-    legendKept: string;
-    legendOthers: string | null;
     tableTitle: string;
     // Correctifs 163 — ce qui rapproche les ventes retenues du bien (« Choisies d’abord sur le nombre
     // de pièces, puis sur la surface : 5 pièces, de 128 à 142 m². »).
     tableNote: string | null;
-    columns: {
-      month: string;
-      street: string;
-      rooms: string;
-      surface: string;
-      distance: string;
-      price: string;
-    };
+    columns: { date: string; street: string; sold: string; price: string };
     rows: StudySaleRow[];
-    readTitle: string;
-    read: string[];
+    // Sous le tableau, après « ◆ » : le choix des ventes, puis comment lire ces prix.
+    note: string;
     avis: string;
     source: string;
   } | null;
   ranking: { band: StudyBand; verdictNote: string; avis: string; source: string } | null;
+  // Lot « Quartier » — une page par bloc coché : les permis, les risques, l'urbanisme, la
+  // population, la copropriété, dans cet ordre ; le lien « Vivre ici » sur la dernière.
   quartier: {
-    band: StudyBand;
-    planning: StudyTile | null;
-    permits: StudyTile | null;
-    risks: { title: string; cells: { title: string; text: string }[]; source: string } | null;
-    condominium: StudyTile | null;
+    pages: StudyQuartierPage[];
     talkTitle: string;
-    // La page ne tient pas sur une feuille : « Comment en parler », Vivre ici et l'avis passent sur
-    // une seconde page.
-    split: boolean;
     talk: { lead: string; text: string }[];
-    // « Informations publiques telles qu'au … » : le jour du choix des blocs (M159).
-    frozen: string;
-    avis: string | null;
   } | null;
   next: {
     title: string;
