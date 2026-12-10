@@ -292,6 +292,18 @@ export const FRENCH_STUDY: StudyTexts = {
         : count === 1
           ? 'La vente'
           : `Les ${word(count, true)} ventes`,
+    chosenTitle: (kept, kind) =>
+      kept === 1
+        ? `La vente que j’ai retenue pour votre ${NOUNS[kind].one}`
+        : `Les ${word(kept, true)} ventes que j’ai retenues pour votre ${NOUNS[kind].one}`,
+    chosenNote: (kept, received) =>
+      `${kept === 1 ? 'Choisie' : 'Choisies une à une'} parmi les ${received} ventes.`,
+    chosenSub: (count, kept) =>
+      count === 1
+        ? 'Un prix signé chez le notaire.'
+        : `Des prix signés chez le notaire. ${
+            kept >= count ? 'Je les ai toutes retenues.' : `J’en ai retenu ${word(kept, true)}.`
+          }`,
     tableNote: (likeness) =>
       `${
         likeness.rooms && likeness.surface

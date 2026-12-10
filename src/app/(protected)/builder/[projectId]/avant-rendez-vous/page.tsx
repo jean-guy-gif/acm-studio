@@ -107,7 +107,12 @@ import {
 } from '@/features/academia/components/address-view-section';
 import { academiaApiAccess } from '@/features/academia/services/academia-api-access';
 import { createClient } from '@/lib/supabase/server';
-import { NeighbourhoodChoiceSection } from '@/features/academia/components/neighbourhood-choice-section';
+import {
+  NeighbourhoodChoiceSection,
+  NeighbourhoodStepLoading,
+} from '@/features/academia/components/neighbourhood-choice-section';
+import { DecisionDraftProvider } from '@/features/before-meeting/components/decision-draft';
+import { DecisionSteps, PriceStep } from '@/features/before-meeting/components/decision-steps';
 import {
   neighbourhoodKeys,
   readNeighbourhoodSnapshot,
@@ -348,6 +353,25 @@ export default async function BeforeMeetingPage({ params }: BeforeMeetingPagePro
   const priceOrSurfaceLabel = priceOrSurfaceToVerifyLabel(priceOrSurfaceToVerify.length);
   const excludedOutliers = positioning?.dataset.excludedOutlierCount ?? 0;
 
+  // Lot « Quartier » (maquette Q1) — le quartier montré au vendeur, étape 1 de « Votre décision de
+  // prix », lu dans sa propre limite (M158) : une Academia lente ne retient pas le prix.
+  const neighbourhoodStep =
+    addressAccess && profile && property ? (
+      <Suspense fallback={<NeighbourhoodStepLoading />}>
+        <NeighbourhoodChoiceSection
+          agencyId={profile.agency_id}
+          projectId={projectId}
+          access={addressAccess}
+          property={{
+            address: propertyAddress,
+            propertyType: property.property_type,
+            rooms: property.rooms_count,
+            surface: property.surface_area != null ? Number(property.surface_area) : null,
+          }}
+        />
+      </Suspense>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-6 md:gap-8">
       <PendingImportsBanner projectId={projectId} pending={pendingImports} />
@@ -449,31 +473,19 @@ export default async function BeforeMeetingPage({ params }: BeforeMeetingPagePro
         </Suspense>
       ) : null}
 
-      {/* Mission 159 — le quartier montré au vendeur, coché bloc par bloc, sous le dossier d'adresse. */}
-      {addressAccess && profile && property ? (
-        <Suspense fallback={null}>
-          <NeighbourhoodChoiceSection
-            agencyId={profile.agency_id}
-            projectId={projectId}
-            access={addressAccess}
-            property={{
-              address: propertyAddress,
-              propertyType: property.property_type,
-              rooms: property.rooms_count,
-              surface: property.surface_area != null ? Number(property.surface_area) : null,
-            }}
-          />
-        </Suspense>
-      ) : null}
-
       <MarketAndDecision
         market={<MarketGlanceCard glance={glance} />}
+        stacked={neighbourhoodStep != null}
         decision={
-          <>
+          <DecisionDraftProvider>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <h2 className={sectionTitle}>Votre décision de prix</h2>
-                <p className={hintText}>Ce que vous direz au vendeur à la fin du Live.</p>
+                <p className={hintText}>
+                  {neighbourhoodStep
+                    ? 'Ce que vous direz au vendeur à la fin du Live\u00a0: d’abord ce qu’il verra du quartier, puis votre prix.'
+                    : 'Ce que vous direz au vendeur à la fin du Live.'}
+                </p>
               </div>
               {saved ? (
                 <PositioningStatus
@@ -483,52 +495,60 @@ export default async function BeforeMeetingPage({ params }: BeforeMeetingPagePro
                 />
               ) : null}
             </div>
-            {range && positioning && sellerSurface != null ? (
-              <PositioningDecisionForm
-                defaultAdvisorPrice={positioning.defaultAdvisorPrice ?? range.central}
-                formulaNote={decisionFormulaNote(
-                  sellerSurface,
-                  positioning.dataset.excludedOutlierCount,
-                )}
-                hasSaved={saved != null}
-                isOutdated={presentation.positioningStatus === 'outdated'}
-                initialAdvisorPrice={saved?.advisorPrice ?? range.central}
-                initialAdvisorAnalysis={saved?.advisorComparativeMarketPrice ?? null}
-                initialJustification={saved?.justification ?? ''}
-                saveAction={savePricePositioning.bind(null, projectId)}
-                deleteAction={deletePricePositioning.bind(null, projectId)}
-                projectId={projectId}
-                locked={isDecisionLocked(project.status)}
-                salesLink={salesLink}
-                salesLinkHidden={addressAccess != null}
-              />
-            ) : (
-              <div className="flex flex-col gap-2">
-                <p className={hintText}>
-                  Le prix des concurrents ne peut pas encore être calculé&nbsp;: la décision
-                  s’enregistre dès que les données suffisent.
+            {neighbourhoodStep ? (
+              <>
+                <DecisionSteps />
+                {neighbourhoodStep}
+              </>
+            ) : null}
+            <PriceStep shown={neighbourhoodStep != null}>
+              {range && positioning && sellerSurface != null ? (
+                <PositioningDecisionForm
+                  defaultAdvisorPrice={positioning.defaultAdvisorPrice ?? range.central}
+                  formulaNote={decisionFormulaNote(
+                    sellerSurface,
+                    positioning.dataset.excludedOutlierCount,
+                  )}
+                  hasSaved={saved != null}
+                  isOutdated={presentation.positioningStatus === 'outdated'}
+                  initialAdvisorPrice={saved?.advisorPrice ?? range.central}
+                  initialAdvisorAnalysis={saved?.advisorComparativeMarketPrice ?? null}
+                  initialJustification={saved?.justification ?? ''}
+                  saveAction={savePricePositioning.bind(null, projectId)}
+                  deleteAction={deletePricePositioning.bind(null, projectId)}
+                  projectId={projectId}
+                  locked={isDecisionLocked(project.status)}
+                  salesLink={salesLink}
+                  salesLinkHidden={addressAccess != null}
+                />
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <p className={hintText}>
+                    Le prix des concurrents ne peut pas encore être calculé&nbsp;: la décision
+                    s’enregistre dès que les données suffisent.
+                  </p>
+                  <PositioningReasons reasons={positioning?.reasons ?? []} />
+                </div>
+              )}
+              {/* Mission 104 — côté conseiller seulement : qui n'entre pas dans le calcul. */}
+              {excludedOutliers > 0 ? (
+                <p
+                  data-testid="excluded-outliers"
+                  className="text-sm text-zinc-600 stage:text-white/70"
+                >
+                  {excludedOutliersLabel(excludedOutliers)}
                 </p>
-                <PositioningReasons reasons={positioning?.reasons ?? []} />
-              </div>
-            )}
-            {/* Mission 104 — côté conseiller seulement : qui n'entre pas dans le calcul. */}
-            {excludedOutliers > 0 ? (
-              <p
-                data-testid="excluded-outliers"
-                className="text-sm text-zinc-600 stage:text-white/70"
-              >
-                {excludedOutliersLabel(excludedOutliers)}
-              </p>
-            ) : null}
-            {saved ? (
-              <p className="text-xs text-zinc-500 stage:text-white/50">
-                Décision enregistrée {formatRelativeMoment(saved.validatedAt)}.
-                {presentation.positioningStatus === 'outdated'
-                  ? ' Les concurrents ou le bien ont changé depuis\u00a0: le prix calculé n’est plus le même.'
-                  : ''}
-              </p>
-            ) : null}
-          </>
+              ) : null}
+              {saved ? (
+                <p className="text-xs text-zinc-500 stage:text-white/50">
+                  Décision enregistrée {formatRelativeMoment(saved.validatedAt)}.
+                  {presentation.positioningStatus === 'outdated'
+                    ? ' Les concurrents ou le bien ont changé depuis\u00a0: le prix calculé n’est plus le même.'
+                    : ''}
+                </p>
+              ) : null}
+            </PriceStep>
+          </DecisionDraftProvider>
         }
         details={
           analysis == null || analysis.statistics.count === 0 ? (

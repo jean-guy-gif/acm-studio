@@ -104,6 +104,10 @@ describe('le lien « Vivre ici » montré au vendeur : une seule porte, le lien 
       // pages : il lui faut le texte que le bloc imprime, donc l'adresse du lien sans « https:// »,
       // tirée du lien client déjà relu par la porte (une mise en forme, aucune lecture de plus).
       'shortLinkAddress',
+      // Lot « Quartier » — la règle des six ventes proposées, partagée avec le choix du conseiller :
+      // un classement des ventes déjà dans l'instantané, aucune lecture de plus.
+      'closestSales',
+      'PROPOSED_SALES',
     ]);
     const imported: string[] = [];
     for (const path of seller()) {

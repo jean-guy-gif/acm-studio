@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test';
 
-import { login } from './support';
+import { login, loginPath } from './support';
 
 // Lot « Icône » (Jean-Guy, 09/12) — l'icône de l'onglet suit l'entrée du menu surlignée, et change
 // en passant d'une rubrique à l'autre par le menu, sans recharger la page : Vendeurs, Acquéreurs,
@@ -15,8 +15,10 @@ const iconLinks = (page: Page) =>
 
 test('l’onglet prend l’icône de la rubrique ouverte, sans recharger', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/login');
-  expect(await iconLinks(page)).toEqual(['/icon.png']);
+  // La page de connexion, par l'adresse qui pose le passe de l'essai (protégé par Vercel).
+  await page.goto(loginPath());
+  // Next.js envoie les métadonnées d'une page dynamique après son premier affichage : on les attend.
+  await expect.poll(() => iconLinks(page), { timeout: 15_000 }).toEqual(['/icon.png']);
   await login(page);
 
   const menu = page.getByRole('navigation', { name: 'Menu principal' });

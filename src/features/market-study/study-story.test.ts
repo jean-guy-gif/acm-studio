@@ -364,6 +364,39 @@ describe('les règles de mise en page', () => {
   });
 });
 
+describe('les ventes cochées une par une (lot « Quartier »)', () => {
+  it('l’Étude montre exactement les ventes cochées ; le titre compte toutes les ventes reçues', () => {
+    const all = quartier.blocks.ventes!;
+    const chosen = {
+      ...quartier,
+      blocks: {
+        ...quartier.blocks,
+        ventes: {
+          ...all,
+          chosen: true,
+          received: all.list.length,
+          receivedPrices: {
+            low: Math.min(...all.list.map((sale) => sale.price)),
+            high: Math.max(...all.list.map((sale) => sale.price)),
+          },
+          list: [all.list[0]!, all.list[2]!, all.list[5]!],
+        },
+      },
+    };
+    const story = buildMarketStudy(input({ quartier: chosen })).story;
+    expect(story.sales?.rows).toHaveLength(3);
+    expect(plain(story.sales!.tableTitle)).toBe(
+      'Les trois ventes que j’ai retenues pour votre maison',
+    );
+    expect(plain(story.sales!.tableNote ?? '')).toBe(
+      `Choisies une à une parmi les ${all.list.length} ventes.`,
+    );
+    expect(plain(story.sales!.band.title)).toContain(String(all.list.length));
+    // Un choix d’avant ce lot : les six plus proches, comme avant.
+    expect(buildMarketStudy(input()).story.sales?.rows).toHaveLength(6);
+  });
+});
+
 describe('la formule de politesse, tirée du nom du dossier', () => {
   it('Madame, Monsieur, les deux, ou rien', () => {
     expect(studyCivility('Mme Garcia')).toBe('madame');
@@ -407,6 +440,11 @@ describe('les variantes des phrases', () => {
           out.push(t.sales.itemSub(Math.max(n, 1), Math.min(Math.max(n, 1), 6), kind, likeness));
           out.push(t.sales.tableTitle(Math.max(n, 1), 6, kind, likeness != null));
         }
+        out.push(t.sales.chosenTitle(Math.max(n, 1), kind));
+        out.push(
+          t.sales.chosenNote(Math.max(n, 1), n + 6),
+          t.sales.chosenSub(n + 6, Math.max(n, 1)),
+        );
         out.push(t.sales.tableNote({ rooms: true, surface: false, facts: null }));
         out.push(t.summary.kpiDays(n, n % 2 === 0), t.summary.kpiDaysLabel(kind));
         out.push(t.sales.avis(Math.max(n, 1), kind, '5 pièces', '135 m²'));

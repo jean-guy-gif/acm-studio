@@ -19,7 +19,6 @@ import {
   isShowableBlock,
   PLANNING_CATEGORIES,
   SALES_COUNTED_SINCE,
-  type NeighbourhoodSale,
 } from '@/features/neighbourhood-link/services/neighbourhood-blocks';
 import { neighbourhoodView } from '@/features/neighbourhood-link/services/neighbourhood-view';
 import type { SellerSynthesis } from '@/features/seller-synthesis/types';
@@ -35,6 +34,7 @@ import {
   formatNumber,
   formatSquareMeters,
 } from '@/lib/format';
+import { closestSales, PROPOSED_SALES } from '@/features/neighbourhood-link/services/sales-choice';
 
 // Mission 163 A — l'Étude de marché en fil conducteur (maquette M163-fil-conducteur, validée par
 // Jean-Guy le 20/11). Pur : les pages, leurs titres-conclusions et « L'avis de … » sont composés ici,
@@ -68,7 +68,7 @@ export type StudyStoryInput = {
 };
 
 // Sans les ventes cochées une par une (M163 B) : les six plus proches du bien.
-export const STUDY_SALES_KEPT = 6;
+export const STUDY_SALES_KEPT = PROPOSED_SALES;
 
 // ─── La mise en page A4 : des hauteurs en millimètres, pour savoir sur quelle page tombe chaque
 // chapitre (le résumé les cite). Page de 297 mm, marges 10 et 16 mm : 271 mm utiles.
@@ -190,27 +190,9 @@ export function quartierHeight(parts: {
   );
 }
 
-// Les six ventes les plus proches du bien : le moins d'écart de pièces, puis de surface, puis la
-// plus récente.
-export function closestSales(
-  list: NeighbourhoodSale[],
-  subject: { rooms: number | null; surface: number | null },
-  kept = STUDY_SALES_KEPT,
-): number[] {
-  const gap = (value: number | null, own: number | null) =>
-    value == null || own == null ? Infinity : Math.abs(value - own);
-  return list
-    .map((sale, index) => ({ sale, index }))
-    .sort(
-      (a, b) =>
-        gap(a.sale.rooms, subject.rooms) - gap(b.sale.rooms, subject.rooms) ||
-        gap(a.sale.surface, subject.surface) - gap(b.sale.surface, subject.surface) ||
-        b.sale.month.localeCompare(a.sale.month) ||
-        a.index - b.index,
-    )
-    .slice(0, kept)
-    .map((entry) => entry.index);
-}
+// Les six ventes les plus proches du bien : la règle est partagée avec le choix du conseiller
+// (lot « Quartier », `sales-choice`).
+export { closestSales };
 
 export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
   const { language, agency, ranking } = input;
@@ -416,10 +398,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
   if (salesBlock) {
     const list = salesBlock.list;
     const since = salesBlock.since ?? SALES_COUNTED_SINCE;
-    const keptIndexes = closestSales(list, {
-      rooms: positive(input.subject?.rooms),
-      surface: positive(input.subject?.surface),
-    });
+    // Lot « Quartier » (Jean-Guy, 10/12) — un choix vente par vente : la liste ne porte que les
+    // ventes cochées, toutes montrées ; le titre compte toutes les ventes reçues. Un choix d'avant
+    // ce lot garde la règle des six plus proches.
+    const chosen = salesBlock.chosen;
+    const count = salesBlock.received ?? list.length;
+    const keptIndexes = chosen
+      ? list.map((_, index) => index)
+      : closestSales(list, {
+          rooms: positive(input.subject?.rooms),
+          surface: positive(input.subject?.surface),
+        });
     const kept = keptIndexes
       .map((index) => ({ index, sale: list[index]! }))
       .sort((a, b) => b.sale.month.localeCompare(a.sale.month) || a.index - b.index);
@@ -462,15 +451,18 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
         : null;
     const low = Math.min(...prices);
     const high = Math.max(...prices);
+    // Le grand titre dit toutes les ventes reçues : leurs prix extrêmes, même non cochées.
+    const bandLow = chosen && salesBlock.receivedPrices ? salesBlock.receivedPrices.low : low;
+    const bandHigh = chosen && salesBlock.receivedPrices ? salesBlock.receivedPrices.high : high;
     const short = (value: number) =>
       q.sales.shortPrice(formatNumber(Math.round(value / 1000), { language }));
     sales = {
       band: {
         number: numberOf('sales'),
-        title: s.sales.title(list.length, kind),
-        lead: s.sales.lead(list.length, since, radius, surfaceRange, {
-          from: euro(low),
-          to: euro(high),
+        title: s.sales.title(count, kind),
+        lead: s.sales.lead(count, since, radius, surfaceRange, {
+          from: euro(bandLow),
+          to: euro(bandHigh),
         }),
       },
       points: list.map((sale, index) => ({
@@ -483,8 +475,16 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
       legendKept: s.sales.legendKept(kept.length),
       legendOthers:
         list.length > kept.length ? s.sales.legendOthers(list.length - kept.length) : null,
-      tableTitle: s.sales.tableTitle(list.length, kept.length, kind, likeness != null),
-      tableNote: likeness && kept.length < list.length ? s.sales.tableNote(likeness) : null,
+      tableTitle: chosen
+        ? s.sales.chosenTitle(kept.length, kind)
+        : s.sales.tableTitle(list.length, kept.length, kind, likeness != null),
+      tableNote: chosen
+        ? kept.length < count
+          ? s.sales.chosenNote(kept.length, count)
+          : null
+        : likeness && kept.length < list.length
+          ? s.sales.tableNote(likeness)
+          : null,
       columns: q.sales.columns,
       rows: kept.map((entry, i) => ({
         mark: i + 1,
@@ -516,8 +516,10 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
       ].join('. '),
     };
     salesItem = {
-      title: s.sales.item(list.length, kind, surfaceRange, since),
-      sub: s.sales.itemSub(list.length, kept.length, kind, likeness),
+      title: s.sales.item(count, kind, surfaceRange, since),
+      sub: chosen
+        ? s.sales.chosenSub(count, kept.length)
+        : s.sales.itemSub(list.length, kept.length, kind, likeness),
     };
   }
 

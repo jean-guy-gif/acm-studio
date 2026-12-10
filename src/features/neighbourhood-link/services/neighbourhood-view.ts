@@ -108,6 +108,8 @@ export type NeighbourhoodView =
       source: string | null;
     };
 
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
 const total = (level: PlanningLevel) =>
   PLANNING_CATEGORIES.reduce((sum, category) => sum + level.counts[category], 0);
 
@@ -364,12 +366,20 @@ export function neighbourhoodView(
   const block = blocks.ventes;
   if (!block) return null;
   const s = t.sales;
+  // Lot « Quartier » — le titre compte toutes les ventes reçues ; la liste, les seules cochées, et
+  // la ligne d'échelle le dit quand le conseiller n'en a pas retenu toutes.
+  const received = block.received ?? block.list.length;
+  const within = block.listRadius != null ? s.within(meters(block.listRadius)) : null;
+  const kept =
+    block.chosen && block.list.length > 0 && block.list.length < received
+      ? s.kept(block.list.length)
+      : null;
   return {
     kind: 'sales',
     title: s.title,
     headline: block.list.length
       ? s.headline(
-          block.list.length,
+          received,
           block.type,
           block.surfaceMin != null && block.surfaceMax != null
             ? {
@@ -380,7 +390,7 @@ export function neighbourhoodView(
           block.since ?? SALES_COUNTED_SINCE,
         )
       : s.none,
-    scale: block.listRadius != null ? s.within(meters(block.listRadius)) : null,
+    scale: capitalize([within, kept].filter(Boolean).join(' · ')) || null,
     timeline: block.list.map((sale) => ({
       month: sale.month,
       price: sale.price,
