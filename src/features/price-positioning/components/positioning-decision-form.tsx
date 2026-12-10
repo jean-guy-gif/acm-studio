@@ -18,6 +18,10 @@ import type { DeletePositioningResult } from '@/features/price-positioning/actio
 import type { SavePositioningResult } from '@/features/price-positioning/actions/save-price-positioning';
 import { MAX_JUSTIFICATION_LENGTH } from '@/features/price-positioning/types/saved-price-positioning';
 import { AcademiaSalesLink } from '@/features/academia/components/academia-links';
+import {
+  decisionSavedMessage,
+  useDecisionDraft,
+} from '@/features/before-meeting/components/decision-draft';
 import type { AcademiaLink } from '@/lib/academia';
 
 type Props = {
@@ -74,6 +78,8 @@ export function PositioningDecisionForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Lot « Quartier » — le choix du quartier non enregistré part avec la décision.
+  const draft = useDecisionDraft();
 
   function submit(values: { advisor: number | null; analysis: number | null; text: string }) {
     setError(null);
@@ -86,9 +92,14 @@ export function PositioningDecisionForm({
     );
     formData.set('justification', values.text);
     startTransition(async () => {
-      const result = await saveAction(formData);
+      // Lot « Quartier » (Jean-Guy, 10/12) — le quartier, s'il a changé et n'est pas figé, part avec
+      // le prix, en même temps : son échec, dit par l'étape elle-même, ne retient pas le prix.
+      const [quartier, result] = await Promise.all([
+        locked || !draft ? Promise.resolve(null) : draft.saveDraft(),
+        saveAction(formData),
+      ]);
       if (result.ok) {
-        setMessage('Décision enregistrée.');
+        setMessage(decisionSavedMessage(quartier));
         // La validation de la décision peut avoir fait basculer le dossier (M52).
         if (result.becameReady) {
           setBecameReady(true);

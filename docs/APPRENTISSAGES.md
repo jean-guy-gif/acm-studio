@@ -79,6 +79,7 @@ de commencer. Ce qui devient une règle produit va dans `docs/DECISIONS.md` ; ic
 - 25/11 · `git merge --abort` peut échouer (« Entry … not uptodate. Cannot merge ») quand un outil
   a touché un fichier sans le changer pendant une fusion d'essai : `git update-index -q --refresh`,
   puis de nouveau `git merge --abort`. Vérifier ensuite que la tête est celle de la branche envoyée.
+- 10/12 · Une coupure d'Internet du poste pendant une spec : `wait_essai` dit « pas à jour après 10 min », la spec tourne 46 min et finit sur « Le nettoyage de l'agence de test a échoué ». Rien n'était resté (`npm run nettoyer:test` : 0 ligne) ; le relecteur, lancé au même moment, s'arrête sur `ENOTFOUND` et reprend par un message, sans tout relire. Avant de conclure à un défaut, regarder l'heure de la coupure.
 
 ## La démo et les tests
 

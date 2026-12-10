@@ -17,6 +17,8 @@ import {
 //   1. Bien vendeur : « Créer le lien « Vivre ici » » prépare le dossier d'adresse de démonstration ;
 //   2. « Avant le rendez-vous » : rien coché d'avance ; on coche tous les blocs lus, le compteur suit,
 //      « Enregistrer le choix », relu après rechargement ; le déroulé compte les écrans ;
+//      lot « Quartier » (10/12) : l'étape 1 de « Votre décision de prix », les six ventes proposées
+//      cochées d'avance, une décochée, et « Enregistrer la décision » qui emporte aussi le quartier ;
 //   3. l'Étude de marché : les blocs cochés, « telles qu'au … », jamais Academia ni la valeur
 //      indicative ;
 //   4. le Live de Mme Garcia : les blocs du quartier juste après « Votre valeur perçue », les ventes
@@ -105,6 +107,7 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
   await resetDemoByScreen(page);
   const garcia = await garciaId(page);
   const checked: string[] = [];
+  let keptSales = 0;
 
   try {
     await test.step('Bien vendeur : le dossier d’adresse de démonstration', async () => {
@@ -138,11 +141,12 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await expect(panel).toBeVisible({ timeout: 60_000 });
       // Côté conseiller non plus, la rue inventée du dossier de démonstration ne s'écrit pas (M114).
       expect(await page.getByTestId('address-view').innerText()).not.toMatch(/d[eé]monstration/i);
-      await expect(panel).toContainText('Ce que verra le vendeur : le quartier');
+      await expect(panel).toContainText('1 · Le quartier montré au vendeur');
       await expect(page.getByTestId('neighbourhood-choice-count')).toHaveText(
         'Aucun écran ajouté au Live',
       );
-      const boxes = panel.locator('input[type="checkbox"]');
+      // Les blocs seuls : les ventes, une fois « Ventes réelles » coché, ont leurs propres cases.
+      const boxes = panel.locator('input[data-testid^="neighbourhood-choice-"]');
       const count = await boxes.count();
       expect(count, 'Aucun bloc lisible').toBeGreaterThan(1);
       for (let i = 0; i < count; i += 1) {
@@ -157,7 +161,29 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await expect(page.getByTestId('neighbourhood-choice-count')).toContainText(
         `${count} écrans ajoutés au Live · environ`,
       );
-      await panel.getByRole('button', { name: 'Enregistrer le choix' }).click();
+      // Lot « Quartier » — les ventes une par une : les six proposées cochées d'avance ; on en
+      // décoche une, puis « Enregistrer la décision », le bouton plein, emporte aussi le quartier.
+      if (checked.includes('ventes')) {
+        const salesCount = page.getByTestId('sales-choice-count');
+        await expect(salesCount).toHaveText(/^\d+ ventes? cochées? sur \d+$/);
+        const proposed = Number((await salesCount.innerText()).split(' ')[0]);
+        expect(proposed).toBe(
+          Math.min(6, Number((await salesCount.innerText()).split(' ').at(-1))),
+        );
+        if (proposed > 1) {
+          await page.getByTestId('sales-choice-row').locator('input:checked').first().uncheck();
+          keptSales = proposed - 1;
+        } else {
+          keptSales = proposed;
+        }
+        await expect(salesCount).toContainText(`${keptSales} vente`);
+        await page.getByRole('button', { name: 'Enregistrer la décision' }).click();
+        await expect(page.getByText('Décision et choix du quartier enregistrés.')).toBeVisible({
+          timeout: 60_000,
+        });
+      } else {
+        await panel.getByRole('button', { name: 'Enregistrer le choix du quartier' }).click();
+      }
       await expect(panel.getByRole('status')).toHaveText(
         'Choix enregistré : le Live et les documents montreront ces blocs.',
         { timeout: 60_000 },
@@ -166,6 +192,9 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await expect(page.getByTestId('neighbourhood-choice')).toBeVisible({ timeout: 60_000 });
       for (const id of checked) {
         await expect(page.getByTestId(`neighbourhood-choice-${id}`)).toBeChecked();
+      }
+      if (checked.includes('ventes')) {
+        await expect(page.getByTestId('sales-choice-count')).toContainText(`${keptSales} vente`);
       }
       await expect(page.locator('main')).toContainText('Votre quartier,');
       await expectOneFilled(page, 'Avant le rendez-vous (quartier)');
@@ -181,7 +210,13 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await expect(
         study.locator('[data-study-page="quartier"]').first().getByTestId('study-chapter-title'),
       ).toContainText('Ce que votre acheteur demandera');
-      if (checked.includes('ventes')) await expect(study.getByTestId('study-sales')).toBeVisible();
+      if (checked.includes('ventes')) {
+        await expect(study.getByTestId('study-sales')).toBeVisible();
+        // Lot « Quartier » — l'Étude montre exactement les ventes cochées.
+        await expect(
+          study.locator('[data-study-page="sales"]').first().locator('tbody tr'),
+        ).toHaveCount(keptSales);
+      }
       expect(await study.innerText()).not.toMatch(FORBIDDEN);
     });
 
@@ -301,6 +336,12 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
           await expect(main.locator('[data-testid^="live-neighbourhood-"]')).toBeVisible();
           await checkScreen(page, `quartier · ${order.length}`);
         }
+        // Lot « Quartier » — l'écran des ventes du Live : exactement les ventes cochées sur la frise.
+        if (type === 'neighbourhood_sales' && keptSales > 0) {
+          await expect(
+            main.locator('[data-testid="live-neighbourhood-ventes"] svg circle'),
+          ).toHaveCount(keptSales);
+        }
         await radio('seller_property_confirmed', 'yes');
         await radio('seller_serious_competitor', 'yes');
         await radio('seller_most_dangerous_comparable_id');
@@ -359,7 +400,9 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
         { timeout: 60_000 },
       );
       await expect(panel.locator('input[type="checkbox"]').first()).toBeDisabled();
-      await expect(panel.getByRole('button', { name: 'Enregistrer le choix' })).toHaveCount(0);
+      await expect(
+        panel.getByRole('button', { name: 'Enregistrer le choix du quartier' }),
+      ).toHaveCount(0);
     });
   } finally {
     // La remise à zéro part d'une page qui a le menu, jamais de la scène du Live.

@@ -241,6 +241,18 @@ export const ENGLISH_STUDY: StudyTexts = {
         : count === 1
           ? 'The sale'
           : `The ${word(count)} sales`,
+    chosenTitle: (kept, kind) =>
+      kept === 1
+        ? `The sale I selected for your ${NOUNS[kind].one}`
+        : `The ${word(kept)} sales I selected for your ${NOUNS[kind].one}`,
+    chosenNote: (kept, received) =>
+      `${kept === 1 ? 'Chosen' : 'Chosen one by one'} from the ${received} sales.`,
+    chosenSub: (count, kept) =>
+      count === 1
+        ? 'A price signed at the notary.'
+        : `Prices signed at the notary. ${
+            kept >= count ? 'I kept them all.' : `I selected ${word(kept)}.`
+          }`,
     tableNote: (likeness) =>
       `${
         likeness.rooms && likeness.surface

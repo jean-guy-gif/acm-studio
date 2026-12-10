@@ -122,6 +122,32 @@ describe('le quartier, dit au vendeur', () => {
     );
   });
 
+  it('les ventes cochées une par une : le titre compte les ventes reçues, l’échelle dit combien sont retenues', () => {
+    const chosen = {
+      ...blocks,
+      ventes: {
+        ...blocks.ventes!,
+        chosen: true,
+        received: 11,
+        list: blocks.ventes!.list.slice(0, 3),
+      },
+    };
+    expect(neighbourhoodView(chosen, 'ventes', CLIENT_TEXTS.fr, 'fr')).toMatchObject({
+      headline: `11 maisons de 101 à 169${NB}m² vendues autour de chez vous depuis 2021`,
+      scale: `À moins de 250${NB}m de votre bien · les 3 ventes retenues pour vous`,
+    });
+    expect(neighbourhoodView(chosen, 'ventes', CLIENT_TEXTS.en, 'en')).toMatchObject({
+      scale: `Within 250${NB}m of your property · the 3 sales selected for you`,
+    });
+    const view = neighbourhoodView(chosen, 'ventes', CLIENT_TEXTS.fr, 'fr');
+    expect(view?.kind === 'sales' && view.cards).toHaveLength(3);
+    // Toutes cochées : rien de plus à dire.
+    const all = { ...blocks, ventes: { ...blocks.ventes!, chosen: true, received: 11 } };
+    expect(neighbourhoodView(all, 'ventes', CLIENT_TEXTS.fr, 'fr')).toMatchObject({
+      scale: `À moins de 250${NB}m de votre bien`,
+    });
+  });
+
   it('un instantané d’avant la fourchette de surface : le type seul, jamais des pièces', () => {
     const older = {
       ...blocks,

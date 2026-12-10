@@ -1,0 +1,224 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+@font-face{font-family:Rajdhani;font-weight:700;src:url(file:///Users/jean-guyourmieres/Documents/acm-studio/src/features/branding/fonts/rajdhani/rajdhani-latin-700.woff2)}
+@font-face{font-family:Montserrat;font-weight:100 900;src:url(file:///Users/jean-guyourmieres/Documents/acm-studio/src/features/branding/fonts/montserrat/montserrat-latin.woff2)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Montserrat,Arial,sans-serif;color:#18181b;background:#d4d4d8;padding:28px;display:flex;flex-direction:column;gap:22px}
+h1{font-size:24px}.sub{font-size:14px;color:#3f3f46;max-width:1500px;line-height:1.5}
+.part{font-family:Rajdhani;font-size:26px;color:#003a57;border-top:2px solid #a1a1aa;padding-top:14px}
+.layout{display:flex;gap:22px;align-items:flex-start}.col{display:flex;flex-direction:column;gap:6px}.ftitle{font-size:13px;font-weight:700;color:#3f3f46}
+.notes{width:420px;flex:none;display:flex;flex-direction:column;gap:10px}
+.note{background:#fef6c7;border:1px solid #e8cf5a;border-radius:10px;padding:11px 13px;font-size:12.5px;line-height:1.5;color:#3d3200}
+.note.before{background:#f4f4f5;border-color:#d4d4d8;color:#3f3f46}
+.page{background:#f2f4f8;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:16px}
+.page.desk{width:1040px}.page.phone{width:390px;padding:14px}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.05);padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+.sectionTitle{font-family:Rajdhani;font-size:24px;color:#003a57}
+.hint{font-size:12.5px;color:#71717a;line-height:1.5}
+.steps{display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600;color:#52525b}
+.steps .dot{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:#e4e4e7;color:#3f3f46;margin-right:6px}
+.steps .on .dot{background:#00527a;color:#fff}.steps .on{color:#00527a}.steps .line{flex:none;width:40px;height:2px;background:#d4d4d8}
+.step{border:1px solid #e4e4e7;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.step.cur{border-color:#00527a55;background:#f6fafc}
+.stepHead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.stepHead b{font-size:15px}.stepHead span{font-size:12px;color:#71717a}
+.blk{display:flex;align-items:flex-start;gap:10px;border:1px solid #e4e4e7;border-radius:12px;padding:10px 12px;background:#fff}
+.blk.on{border-color:#00527a66;background:#f0f7fb}
+.box{width:16px;height:16px;border:1.5px solid #71717a;border-radius:4px;flex:none;margin-top:2px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#fff;background:#fff}
+.box.on{background:#00527a;border-color:#00527a}.box.on::after{content:'✓'}
+.blk .name{font-weight:700;font-size:13.5px}.blk .head{font-size:12.5px;color:#52525b}
+.blk .where{margin-left:auto;flex:none;font-size:11px;background:#e6f0f6;color:#00527a;border-radius:999px;padding:2px 8px}
+.sales{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+.sales th{font-size:11px;font-weight:700;color:#71717a;text-align:left;padding:4px 6px;border-bottom:1px solid #e4e4e7}
+.sales td{padding:6px;border-bottom:1px solid #f4f4f5;vertical-align:top}
+.sales td.r,.sales th.r{text-align:right;white-space:nowrap}
+.sales tr.on td{background:#f0f7fb}.sales .small{display:block;font-size:11px;color:#71717a}
+.tag{font-size:10.5px;font-weight:700;color:#00527a;background:#e6f0f6;border-radius:999px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.tag.grey{color:#71717a;background:#f4f4f5}
+.pills{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pill{font-size:12px;font-weight:600;border:1px solid #d4d4d8;border-radius:999px;padding:4px 11px;background:#fff}.pill.on{background:#e6f0f6;border-color:#9cc3d8;color:#00527a}
+.link{color:#00527a;font-weight:600;font-size:12.5px;text-decoration:underline}
+.count{font-size:13px;font-weight:700;color:#00527a}
+.bfill{background:#00527a;color:#fff;font-weight:700;font-size:14px;border-radius:12px;padding:11px 20px;white-space:nowrap;text-align:center;display:inline-block}
+.bline{background:#fff;color:#18181b;border:1px solid #d4d4d8;font-size:13px;font-weight:600;border-radius:12px;padding:9px 15px;white-space:nowrap;text-align:center;display:inline-block}
+.field{display:flex;flex-direction:column;gap:4px}.field label{font-size:12.5px;font-weight:700}.input{border:1px solid #d4d4d8;border-radius:10px;padding:9px 12px;font-size:14px;background:#fff}.input.area{height:64px;color:#71717a;font-size:13px}
+.shown{font-size:11px;color:#71717a}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.state{border:1px dashed #a1a1aa;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:#fff;font-size:13px;line-height:1.5}
+.new{outline:3px solid #f59e0b;outline-offset:2px}
+.salecard{border:1px solid #e4e4e7;border-radius:12px;padding:9px 10px;display:flex;gap:9px;background:#fff;font-size:12.5px;width:100%}.salecard.on{background:#f0f7fb;border-color:#00527a55}
+/* La page A4 de l'Étude, au visuel du Dossier d'adresse. */
+.a4{width:794px;height:1123px;background:#fff;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.18);font-family:Montserrat,Arial,sans-serif;color:#12191f;display:flex;flex-direction:column}
+.band{background:#e4e8e5;padding:44px 52px 34px;display:flex;flex-direction:column;gap:12px}
+.band h2{font-size:31px;line-height:1.12;font-weight:800;letter-spacing:-.01em;max-width:640px}
+.band .lead{font-size:14.5px;line-height:1.5;color:#2b333a;max-width:620px}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:10px}
+.big b{display:block;font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1.05}.big span{font-size:12.5px;color:#4b555d;line-height:1.35}
+.body{padding:26px 52px 0;display:flex;flex-direction:column;gap:14px;flex:1}
+.body h3{font-size:17.5px;font-weight:800;line-height:1.25}
+.lt{width:100%;border-collapse:collapse;font-size:12.5px}
+.lt th{font-size:11px;font-weight:600;color:#4b555d;text-align:left;padding:0 0 6px;border-bottom:1.5px solid #12191f}
+.lt th.r,.lt td.r{text-align:right;white-space:nowrap}
+.lt td{padding:9px 8px 9px 0;border-bottom:1px solid #d6dbd8;vertical-align:top}
+.lt td .small{display:block;font-size:10.5px;color:#5f6970;margin-top:1px}
+.footnote{font-size:10.5px;color:#4b555d;display:flex;gap:6px;align-items:flex-start}.footnote i{color:#e0620e;font-style:normal}
+.avis{border-top:1.5px solid #12191f;padding-top:14px;display:flex;gap:16px;align-items:flex-start;margin-top:8px}
+.avis .ini{width:42px;height:42px;border-radius:999px;background:#e8d33a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none}
+.avis small{display:block;font-size:11px;color:#4b555d;margin-bottom:3px}.avis p{font-size:15px;font-weight:700;line-height:1.4}
+.src{font-size:10px;color:#4b555d;line-height:1.45;margin-top:6px}
+.pfoot{margin:auto 52px 26px;border-top:1px solid #d6dbd8;padding-top:9px;display:flex;justify-content:space-between;font-size:10.5px;color:#4b555d}
+.pfoot .logo{display:inline-block;width:12px;height:12px;background:#2f3fd1;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.cat{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.cat b{display:block;font-size:30px;font-weight:800;line-height:1.05}.cat span{font-size:11.5px;color:#4b555d;line-height:1.35}
+.risks{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+.risk{border-bottom:1px solid #d6dbd8;padding:10px 0 12px;display:flex;flex-direction:column;gap:5px}
+.risk h4{font-size:13.5px;font-weight:800}.risk .cap{font-size:12px;color:#2b333a}.risk .scale{font-size:10.5px;color:#5f6970}
+.gauge{display:flex;gap:5px;align-items:center}.gauge i{width:34px;height:11px;border-radius:3px;border:1.5px solid #12191f;display:inline-block}.gauge i.f{background:#12191f}.gauge b{font-size:12px;margin-left:6px}
+.talk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.talk div{border-top:1px solid #d6dbd8;padding-top:7px}.talk b{display:block;font-size:17px;color:#2f3fd1}.talk h5{font-size:13px;font-weight:800;margin:2px 0 3px}.talk p{font-size:11px;line-height:1.45;color:#2b333a}
+</style></head><body>
+<h1>Lot Quartier — Q1 · Le quartier, première étape de «&nbsp;Votre décision de prix&nbsp;»</h1>
+<p class="sub">Sur «&nbsp;Avant le rendez-vous&nbsp;», le bloc «&nbsp;Ce que verra le vendeur&nbsp;: le quartier&nbsp;» quitte sa place au-dessus de la décision et devient l’étape 1 de «&nbsp;Votre décision de prix&nbsp;», avant la saisie du prix. Le bloc «&nbsp;Ventes réelles&nbsp;» s’ouvre&nbsp;: toutes les ventes reçues d’Academia, à cocher une par une, les six qu’ACM retient aujourd’hui précochées. Données&nbsp;: la vue «&nbsp;bien-client&nbsp;» d’exemple d’Academia (37 ventes, Cagnes-sur-Mer). Le cadre orange marque ce qui change.</p>
+
+<div class="part">1 · Sur ordinateur et tablette</div>
+<div class="layout">
+  <div class="col"><div class="ftitle">Avant le rendez-vous · «&nbsp;Votre décision de prix&nbsp;»</div><div class="page desk">
+<div class="card">
+  <div>
+    <div class="sectionTitle">Votre décision de prix</div>
+    <p class="hint">Ce que vous direz au vendeur à la fin du Live&nbsp;: d’abord ce qu’il verra du quartier, puis votre prix.</p>
+  </div>
+  <div class="steps"><span class="on"><span class="dot">1</span>Le quartier montré au vendeur</span><span class="line"></span><span><span class="dot">2</span>Votre prix</span></div>
+
+  <div class="step cur new">
+    <div class="stepHead"><b>1 · Le quartier montré au vendeur</b><span>Dossier d’adresse d’Academia · calculé le 7 octobre 2026</span></div>
+    <p class="hint">Cochez ce que le vendeur verra. Chaque bloc coché devient un écran du Live et une page de l’Étude de marché et de la synthèse. Jamais la valeur indicative, jamais le DPE.</p>
+    <div class="blk"><span class="box"></span><div><div class="name">Urbanisme</div><div class="head">Rien de relevé sur la parcelle ni à moins de 40 m.</div></div><span class="where">après «&nbsp;Votre valeur perçue&nbsp;»</span></div>
+    <div class="blk on"><span class="box on"></span><div><div class="name">Risques</div><div class="head">Séisme et argiles&nbsp;: un niveau moyen.</div></div><span class="where">après «&nbsp;Votre valeur perçue&nbsp;»</span></div>
+    <div class="blk"><span class="box"></span><div><div class="name">Population</div><div class="head">1 120 habitants autour de votre bien.</div></div><span class="where">après «&nbsp;Votre valeur perçue&nbsp;»</span></div>
+    <div class="blk on"><span class="box on"></span><div><div class="name">Permis de construire</div><div class="head">Deux permis de construire à moins de 300 m.</div></div><span class="where">après «&nbsp;Votre valeur perçue&nbsp;»</span></div>
+    <div class="blk on new" style="flex-direction:column;gap:8px">
+      <div style="display:flex;gap:10px;width:100%"><span class="box on"></span><div><div class="name">Ventes réelles autour du bien</div><div class="head">37 appartements de 60 à 100 m² vendus à moins de 250 m depuis 2021.</div></div><span class="where">à la fin, avec «&nbsp;Analyse des prix&nbsp;»</span></div>
+      <div style="width:100%;padding-left:26px;display:flex;flex-direction:column;gap:8px">
+        <div class="pills"><span class="count">6 ventes cochées sur 37</span><span class="pill on">Toutes · 37</span><span class="pill">Cochées · 6</span><span class="link">Revenir aux six proposées</span></div>
+        <p class="hint">Rangées de la plus ressemblante à votre bien à la moins ressemblante (pièces, puis surface, puis la plus récente). «&nbsp;Proposée&nbsp;» : les six qu’ACM coche d’avance. Le prix au m² est pour vous seul : le vendeur ne le voit jamais.</p>
+        <table class="sales"><thead><tr><th></th><th>Mois</th><th>Rue</th><th>Le bien vendu</th><th class="r">Prix</th><th class="r">Au m², pour vous</th></tr></thead>
+        <tbody><tr class="on"><td><span class="box on"></span></td>
+    <td>11/2024</td>
+    <td>Avenue de Nice<span class="small">à 150 m</span></td>
+    <td>4 pièces, 80 m²<span class="tag">proposée</span></td>
+    <td class="r">335 077 €</td>
+    <td class="r" style="color:#71717a">4 188 €/m²</td></tr><tr class="on"><td><span class="box on"></span></td>
+    <td>04/2024</td>
+    <td>Chemin du Val Fleuri<span class="small">à 150 m</span></td>
+    <td>4 pièces, 79 m²<span class="tag">proposée</span></td>
+    <td class="r">416 922 €</td>
+    <td class="r" style="color:#71717a">5 277 €/m²</td></tr><tr class="on"><td><span class="box on"></span></td>
+    <td>12/2023</td>
+    <td><span class="small">rue non écrite</span><span class="small">à 150 m</span></td>
+    <td>4 pièces, 82 m²<span class="tag">proposée</span></td>
+    <td class="r">405 518 €</td>
+    <td class="r" style="color:#71717a">4 945 €/m²</td></tr><tr class="on"><td><span class="box on"></span></td>
+    <td>07/2022</td>
+    <td>Chemin des Collettes<span class="small">à 150 m</span></td>
+    <td>4 pièces, 82 m²<span class="tag">proposée</span></td>
+    <td class="r">359 784 €</td>
+    <td class="r" style="color:#71717a">4 388 €/m²</td></tr><tr class="on"><td><span class="box on"></span></td>
+    <td>03/2022</td>
+    <td>Avenue de Nice<span class="small">à 200 m</span></td>
+    <td>4 pièces, 82 m²<span class="tag">proposée</span></td>
+    <td class="r">399 171 €</td>
+    <td class="r" style="color:#71717a">4 868 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>12/2021</td>
+    <td>Avenue de Nice<span class="small">à 200 m</span></td>
+    <td>4 pièces, 78 m²<span class="tag">proposée</span></td>
+    <td class="r">345 800 €</td>
+    <td class="r" style="color:#71717a">4 433 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>11/2021</td>
+    <td><span class="small">rue non écrite</span><span class="small">à 200 m</span></td>
+    <td>4 pièces, 82 m²</td>
+    <td class="r">330 682 €</td>
+    <td class="r" style="color:#71717a">4 033 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>03/2025</td>
+    <td>Chemin des Collettes<span class="small">à 250 m</span></td>
+    <td>4 pièces, 83 m²</td>
+    <td class="r">493 770 €</td>
+    <td class="r" style="color:#71717a">5 949 €/m²</td></tr><tr class="on"><td><span class="box on"></span></td>
+    <td>10/2022</td>
+    <td>Chemin des Collettes<span class="small">à 250 m</span></td>
+    <td>4 pièces, 83 m²</td>
+    <td class="r">316 151 €</td>
+    <td class="r" style="color:#71717a">3 809 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>11/2023</td>
+    <td>Boulevard Marechal Juin<span class="small">à 200 m</span></td>
+    <td>4 pièces, 85 m²</td>
+    <td class="r">403 085 €</td>
+    <td class="r" style="color:#71717a">4 742 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>02/2022</td>
+    <td>Chemin des Collettes<span class="small">à 250 m</span></td>
+    <td>4 pièces, 85 m²</td>
+    <td class="r">365 752 €</td>
+    <td class="r" style="color:#71717a">4 303 €/m²</td></tr><tr class=""><td><span class="box "></span></td>
+    <td>11/2022</td>
+    <td><span class="small">rue non écrite</span><span class="small">à 200 m</span></td>
+    <td>4 pièces, 90 m²</td>
+    <td class="r">364 812 €</td>
+    <td class="r" style="color:#71717a">4 053 €/m²</td></tr></tbody></table>
+        <span class="link">Voir les 25 autres ventes</span>
+      </div>
+    </div>
+    <div class="blk" style="opacity:.6"><span class="box" style="border-style:dashed"></span><div><div class="name">Copropriété</div><div class="head">non vérifiée par la source : jamais proposée au vendeur</div></div></div>
+    <div class="count">3 écrans ajoutés au Live · environ 4 minutes de plus</div>
+    <p class="hint">Ordre au Live : Introduction → Votre bien → Votre valeur perçue → <b>urbanisme, risques, population, permis cochés</b> → les concurrents → … → <b>les ventes cochées</b> → Analyse des prix → Conclusion.</p>
+    <div><span class="bline">Enregistrer le choix du quartier</span> <span class="hint" style="margin-left:8px">Choix enregistré il y a 2 minutes</span></div>
+  </div>
+
+  <div class="step">
+    <div class="stepHead"><b>2 · Votre prix</b><span>Affiché au vendeur à la fin du Live</span></div>
+    <div class="grid2">
+      <div class="field"><label>Prix des concurrents (calculé, modifiable)</label><div class="input">342 000 €</div><span class="shown">Prix médian au m² × 80 m² · Affiché au vendeur</span></div>
+      <div class="field"><label>Votre analyse de valeur</label><div class="input">355 000 €</div><span class="shown">Affiché au vendeur</span></div>
+    </div>
+    <div class="field"><label>Justification</label><div class="input area">Votre appartement est mieux exposé que la plupart des concurrents…</div><span class="shown">Affiché au vendeur</span></div>
+    <div><span class="bfill">Enregistrer la décision</span></div>
+  </div>
+</div></div></div>
+  <div class="notes">
+    <div class="note before"><b>Avant</b> : le quartier était un bloc à part, au-dessus de la décision, que rien n’annonçait ; la ligne «&nbsp;Ventes réelles&nbsp;» se cochait en entier, puis ACM retenait seul six ventes pour l’Étude, et le Live les montrait toutes.</div>
+    <div class="note"><b>Une étape, puis l’autre</b> : «&nbsp;1 · Le quartier montré au vendeur&nbsp;», puis «&nbsp;2 · Votre prix&nbsp;». Les deux restent visibles et s’enregistrent chacune par son bouton : le quartier se fige au début du Live, le prix à la conclusion (M159, M111). Le seul bouton plein reste «&nbsp;Enregistrer la décision&nbsp;» (M146).</div>
+    <div class="note"><b>Les ventes une par une</b> : toutes celles qu’Academia a rendues (37 ici, 50 au plus), rangées de la plus ressemblante à la moins ressemblante, la règle qui choisit les six d’aujourd’hui (pièces, puis surface, puis la plus récente). Les six sont cochées d’avance et marquées «&nbsp;proposée&nbsp;» ; «&nbsp;Revenir aux six proposées&nbsp;» les recoche. Douze lignes, puis «&nbsp;Voir les 25 autres ventes&nbsp;».</div>
+    <div class="note"><b>Le vendeur voit exactement les ventes cochées</b>, au Live, dans l’Étude et dans la synthèse ; le texte suit leur nombre («&nbsp;Les six ventes que j’ai retenues…&nbsp;», «&nbsp;La vente que j’ai retenue&nbsp;»). Le bloc coché sans aucune vente cochée ne s’enregistre pas : «&nbsp;Cochez au moins une vente, ou décochez le bloc&nbsp;».</div>
+    <div class="note"><b>Le prix au m²</b>, colonne grise, est pour le conseiller seul, pour choisir : il ne part jamais vers le vendeur (règles des 14 et 17/11). À retirer si vous ne le voulez pas.</div>
+    <div class="note"><b>La rue inventée</b> du dossier de démonstration d’Academia ne s’écrit pas : «&nbsp;rue non écrite&nbsp;», la distance seule (Correctifs 161). Une vraie adresse n’a jamais de numéro.</div>
+  </div>
+</div>
+
+<div class="part">2 · Quand le Dossier d’adresse n’est pas prêt · sur téléphone</div>
+<div class="layout">
+  
+<div class="col" style="gap:10px;width:470px">
+  <div class="ftitle">Les autres états de l’étape 1</div>
+  <div class="state"><b>Le Dossier d’adresse n’est pas encore créé</b>Le vendeur ne verra rien du quartier tant qu’Academia n’a pas préparé le dossier de cette adresse : 4 chemin des Collettes, 06800 Cagnes-sur-Mer.<div><span class="bline">Créer le Dossier d’adresse</span> <span class="link" style="margin-left:10px">Passer à votre prix</span></div></div>
+  <div class="state"><b>Academia prépare le dossier</b>Entre 20 et 60 secondes : la page vérifie seule toutes les 5 secondes, deux minutes au plus, puis «&nbsp;Vérifier maintenant&nbsp;». Vous pouvez fixer votre prix en attendant.</div>
+  <div class="state"><b>Sans adresse, ou sans type, pièces ou surface</b>Ajoutez l’adresse du bien (ou son type, ses pièces, sa surface) : le Dossier d’adresse se calcule pour ce bien. <span class="link">Compléter le bien vendeur</span></div>
+  <div class="state"><b>Le Live a commencé</b>Le quartier montré au vendeur ne se modifie plus : l’étape se lit grisée, les ventes cochées en tête. Votre prix reste modifiable jusqu’à la conclusion.</div>
+  <div class="state"><b>Le bien a changé depuis le choix</b>L’adresse, le type, les pièces ou la surface du bien ont changé : le choix n’est plus montré au vendeur. Cochez de nouveau, puis enregistrez.</div>
+</div>
+  <div class="col"><div class="ftitle">Sur téléphone</div>
+<div class="page phone">
+  <div class="card" style="padding:14px;gap:10px">
+    <div class="sectionTitle" style="font-size:21px">Votre décision de prix</div>
+    <div class="steps" style="font-size:12px"><span class="on"><span class="dot">1</span>Le quartier</span><span class="line" style="width:18px"></span><span><span class="dot">2</span>Votre prix</span></div>
+    <div class="blk on"><span class="box on"></span><div><div class="name">Risques</div><div class="head">Séisme et argiles : un niveau moyen.</div></div></div>
+    <div class="blk on" style="flex-direction:column;gap:6px"><div style="display:flex;gap:10px"><span class="box on"></span><div><div class="name">Ventes réelles</div><div class="head">6 cochées sur 37</div></div></div>
+      <div class="salecard on"><span class="box on"></span><div><b>335 077 €</b> · 11/2024<span class="small" style="display:block;color:#52525b">4 pièces, 80 m² · Avenue de Nice à 150 m</span></div></div><div class="salecard on"><span class="box on"></span><div><b>416 922 €</b> · 04/2024<span class="small" style="display:block;color:#52525b">4 pièces, 79 m² · Chemin du Val Fleuri à 150 m</span></div></div><div class="salecard on"><span class="box on"></span><div><b>405 518 €</b> · 12/2023<span class="small" style="display:block;color:#52525b">4 pièces, 82 m² ·  à 150 m</span></div></div><div class="salecard on"><span class="box on"></span><div><b>359 784 €</b> · 07/2022<span class="small" style="display:block;color:#52525b">4 pièces, 82 m² · Chemin des Collettes à 150 m</span></div></div>
+      <span class="link">Voir les 33 autres ventes</span></div>
+    <span class="bline">Enregistrer le choix du quartier</span>
+    <div class="step" style="padding:10px"><b style="font-size:14px">2 · Votre prix</b><span class="hint">Prix des concurrents, votre analyse, la justification…</span></div>
+  </div>
+</div></div>
+  <div class="notes">
+    <div class="note"><b>«&nbsp;Créer le Dossier d’adresse&nbsp;»</b>, en contour, fait sur place la demande que fait aujourd’hui la carte «&nbsp;Le bien dans Academia&nbsp;» de Bien vendeur (M157, M161) : même adresse, mêmes messages d’attente, d’échec et de plafond. «&nbsp;Passer à votre prix&nbsp;» : le prix ne l’attend jamais.</div>
+    <div class="note"><b>Pour une agence sans l’API d’Academia</b>, l’étape 1 n’apparaît pas : la décision de prix est celle d’aujourd’hui.</div>
+    <div class="note"><b>Sur téléphone</b>, une vente est une carte (le prix, le mois, puis les pièces, la surface, la rue et la distance), à cocher d’un toucher.</div>
+  </div>
+</div>
+</body></html>

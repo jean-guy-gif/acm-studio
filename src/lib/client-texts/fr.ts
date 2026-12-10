@@ -338,6 +338,8 @@ export const FRENCH_TEXTS: ClientTexts = {
       },
       none: 'Aucune vente relevée autour de chez vous.',
       shortPrice: (thousands) => `${thousands} k€`,
+      kept: (count) =>
+        count === 1 ? 'la vente retenue pour vous' : `les ${count} ventes retenues pour vous`,
     },
   },
   live: {

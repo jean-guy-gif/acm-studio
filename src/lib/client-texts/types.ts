@@ -235,6 +235,8 @@ export type ClientTexts = {
       none: string;
       // « 877 k€ », écrit à côté de chaque point de la frise.
       shortPrice: (thousands: string) => string;
+      // Lot « Quartier » — les ventes cochées par le conseiller, parmi toutes celles reçues.
+      kept: (count: number) => string;
     };
   };
   live: LiveTexts;

@@ -11,6 +11,7 @@ import {
   neighbourhoodKeys,
   readNeighbourhoodSnapshot,
 } from '@/features/neighbourhood-link/queries/read-neighbourhood-snapshot';
+import { forLiveScreens } from '@/features/neighbourhood-link/services/neighbourhood-blocks';
 import { createClient } from '@/lib/supabase/server';
 
 import { getAgencyBranding } from '@/features/branding/queries/get-agency-branding';
@@ -167,7 +168,7 @@ export default async function LiveProjectPage({ params, searchParams }: LivePage
         buyersReveal={liveBuyersReveal(buyers, new Date())}
         language={clientLanguage(project.language)}
         neighbourhood={neighbourhood}
-        quartier={quartier.snapshot?.blocks ?? null}
+        quartier={quartier.snapshot ? forLiveScreens(quartier.snapshot.blocks) : null}
       />
     </DemoModeProvider>
   );

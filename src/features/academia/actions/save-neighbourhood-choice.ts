@@ -10,10 +10,16 @@ import {
   NEIGHBOURHOOD_BLOCK_KEYS,
   pickNeighbourhoodBlocks,
 } from '@/features/neighbourhood-link/services/neighbourhood-blocks';
+import {
+  proposedSaleKeys,
+  saleKey,
+  storedSalesBlock,
+} from '@/features/neighbourhood-link/services/sales-choice';
 import { propertyAddressLine } from '@/lib/academia';
 import { reportServerError } from '@/lib/app-errors/report-server-error';
 import { getProfile } from '@/lib/auth/get-profile';
 import { createClient } from '@/lib/supabase/server';
+import type { Json } from '@/lib/supabase/database.types';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 // Mission 159 — « Enregistrer le choix » (décisions de Jean-Guy, 17/11) : à chaque enregistrement,
@@ -25,10 +31,25 @@ export type SaveNeighbourhoodChoiceResult =
   { ok: true; keys: string[] } | { ok: false; error: string };
 
 const LIVE_STARTED = 'Le Live a commencé\u00a0: le quartier montré au vendeur ne se modifie plus.';
+const NO_SALE =
+  'Cochez au moins une vente, ou décochez «\u00a0Ventes réelles\u00a0»\u00a0: le choix n’est pas enregistré.';
+
+// Lot « Quartier » (Jean-Guy, 10/12) — les ventes cochées une par une : leurs clés (`saleKey`),
+// cinquante au plus, relues ici contre la vue du jour ; un appel sans elles (un onglet ouvert avant
+// ce lot) garde les six proposées.
+function readSaleKeys(raw: unknown): string[] | null | 'invalid' {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw) || raw.length > 50) return 'invalid';
+  if (!raw.every((key) => typeof key === 'string' && key.length > 0 && key.length <= 300)) {
+    return 'invalid';
+  }
+  return [...new Set(raw as string[])];
+}
 
 export async function saveNeighbourhoodChoice(
   projectId: unknown,
   rawKeys: unknown,
+  rawSaleKeys?: unknown,
 ): Promise<SaveNeighbourhoodChoiceResult> {
   const profile = await getProfile();
   if (!profile || profile.removed_at) return { ok: false, error: 'Vous devez être connecté.' };
@@ -38,6 +59,10 @@ export async function saveNeighbourhoodChoice(
   }
   const keys = [...new Set(rawKeys)].filter(isNeighbourhoodBlockKey);
   if (keys.length !== rawKeys.length) {
+    return { ok: false, error: 'Choix illisible\u00a0: rechargez la page.' };
+  }
+  const saleKeys = readSaleKeys(rawSaleKeys);
+  if (saleKeys === 'invalid') {
     return { ok: false, error: 'Choix illisible\u00a0: rechargez la page.' };
   }
 
@@ -112,11 +137,22 @@ export async function saveNeighbourhoodChoice(
       error: 'Le dossier d’adresse n’a pas pu être lu\u00a0: réessayez dans un instant.',
     };
   }
-  const blocks = pickNeighbourhoodBlocks(current.blocks, keys);
+  const blocks: Record<string, unknown> = pickNeighbourhoodBlocks(current.blocks, keys);
+  // Lot « Quartier » — les ventes cochées, relues dans la vue du jour : jamais une vente que le
+  // navigateur inventerait ; aucune cochée, le bloc ne s'enregistre pas.
+  const sales = current.blocks.ventes;
+  if (blocks.ventes && sales) {
+    const inView = new Set(sales.list.map(saleKey));
+    const chosen = new Set(
+      (saleKeys ?? proposedSaleKeys(sales.list, current.facts)).filter((key) => inView.has(key)),
+    );
+    if (chosen.size === 0) return { ok: false, error: NO_SALE };
+    blocks.ventes = storedSalesBlock(sales, chosen);
+  }
   const { error } = await admin.from('project_neighbourhood_snapshots').insert({
     project_id: projectId,
     agency_id: profile.agency_id,
-    blocks,
+    blocks: blocks as NonNullable<Json>,
     property_address: address,
     property_type: current.facts.type,
     property_rooms: current.facts.rooms,
