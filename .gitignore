@@ -69,3 +69,6 @@ next-env.d.ts
 
 # Correctifs 163 — les pages fabriquées par le banc de l'Étude imprimée (npm run banc:etude)
 /tests/print/.banc/
+
+# Lot Quartier — le modèle visuel de Jean-Guy, jamais commité
+missions/maquettes/lot-quartier/reference-dossier-adresse.pdf
