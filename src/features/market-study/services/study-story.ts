@@ -525,16 +525,28 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
       PLANNING_CATEGORIES.reduce((sum, category) => sum + level.counts[category], 0);
     const radius = permits?.radius != null ? meters(permits.radius) : meters(300);
     const permitsCount = permits?.build.length ?? 0;
+    // Lot « Quartier », corrections (Jean-Guy, 10/12) — un bloc garde sa page entière seulement
+    // quand il a quelque chose à montrer : un permis au moins, un élément d'urbanisme relevé au moins
+    // (sur la parcelle ou autour). Sinon il rejoint la page « en bref », une ligne.
+    const planningTotal = planning
+      ? levelCount(planning.parcel) + levelCount(planning.within40) + levelCount(planning.within300)
+      : 0;
+    const permitsFull = permitsView != null && permitsCount > 0;
+    const planningFull = planningView != null && planningTotal > 0;
     const permitsPhrase = permitsView ? s.quartier.permits(permitsCount, radius) : null;
     const planningPhrase = planningView
       ? parcelCount === 0
         ? s.quartier.parcelNothing
         : s.quartier.parcelCount(parcelCount)
       : null;
-    // Le titre du chapitre au résumé suit l'ordre des pages : les permis, les risques, l'urbanisme.
+    // Le titre du chapitre au résumé suit l'ordre des pages : les permis, les risques, l'urbanisme,
+    // puis la page « en bref ». Le résumé renvoie à la première page du chapitre : son titre dit ce
+    // qu'elle montre (corrections du 10/12).
     const conclusion =
-      permitsPhrase ??
+      (permitsFull ? permitsPhrase : null) ??
       (risksView ? s.quartier.risks : null) ??
+      (planningFull ? planningPhrase : null) ??
+      permitsPhrase ??
       planningPhrase ??
       s.quartier.figures;
     const dwellings = permits?.build
@@ -549,9 +561,10 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
         .map((part) => part.replace(/\.$/, ''))
         .join('. ') + '.';
     const pages: StudyQuartierPage[] = [];
-    // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché, dans l'ordre : les permis, les
-    // risques, l'urbanisme, la population, la copropriété. Chaque fait dit son échelle (M159).
-    if (permitsView && permitsView.kind === 'rings' && permits) {
+    // Lot « Quartier » (planches Q2, Q3) — une page entière par bloc qui a quelque chose à montrer,
+    // dans l'ordre : les permis, les risques, l'urbanisme ; puis la page « en bref ». Chaque fait dit
+    // son échelle (M159).
+    if (permitsFull && permitsView.kind === 'rings' && permits) {
       const sorted = [...permits.build].sort(
         (a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity),
       );
@@ -677,7 +690,7 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
         source: sourceOf(risksView.source, s.quartier.risksNote),
       });
     }
-    if (planningView && planningView.kind === 'rings' && planning) {
+    if (planningFull && planningView.kind === 'rings' && planning) {
       pages.push({
         block: 'urbanisme',
         band: {
@@ -706,49 +719,82 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
         source: sourceOf(planningView.source),
       });
     }
-    if (populationView && populationView.kind === 'population') {
-      pages.push({
-        block: 'population',
-        band: {
-          number: null,
-          title: bare(populationView.headline),
-          lead: populationView.scale,
-          kpis: populationView.groups.map((group) => ({ value: group.value, label: group.label })),
-        },
-        heading: null,
-        rows: [],
-        talk: false,
-        avis: null,
-        source: sourceOf(populationView.source),
+    // Lot « Quartier », corrections (Jean-Guy, 10/12) — les blocs sans rien à signaler (aucun
+    // permis, rien à l'urbanisme), les habitants et la copropriété : une seule page, une ligne
+    // chacun, un seul avis ; le lien « Vivre ici » la suit (la dernière page).
+    const nothing = {
+      permits: permitsView != null && !permitsFull,
+      planning: planningView != null && !planningFull,
+    };
+    const grouped: StudyQuartierRow[] = [];
+    const groupSources: (string | null)[] = [];
+    if (nothing.permits) {
+      grouped.push({
+        title: s.quartier.groupRows.permits,
+        gauge: null,
+        text: `${capital(permitsPhrase!)}.`,
+        scale: null,
       });
+      groupSources.push(permitsView!.source);
+    }
+    if (nothing.planning) {
+      grouped.push({
+        title: s.quartier.groupRows.planning,
+        gauge: null,
+        text: s.quartier.planningNothing(meters(300)),
+        scale: null,
+      });
+      groupSources.push(planningView!.source);
+    }
+    if (populationView && populationView.kind === 'population') {
+      grouped.push({
+        title: s.quartier.groupRows.population,
+        gauge: null,
+        text: populationView.groups.map((group) => `${group.value} ${group.label}`).join(', '),
+        scale: populationView.scale,
+      });
+      groupSources.push(populationView.source);
     }
     if (condominiumView && condominiumView.kind === 'condominium') {
+      grouped.push({
+        title: s.quartier.groupRows.condominium,
+        gauge: null,
+        // Le nombre de lots et les années sont dans la phrase ; le mandat du syndic la suit.
+        text: [
+          condominiumView.headline,
+          ...condominiumView.chips
+            .filter((chip) => !/^\d/.test(chip.big))
+            .map((chip) => `${chip.big} ${chip.text}.`),
+        ].join(' '),
+        scale: condominiumView.scale,
+      });
+      groupSources.push(condominiumView.source);
+    }
+    if (grouped.length > 0)
       pages.push({
-        block: 'copropriete',
+        block: 'en-bref',
         band: {
           number: null,
-          title: bare(condominiumView.headline),
-          lead: condominiumView.scale,
-          // Un nombre en grand ; un fait qui n'est pas un nombre (le mandat du syndic) en ligne.
-          kpis: condominiumView.chips
-            .filter((chip) => /^\d/.test(chip.big))
-            .map((chip) => ({ value: chip.big, label: chip.text })),
+          title: s.quartier.groupTitle(nothing, permitsView ? radius : null),
+          lead: s.quartier.groupLead,
         },
         heading: null,
-        rows: condominiumView.chips
-          .filter((chip) => !/^\d/.test(chip.big))
-          .map((chip) => ({ title: chip.big, gauge: null, text: chip.text, scale: null })),
+        rows: grouped,
         talk: false,
-        avis: null,
-        source: sourceOf(condominiumView.source),
+        avis: s.quartier.avisGroup(nothing, permitsView ? radius : null),
+        source: sourceOf(...groupSources),
       });
-    }
-    // Le numéro du chapitre sur sa première page.
-    if (pages[0]) pages[0].band.number = numberOf('quartier');
+    // Chaque page du quartier porte son numéro, à la suite de ceux des chapitres (corrections du
+    // 10/12 : toutes ou aucune).
+    const first = chapters.indexOf('quartier') + 1;
+    pages.forEach((page, index) => {
+      page.band.number = String(first + index).padStart(2, '0');
+    });
     quartier = { pages, talkTitle: s.quartier.talkTitle, talk: s.quartier.talk };
     quartierItem = {
       title: s.quartier.item(conclusion),
       sub: [
+        permitsPhrase && permitsPhrase !== conclusion ? `${capital(permitsPhrase)}.` : null,
         planningPhrase && planningPhrase !== conclusion ? `${capital(planningPhrase)}.` : null,
         risksView ? s.quartier.riskPapers : null,
       ]
@@ -819,17 +865,17 @@ export function buildStudyStory(input: StudyStoryInput): MarketStudyStory {
       rest: null,
       label: s.summary.kpiCompetitors(inSale.length, kind),
     });
-  if (salesBlock)
+  // Lot « Quartier », corrections (Jean-Guy, 10/12) — le grand chiffre dit toutes les ventes
+  // reçues, comme le titre du chapitre, jamais les seules ventes cochées.
+  if (salesBlock) {
+    const received = salesBlock.received ?? salesBlock.list.length;
     kpis.push({
-      value: String(salesBlock.list.length),
+      value: String(received),
       sup: null,
       rest: null,
-      label: s.summary.kpiSales(
-        salesBlock.list.length,
-        kind,
-        salesBlock.since ?? SALES_COUNTED_SINCE,
-      ),
+      label: s.summary.kpiSales(received, kind, salesBlock.since ?? SALES_COUNTED_SINCE),
     });
+  }
   if (rankingChapter && subject)
     kpis.push({
       value: String(subject.rank),

@@ -632,7 +632,8 @@ describe('l’avis du conseiller : avec son chapitre s’il tient, sinon en têt
     expect(cut).toBeLessThan(sweep.length / 50);
     expect(descended).toBeGreaterThan(0);
     expect(descended).toBeLessThan(sweep.length / 50);
-  });
+    // Plus d'un millier d'Études : sur la machine de la CI, plus de 5 s (lot « Quartier »).
+  }, 30_000);
 
   it('quand rien d’entier ne peut commencer sous l’avis, sur de vraies Études', () => {
     const flat = (data: MarketStudyInput): MarketStudyInput => ({
@@ -883,16 +884,16 @@ describe('les hauteurs : la géométrie imprimée et la largeur réelle des cara
     expect(talk.mm).toBeLessThan(29.5);
   });
 
-  it('lot « Quartier » : une page par bloc coché, chacune ouverte d’elle-même', () => {
+  it('lot « Quartier » : une page par bloc à montrer, puis « en bref », chacune ouverte d’elle-même', () => {
     const pages = buildMarketStudy(garciaPrinted).story.print.pages;
     const bands = pages.flatMap((page, index) =>
       page.units
         .filter((unit) => unit.kind === 'band' && unit.chapter === 'quartier')
         .map((unit) => ({ index, first: page.units[0] === unit, newPage: unit.newPage })),
     );
-    expect(bands).toHaveLength(5);
+    expect(bands).toHaveLength(4);
     // Chacune sur sa page ; un bandeau ouvre sa page, sauf sous l'avis du bloc d'avant (règle 2).
-    expect(new Set(bands.map((band) => band.index)).size).toBe(5);
+    expect(new Set(bands.map((band) => band.index)).size).toBe(4);
     expect(bands.every((band) => band.newPage)).toBe(true);
   });
 
