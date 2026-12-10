@@ -408,6 +408,13 @@ export function readStoredNeighbourhood(json: unknown): NeighbourhoodBlocks {
   return readAll(obj(json) ?? {});
 }
 
+// Lot « Quartier » — ce que reçoit l'écran du Live, un composant du navigateur : les ventes cochées
+// seules, sans les prix extrêmes de toutes les ventes reçues (l'Étude les cite, le Live non) ; jamais
+// le prix d'une vente décochée dans le navigateur (une garde de donnée, M51).
+export function forLiveScreens(blocks: NeighbourhoodBlocks): NeighbourhoodBlocks {
+  return blocks.ventes ? { ...blocks, ventes: { ...blocks.ventes, receivedPrices: null } } : blocks;
+}
+
 // Les blocs cochés, prêts à garder : jamais une autre clé.
 export function pickNeighbourhoodBlocks(
   blocks: NeighbourhoodBlocks,

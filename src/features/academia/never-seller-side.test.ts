@@ -108,6 +108,7 @@ describe('le lien « Vivre ici » montré au vendeur : une seule porte, le lien 
       // un classement des ventes déjà dans l'instantané, aucune lecture de plus.
       'closestSales',
       'PROPOSED_SALES',
+      'forLiveScreens',
     ]);
     const imported: string[] = [];
     for (const path of seller()) {

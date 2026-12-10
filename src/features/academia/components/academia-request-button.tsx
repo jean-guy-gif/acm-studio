@@ -82,6 +82,10 @@ export function AcademiaRequestButton({ projectId }: { projectId: string }) {
           Passer à votre prix
         </a>
       </div>
+      <p className="text-xs text-zinc-500 stage:text-white/50">
+        La même demande que sur Bien vendeur&nbsp;: elle crée aussi le lien «&nbsp;Vivre ici&nbsp;»
+        du bien, montré au vendeur sur «&nbsp;Votre bien&nbsp;».
+      </p>
       {problem ? (
         <p className={errorText} role="alert" data-testid="neighbourhood-step-create-failed">
           {problem.message}{' '}

@@ -336,6 +336,12 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
           await expect(main.locator('[data-testid^="live-neighbourhood-"]')).toBeVisible();
           await checkScreen(page, `quartier · ${order.length}`);
         }
+        // Lot « Quartier » — l'écran des ventes du Live : exactement les ventes cochées sur la frise.
+        if (type === 'neighbourhood_sales' && keptSales > 0) {
+          await expect(
+            main.locator('[data-testid="live-neighbourhood-ventes"] svg circle'),
+          ).toHaveCount(keptSales);
+        }
         await radio('seller_property_confirmed', 'yes');
         await radio('seller_serious_competitor', 'yes');
         await radio('seller_most_dangerous_comparable_id');

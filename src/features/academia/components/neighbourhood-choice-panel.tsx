@@ -17,9 +17,8 @@ import {
   type NeighbourhoodSales,
 } from '@/features/neighbourhood-link/services/neighbourhood-blocks';
 import {
-  initialSaleKeys,
+  openingSales,
   proposedSaleKeys,
-  PROPOSED_SALES,
   saleKey,
   salesByLikeness,
 } from '@/features/neighbourhood-link/services/sales-choice';
@@ -45,6 +44,7 @@ const NAMES: Record<NeighbourhoodBlockKey, string> = {
 };
 // Les ventes montrées d'abord ; les autres derrière « Voir les N autres ventes ».
 const FIRST_SALES = 12;
+const NO_SALE = 'Cochez au moins une vente, ou décochez «\u00a0Ventes réelles\u00a0».';
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
   a.size === b.size && [...a].every((key) => b.has(key));
@@ -84,14 +84,21 @@ export function NeighbourhoodChoicePanel({
 
   // Lot « Quartier » — les ventes, une par une.
   const sales = useMemo(() => blocks.ventes?.list ?? [], [blocks.ventes]);
-  const initialSales = useMemo(
-    () => new Set(initialSaleKeys(sales, subject, stale ? null : savedSales)),
+  const opening = useMemo(
+    () =>
+      openingSales({
+        list: sales,
+        subject,
+        saved: stale || !savedKeys.includes('ventes') ? null : (savedSales ?? null),
+        locked,
+      }),
     // Le choix de départ ne se recalcule pas à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const [chosenSales, setChosenSales] = useState<Set<string>>(initialSales);
-  const [savedSaleKeys, setSavedSaleKeys] = useState<Set<string>>(initialSales);
+  const [chosenSales, setChosenSales] = useState<Set<string>>(() => new Set(opening.chosen));
+  const [savedSaleKeys, setSavedSaleKeys] = useState<Set<string>>(() => new Set(opening.saved));
+  const [legacy, setLegacy] = useState(opening.legacy);
 
   const [message, setMessage] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -113,11 +120,18 @@ export function NeighbourhoodChoicePanel({
   // Enregistre le choix ; partagé par « Enregistrer le choix du quartier » et par « Enregistrer la
   // décision » (lot « Quartier »).
   const persist = useCallback(async (): Promise<DecisionDraftResult> => {
+    // Aucune vente cochée : rien ne part, et « Enregistrer la décision » le dit.
+    if (checked.includes('ventes') && chosenSales.size === 0) {
+      return { ok: false, error: NO_SALE };
+    }
     const result = await saveNeighbourhoodChoice(
       projectId,
       checked,
       checked.includes('ventes') ? [...chosenSales] : undefined,
-    );
+    ).catch(() => ({
+      ok: false as const,
+      error: 'Connexion perdue\u00a0: le choix du quartier n’est pas enregistré. Réessayez.',
+    }));
     if (!result.ok) {
       setMessage(result.error);
       return { ok: false, error: result.error };
@@ -127,12 +141,13 @@ export function NeighbourhoodChoicePanel({
     setChecked(kept);
     setSaved(kept);
     setSavedSaleKeys(new Set(chosenSales));
+    setLegacy(false);
     setMessage('Choix enregistré : le Live et les documents montreront ces blocs.');
     router.refresh();
     return { ok: true };
   }, [checked, chosenSales, projectId, router]);
 
-  useRegisterDecisionDraft(changed && !locked && !noSale ? persist : null);
+  useRegisterDecisionDraft(changed && !locked ? persist : null);
 
   const save = () =>
     start(async () => {
@@ -200,6 +215,7 @@ export function NeighbourhoodChoicePanel({
               </label>
               {key === 'ventes' && on ? (
                 <SalesChoice
+                  legacy={legacy}
                   sales={sales}
                   subject={subject}
                   chosen={chosenSales}
@@ -254,7 +270,7 @@ export function NeighbourhoodChoicePanel({
       </p>
       {noSale ? (
         <p className="text-sm text-amber-800 stage:text-amber-200" role="status">
-          Cochez au moins une vente, ou décochez «&nbsp;Ventes réelles&nbsp;».
+          {NO_SALE}
         </p>
       ) : null}
       {!locked ? (
@@ -282,19 +298,23 @@ export function NeighbourhoodChoicePanel({
 // ressemblante, chacune à cocher ; « proposée » : les six qu'ACM coche d'avance. Le prix au m²,
 // pour le conseiller seul, aide à choisir : il ne part jamais vers le vendeur.
 function SalesChoice({
+  legacy,
   sales,
   subject,
   chosen,
   disabled,
   onChange,
 }: {
+  // Un choix d'avant ce lot : le Live montre (ou a montré) toutes les ventes.
+  legacy: boolean;
   sales: NeighbourhoodSales['list'];
   subject: { rooms: number | null; surface: number | null };
   chosen: ReadonlySet<string>;
   disabled: boolean;
   onChange: (next: Set<string>) => void;
 }) {
-  const [onlyChosen, setOnlyChosen] = useState(false);
+  // Le Live commencé : les ventes cochées d'abord, seules.
+  const [onlyChosen, setOnlyChosen] = useState(disabled);
   const [all, setAll] = useState(false);
   const order = useMemo(() => salesByLikeness(sales, subject), [sales, subject]);
   const proposed = useMemo(() => new Set(proposedSaleKeys(sales, subject)), [sales, subject]);
@@ -349,14 +369,24 @@ function SalesChoice({
             onClick={() => onChange(new Set(proposed))}
             data-testid="sales-choice-proposed"
           >
-            Revenir aux {PROPOSED_SALES > 1 ? 'six' : 'une'} proposées
+            Revenir aux ventes proposées
           </button>
         ) : null}
       </div>
+      {legacy ? (
+        <p
+          className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 stage:bg-amber-500/10 stage:text-amber-200"
+          data-testid="sales-choice-legacy"
+        >
+          {disabled
+            ? 'Le vendeur a vu toutes les ventes\u00a0: votre choix d’alors ne les cochait pas une par une.'
+            : 'Votre choix enregistré montre encore toutes les ventes au vendeur. Les ventes proposées sont cochées\u00a0: enregistrez pour ne montrer que les ventes cochées.'}
+        </p>
+      ) : null}
       <p className="text-xs text-zinc-500 stage:text-white/50">
         Rangées de la plus ressemblante à votre bien à la moins ressemblante (pièces, puis surface,
-        puis la plus récente). «&nbsp;Proposée&nbsp;»&nbsp;: les six qu’ACM coche d’avance. Le prix
-        au m² est pour vous seul&nbsp;: le vendeur ne le voit jamais.
+        puis la plus récente). «&nbsp;Proposée&nbsp;»&nbsp;: les plus ressemblantes, qu’ACM coche
+        d’avance. Le prix au m² est pour vous seul&nbsp;: le vendeur ne le voit jamais.
       </p>
       <ul className="flex flex-col gap-1.5">
         {shown.map((sale) => {
