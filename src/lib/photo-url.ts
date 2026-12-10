@@ -9,8 +9,14 @@ import { DEMO_PHOTOS_PATH } from '@/features/demo/constants';
 // un seul niveau, aucun point hors de « .jpg », donc aucun chemin qui remonte.
 const DEMO_PHOTO_PATH = new RegExp(`^${DEMO_PHOTOS_PATH}/((?:[a-z0-9-]+/)?[a-z0-9-]+\\.jpg)$`);
 
+// Bascule des liens (10/12) — le nom de domaine d'ACM Studio : depuis que `NEXT_PUBLIC_SITE_URL`
+// le porte, la démo enregistre ses photos sous cet hôte ; l'ancienne adresse (`*.vercel.app`)
+// les ramène aussi à son propre hôte.
 const isAppHost = (hostname: string): boolean =>
-  hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.vercel.app');
+  hostname === 'localhost' ||
+  hostname === '127.0.0.1' ||
+  hostname === 'acm.myacademia.ai' ||
+  hostname.endsWith('.vercel.app');
 
 // Le nom de fichier d'une photo de démonstration servie par l'application, sinon null : un chemin
 // relatif, ou une adresse absolue d'un hôte de l'application (travail, essai, production, local).

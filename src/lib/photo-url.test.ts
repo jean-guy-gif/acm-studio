@@ -14,6 +14,12 @@ describe('photo de la démo à l’affichage', () => {
     expect(displayPhotoUrl('https://acm-studio-henna.vercel.app/demo/photos/villa-05.jpg')).toBe(
       '/demo/photos/villa-05.jpg',
     );
+    expect(displayPhotoUrl('https://acm.myacademia.ai/demo/photos/villa-05.jpg')).toBe(
+      '/demo/photos/villa-05.jpg',
+    );
+    expect(
+      displayPhotoUrl('https://acm.myacademia.ai/demo/photos/mandat-mougins-villa/01-facade.jpg'),
+    ).toBe('/demo/photos/mandat-mougins-villa/01-facade.jpg');
     expect(displayPhotoUrl('http://localhost:3000/demo/photos/appartement-01.jpg')).toBe(
       '/demo/photos/appartement-01.jpg',
     );
@@ -25,6 +31,11 @@ describe('photo de la démo à l’affichage', () => {
     expect(displayPhotoUrl(portal)).toBe(portal);
     const other = 'https://cdn.example.com/demo/photos/villa-05.jpg';
     expect(displayPhotoUrl(other)).toBe(other);
+    // Un hôte qui ressemble au nom de domaine n'en est pas un.
+    const lookalike = 'https://acm.myacademia.ai.example.com/demo/photos/villa-05.jpg';
+    expect(displayPhotoUrl(lookalike)).toBe(lookalike);
+    const academia = 'https://app.myacademia.ai/demo/photos/villa-05.jpg';
+    expect(displayPhotoUrl(academia)).toBe(academia);
     const query = 'https://acm-studio-essai.vercel.app/demo/photos/villa-05.jpg?x=1';
     expect(displayPhotoUrl(query)).toBe(query);
     expect(displayPhotoUrl('https://acm-studio-essai.vercel.app/demo/photos/../x.jpg')).toBe(

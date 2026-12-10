@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
-const PRODUCTION_URL = (
-  process.env.ACM_PRODUCTION_URL ?? 'https://acm-studio-henna.vercel.app'
-).replace(/\/$/, '');
+const PRODUCTION_URL = (process.env.ACM_PRODUCTION_URL ?? 'https://acm.myacademia.ai').replace(
+  /\/$/,
+  '',
+);
 const TIMEOUT_MS = 10 * 60_000;
 const EVERY_MS = 15_000;
 

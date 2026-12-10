@@ -7,14 +7,16 @@ Laurent, avec son compte développeur.
 
 ## Publication
 
-- **État** : publiée sur le Chrome Web Store, en **non répertorié**, version **1.0.0** — elle
-  n'est plus en examen (constaté le 13/10/2026).
+- **État** : publiée sur le Chrome Web Store, en **non répertorié**, version **1.0.1** —
+  « Dernière mise à jour : 9 décembre 2026 » sur la fiche (constaté le 10/12/2026). La 1.0.1
+  ajoute l'origine `https://acm.myacademia.ai/*` aux deux listes du `manifest.json` ; la 1.0.0
+  était publiée depuis le 13/10/2026.
 - **Identifiant** : `podbdogdackjabnpnngndpkdnhfakfgb`
 - **Lien d'installation** :
   https://chromewebstore.google.com/detail/podbdogdackjabnpnngndpkdnhfakfgb — c'est la valeur de
   `NEXT_PUBLIC_EXTENSION_INSTALL_URL` (bouton « Installer l'extension », M74).
 - **On ne modifie pas `extension/`** : la version publiée est celle du dossier (`manifest.json`,
-  1.0.0). Toute modification — code, permissions, fiche — repasse par la validation de Google.
+  1.0.1). Toute modification — code, permissions, fiche — repasse par la validation de Google.
 
 ## Fiche
 
@@ -56,6 +58,9 @@ L'extension ne sert qu'avec un compte ACM Studio, réservé aux agences clientes
 ```
 https://acm-studio-henna.vercel.app/confidentialite
 ```
+
+C'est l'adresse que porte la fiche publiée (constaté le 10/12/2026) : l'ancienne adresse marche
+toujours. Passer à `https://acm.myacademia.ai/confidentialite` se fait sur la fiche du Store.
 
 **Adresse de contact** : `formation@start-academy.fr`
 
