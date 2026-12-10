@@ -280,6 +280,16 @@ export const ENGLISH_STUDY: StudyTexts = {
       return `${sorted[0]} to ${sorted[sorted.length - 1]} rooms`;
     },
     surface: (range) => (range.from === range.to ? range.to : `${range.from} to ${range.to}`),
+    kpiCount: (count, kind, surface) =>
+      `${count === 1 ? 'sale' : 'sales'} of ${count === 1 ? NOUNS[kind].one : NOUNS[kind].many}${
+        surface ? ` from ${surface.from} to ${surface.to}` : ''
+      }`,
+    kpiSince: 'sales are counted from this year',
+    columnsSold: { date: 'Date', street: 'Street', sold: 'Property sold', price: 'Price' },
+    sold: (kind, surface, rooms) =>
+      `${cap(NOUNS[kind].one)}${surface ? `, ${surface}` : ''}${
+        rooms != null ? `, ${rooms} room${rooms > 1 ? 's' : ''}` : ''
+      }`,
     avis: (kept, kind, rooms, surface) => {
       const facts = [rooms, surface].filter(Boolean).join(', ');
       return kept === 1
@@ -382,6 +392,62 @@ export const ENGLISH_STUDY: StudyTexts = {
         : `The local plan records ${word(count)} item${count > 1 ? 's' : ''} on your plot: we will look at ${
             count > 1 ? 'them' : 'it'
           } together before the sale.`,
+    around: 'around your home',
+    permitsLead: (count) =>
+      count === 0
+        ? 'Your buyer will ask what is being built nearby: no building permit is recorded.'
+        : `Your buyer will ask about ${count > 1 ? 'them' : 'it'}: here ${
+            count > 1 ? 'they are, nearest first' : 'it is'
+          }, as the public permits give ${count > 1 ? 'them' : 'it'}.`,
+    permitsKpi: (count) => (count === 1 ? 'building permit' : 'building permits'),
+    permitsSince: 'permits are counted from this year',
+    permitsMore: (count) =>
+      count === 1
+        ? 'And one more permit, further away.'
+        : `And ${count} more permits, further away.`,
+    planningLead:
+      'The local plan, on your plot and around it. Your buyer will ask about it: here it is, as the public data gives it.',
+    risksTitle: (count) =>
+      count === 0
+        ? 'What the risk statement will tell your buyer'
+        : count === 1
+          ? 'One risk will be in your buyer’s file'
+          : `${cap(word(count))} risks will be in your buyer’s file`,
+    risksLead: (count) =>
+      count === 0
+        ? 'Your buyer will receive the official risk statement before signing: here is what the public maps give for your town.'
+        : count === 1
+          ? 'They will receive it before signing, in the official risk statement. Here it is, as the public maps give it for your address and your town.'
+          : 'They will receive them before signing, in the official risk statement. Here they are, as the public maps give them for your address and your town.',
+    disastersTotal: (count, latest) =>
+      `natural disaster${count > 1 ? 's' : ''} recognised in the town${
+        latest ? (count > 1 ? `, the latest on ${latest}` : `, on ${latest}`) : ''
+      }`,
+    disasterKind: (kind, count) => {
+      const many = count > 1;
+      switch (kind) {
+        case 'flood':
+          return many ? 'floods and mudslides' : 'flood and mudslide';
+        case 'waves':
+          return many ? 'coastal floods' : 'coastal flood';
+        case 'drought':
+          return many ? 'droughts' : 'drought';
+        case 'ground':
+          return many ? 'ground movements' : 'ground movement';
+        case 'earthquake':
+          return many ? 'earthquakes' : 'earthquake';
+        case 'storm':
+          return many ? 'storms' : 'storm';
+        case 'other':
+          return many ? 'others' : 'other';
+      }
+    },
+    disastersNote:
+      'Each disaster is recognised by decree, for the whole town: it does not say what your address went through.',
+    permanent: 'Permanent risks',
+    outOf: (value, max) => `${value} of ${max}`,
+    atAddress: (kind) => `at your ${NOUNS[kind].one}’s address`,
+    inCommune: 'in the town',
   },
 
   next: {

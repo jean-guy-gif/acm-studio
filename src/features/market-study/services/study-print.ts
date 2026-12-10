@@ -3,7 +3,8 @@ import type {
   MarketStudyStory,
   StudyCard,
   StudyChapter,
-  StudyTile,
+  StudyKpi,
+  StudyQuartierPage,
 } from '@/features/market-study/types';
 import { clientTexts, type TextLanguage } from '@/lib/client-texts';
 
@@ -36,14 +37,11 @@ export type PrintUnitKind =
   | 'band'
   | 'card'
   | 'avis'
-  | 'sales-frise'
   | 'sales-table'
-  | 'sales-read'
   | 'ranking-head'
   | 'ranking-row'
   | 'ranking-legend'
-  | 'quartier-tiles'
-  | 'quartier-risks'
+  | 'quartier-rows'
   | 'quartier-talk'
   | 'quartier-extra'
   | 'next-head'
@@ -61,6 +59,9 @@ export type PrintUnit = {
   // `'soft'` : le même lien, qui cède seulement quand le groupe ne tient pas sur une page entière
   // (« La suite » derrière un avis qui, sans elle, serait seul sur sa page).
   keepWithNext?: boolean | 'soft';
+  // Lot « Quartier » (planches Q2, Q3) — le bloc ouvre une page neuve : les ventes, et chaque page
+  // du quartier, ont chacun leur page.
+  newPage?: boolean;
   // Ce qu'un bloc coûte de plus quand il ouvre une suite de blocs du même genre sur une page : la
   // tête du tableau du classement, répétée sur chaque page.
   runStartMm?: number;
@@ -105,7 +106,7 @@ export function paginateUnits(
   // Un titre et ce qui le suit : les blocs liés à partir de `start`.
   const chain = (start: number) => {
     let end = start;
-    while (end < units.length - 1 && units[end]!.keepWithNext) end += 1;
+    while (end < units.length - 1 && units[end]!.keepWithNext && !units[end + 1]!.newPage) end += 1;
     return units.slice(start, end + 1);
   };
   const shrink = (group: PrintUnit[]) => {
@@ -120,6 +121,8 @@ export function paginateUnits(
 
   // L'avis et ce qui commence sous lui sur une page neuve : la suite entière, sinon jusqu'à son lien
   // souple. `null` quand rien ne peut l'y suivre.
+  // Une page qui s'ouvre d'elle-même (`newPage`) peut commencer sous l'avis du chapitre d'avant,
+  // quand cet avis ouvre lui-même la page (règle 2) : jamais un avis seul, jamais une fiche renvoyée.
   const lead = (avis: PrintUnit, next: number) => {
     if (next >= units.length) return null;
     const led = shrink([avis, ...chain(next)]);
@@ -147,7 +150,7 @@ export function paginateUnits(
       if (!stays && !lead(after, i + group.length + 1) && fitsAlone([...group, after]))
         group = [...group, after];
     }
-    if (!fitsHere(group)) {
+    if (!fitsHere(group) || (first.newPage && page.units.length > 0)) {
       pages.push(page);
       page = { units: [], mm: 0 };
     }
@@ -305,15 +308,47 @@ export function studyPrintUnits(
       : 0) +
     lines(source, CONTENT, SOURCE) * LINE.source;
 
-  // Une case du quartier : son titre, sa phrase en gras, ses lignes, sa source.
-  const tile = (item: StudyTile, width: number) =>
-    2 +
-    14 +
-    13.86 +
-    1.75 +
-    lines(item.headline, width - 30, bold(BODY)) * 0.9 * REM * 1.375 +
-    item.detail.reduce((sum, line) => sum + 1.75 + lines(line, width - 30, TINY) * LINE.tiny, 0) +
-    (item.source ? 5.25 + lines(item.source, width - 30, SOURCE) * LINE.source : 0);
+  // Lot « Quartier » — les grands chiffres d'un bandeau (ceux du résumé), par rangées de quatre, et
+  // la phrase qui les suit.
+  const kpiColumn = (CONTENT - 3 * 14) / 4;
+  const kpis = (items: StudyKpi[] | undefined, note: string | null | undefined) => {
+    let height = 0;
+    const list = items ?? [];
+    for (let k = 0; k < list.length; k += 4)
+      height +=
+        (k === 0 ? 17.5 : 14) +
+        Math.max(
+          ...list
+            .slice(k, k + 4)
+            .map(
+              (kpi) =>
+                lines(kpi.value, kpiColumn, title(2.25)) * 2.25 * REM +
+                3.5 +
+                lines(kpi.label, kpiColumn, TINY) * LINE.tiny,
+            ),
+        );
+    return height + (note ? 10.5 + lines(note, CONTENT, TINY) * LINE.tiny : 0);
+  };
+
+  // Les lignes d'une page du quartier : un titre à gauche (45 mm), le fait à droite, avec sa jauge
+  // et son échelle.
+  const ROW_TITLE = 45 / MM;
+  const ROW_TEXT = CONTENT - ROW_TITLE - 14;
+  const quartierRows = (page: StudyQuartierPage) =>
+    (page.heading ? lines(page.heading, CONTENT, title(1.125)) * LINE.h3 : 0) +
+    3.5 +
+    page.rows.reduce(
+      (sum, row) =>
+        sum +
+        17 +
+        Math.max(
+          lines(row.title, ROW_TITLE, bold(SMALL)) * LINE.small,
+          (row.gauge ? LINE.small + 2 : 0) +
+            lines(row.text, ROW_TEXT, SMALL) * LINE.small +
+            (row.scale ? 2 + lines(row.scale, ROW_TEXT, TINY) * LINE.tiny : 0),
+        ),
+      0,
+    );
 
   // Le lien « Vivre ici » : son QR code de 70 px, ou ses lignes si elles sont plus hautes.
   const vivreIci = (width: number) => {
@@ -331,11 +366,9 @@ export function studyPrintUnits(
       )
     );
   };
-  const HALF = (CONTENT - 10.5) / 2;
 
   // ─── Ce que cette étude vous apprend ─────────────────────────────────────────────────────────
   const summary = story.summary;
-  const kpiColumn = (CONTENT - 3 * 14) / 4;
   units.push({
     kind: 'summary-head',
     mm: mm(
@@ -457,41 +490,33 @@ export function studyPrintUnits(
     units.push({
       kind: 'band',
       chapter: 'sales',
-      mm: mm(band(sales.band.title, sales.band.lead, true)),
+      mm: mm(band(sales.band.title, sales.band.lead, true) + kpis(sales.band.kpis, null)),
       keepWithNext: true,
+      newPage: true,
     });
-    // La frise (640 × 190 à la largeur de la colonne) et sa légende, sur une ligne si elle y tient.
-    const legend =
-      31.5 +
-      textWidth(sales.legendKept, TINY, font) +
-      (sales.legendOthers ? 14 + textWidth(sales.legendOthers, TINY, font) : 0);
-    units.push({
-      kind: 'sales-frise',
-      chapter: 'sales',
-      mm: mm((CONTENT * 190) / 640 + GAP + (legend > CONTENT ? 2 * LINE.tiny + 3.5 : LINE.tiny)),
-    });
+    // Lot « Quartier » (planche Q2) — le tableau des ventes cochées et sa note : une rue longue, ou
+    // le bien vendu, passe à la ligne dans sa colonne ; la distance s'écrit sous la rue.
     units.push({
       kind: 'sales-table',
       chapter: 'sales',
       mm: mm(
         lines(sales.tableTitle, CONTENT, title(1.125)) * LINE.h3 +
-          lines(sales.tableNote, CONTENT, SMALL) * LINE.small +
           3.5 +
           21.7 +
           sales.rows.reduce(
-            // Une rue très longue passe à la ligne dans sa colonne.
-            (sum, row) => sum + 30.7 + (lines(row.street, 230, SMALL) > 1 ? LINE.small : 0),
+            (sum, row) =>
+              sum +
+              13 +
+              Math.max(
+                lines(row.month, 110, SMALL) * LINE.small,
+                Math.max(1, lines(row.street, 200, SMALL)) * LINE.small +
+                  (row.distance ? lines(row.distance, 200, TINY) * LINE.tiny : 0),
+                lines(row.sold, 220, SMALL) * LINE.small,
+              ),
             0,
-          ),
-      ),
-    });
-    units.push({
-      kind: 'sales-read',
-      chapter: 'sales',
-      mm: mm(
-        lines(sales.readTitle, CONTENT, title(1.125)) * LINE.h3 +
-          3.5 +
-          sales.read.reduce((sum, line) => sum + lines(line, CONTENT - 17.5, BODY) * LINE.body, 0),
+          ) +
+          7 +
+          lines(`◆ ${sales.note}`, CONTENT, TINY) * LINE.tiny,
       ),
     });
     units.push({ kind: 'avis', chapter: 'sales', mm: mm(avis(sales.avis, sales.source)) });
@@ -504,6 +529,8 @@ export function studyPrintUnits(
       kind: 'band',
       chapter: 'ranking',
       mm: mm(band(ranking.band.title, ranking.band.lead, true)),
+      // Lot « Quartier » (planche Q2) — la page des ventes est à elle seule.
+      newPage: story.sales != null,
       keepWithNext: true,
     });
     // Le verdict (sa pastille de 38,5 px, son titre, sa phrase), puis la réglette.
@@ -546,84 +573,66 @@ export function studyPrintUnits(
   // ─── Ce que votre acheteur demandera ─────────────────────────────────────────────────────────
   const quartier = story.quartier;
   if (quartier) {
-    units.push({
-      kind: 'band',
-      chapter: 'quartier',
-      mm: mm(band(quartier.band.title, quartier.band.lead, true)),
-      keepWithNext: true,
-    });
-    // L'urbanisme et les permis côte à côte ; une case seule garde sa demi-largeur.
-    const tiles = [quartier.planning, quartier.permits].filter(
-      (item): item is StudyTile => item != null,
-    );
-    if (tiles.length > 0)
+    // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché : son bandeau et ses grands
+    // chiffres, ses lignes, « Comment en parler » (les risques), le lien « Vivre ici » (la dernière),
+    // l'avis et la source.
+    quartier.pages.forEach((page, index) => {
       units.push({
-        kind: 'quartier-tiles',
+        kind: 'band',
         chapter: 'quartier',
-        mm: mm(Math.max(...tiles.map((item) => tile(item, HALF)))),
-      });
-    if (quartier.risks) {
-      // Les risques sur deux colonnes : chaque rangée a la hauteur de sa case la plus haute.
-      const cell = (CONTENT - 2 - 28 - 21) / 2;
-      const rows: number[] = [];
-      quartier.risks.cells.forEach((item, index) => {
-        const height =
-          lines(item.title, cell, bold(SMALL)) * LINE.small +
-          lines(item.text, cell, TINY) * LINE.tiny +
-          4.5;
-        const row = Math.floor(index / 2);
-        rows[row] = Math.max(rows[row] ?? 0, height);
-      });
-      units.push({
-        kind: 'quartier-risks',
-        chapter: 'quartier',
+        index,
         mm: mm(
-          2 +
-            14 +
-            13.86 +
-            3.5 +
-            rows.reduce((sum, height) => sum + height, 0) +
-            3.5 * Math.max(0, rows.length - 1) +
-            3.5 +
-            lines(quartier.risks.source, CONTENT - 30, SOURCE) * LINE.source,
+          band(page.band.title, page.band.lead, page.band.number != null) +
+            kpis(page.band.kpis, page.band.note),
         ),
+        keepWithNext: true,
+        newPage: true,
       });
-    }
-    units.push({
-      kind: 'quartier-talk',
-      chapter: 'quartier',
-      mm: mm(
-        lines(quartier.talkTitle, CONTENT, title(1.125)) * LINE.h3 +
-          3.5 +
-          quartier.talk.reduce(
-            (sum, line) =>
-              sum +
-              lineCount(
-                [
-                  { text: line.lead, style: bold(SMALL) },
-                  { text: line.text, style: SMALL },
-                ],
-                CONTENT - 17.5,
-                font,
-              ) *
-                LINE.small,
-            0,
+      if (page.rows.length > 0)
+        units.push({
+          kind: 'quartier-rows',
+          chapter: 'quartier',
+          index,
+          mm: mm(quartierRows(page)),
+        });
+      if (page.talk)
+        units.push({
+          kind: 'quartier-talk',
+          chapter: 'quartier',
+          index,
+          mm: mm(
+            lines(quartier.talkTitle, CONTENT, title(1.125)) * LINE.h3 +
+              3.5 +
+              quartier.talk.reduce(
+                (sum, line) =>
+                  sum +
+                  lineCount(
+                    [
+                      { text: line.lead, style: bold(SMALL) },
+                      { text: line.text, style: SMALL },
+                    ],
+                    CONTENT - 17.5,
+                    font,
+                  ) *
+                    LINE.small,
+                0,
+              ),
           ),
-      ),
-    });
-    if (quartier.condominium || context.vivreIci)
+        });
+      if (index === quartier.pages.length - 1 && context.vivreIci)
+        units.push({
+          kind: 'quartier-extra',
+          chapter: 'quartier',
+          index,
+          mm: mm(vivreIci(CONTENT)),
+        });
       units.push({
-        kind: 'quartier-extra',
+        kind: 'avis',
         chapter: 'quartier',
-        mm: mm(
-          quartier.condominium && context.vivreIci
-            ? Math.max(tile(quartier.condominium, HALF), vivreIci(HALF))
-            : quartier.condominium
-              ? tile(quartier.condominium, CONTENT)
-              : vivreIci(CONTENT),
-        ),
+        index,
+        mm: mm(avis(page.avis, page.source)),
       });
-    units.push({ kind: 'avis', chapter: 'quartier', mm: mm(avis(quartier.avis, quartier.frozen)) });
+    });
   }
 
   // ─── La suite ────────────────────────────────────────────────────────────────────────────────

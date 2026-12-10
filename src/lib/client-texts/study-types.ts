@@ -10,6 +10,10 @@ import type { ComparisonCriterion } from '@/features/live-seller/constants';
 export type StudyKind = 'maison' | 'appartement' | 'bien';
 export type StudyCivility = 'madame' | 'monsieur' | 'both';
 export type StudyRange = { from: string; to: string };
+// Lot « Quartier » — les sortes de catastrophes naturelles, en liste fermée (jamais le libellé de la
+// source).
+export type StudyDisasterKind =
+  'flood' | 'waves' | 'drought' | 'ground' | 'earthquake' | 'storm' | 'other';
 // Ce qui rapproche les ventes retenues du bien : les critères du choix (le nombre de pièces, puis la
 // surface) et leurs valeurs (« 5 pièces », « de 128 à 142 m² »).
 export type StudyLikeness = { rooms: boolean; surface: boolean; facts: string | null };
@@ -108,6 +112,11 @@ export type StudyTexts = {
     read: string[];
     rooms: (values: number[]) => string | null;
     surface: (range: StudyRange) => string;
+    // Lot « Quartier » (planche Q2) — les grands chiffres et le tableau des ventes cochées.
+    kpiCount: (count: number, kind: StudyKind, surface: StudyRange | null) => string;
+    kpiSince: string;
+    columnsSold: { date: string; street: string; sold: string; price: string };
+    sold: (kind: StudyKind, surface: string | null, rooms: number | null) => string;
     avis: (kept: number, kind: StudyKind, rooms: string | null, surface: string | null) => string;
     privacy: string;
   };
@@ -141,6 +150,22 @@ export type StudyTexts = {
     avisFlood: string;
     avisRisks: string;
     avisParcel: (count: number) => string;
+    // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché, au visuel du Dossier d'adresse.
+    around: string;
+    permitsLead: (count: number) => string;
+    permitsKpi: (count: number) => string;
+    permitsSince: string;
+    permitsMore: (count: number) => string;
+    planningLead: string;
+    risksTitle: (count: number) => string;
+    risksLead: (count: number) => string;
+    disastersTotal: (count: number, latest: string | null) => string;
+    disasterKind: (kind: StudyDisasterKind, count: number) => string;
+    disastersNote: string;
+    permanent: string;
+    outOf: (value: number, max: number) => string;
+    atAddress: (kind: StudyKind) => string;
+    inCommune: string;
   };
 
   next: {

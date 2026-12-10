@@ -204,12 +204,17 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
       await page.goto(`/builder/${garcia}/etude-de-marche`);
       const study = page.getByTestId('market-study');
       await expect(study).toBeVisible({ timeout: 60_000 });
-      // Mission 163 A — le quartier sur une page, à la fin ; les ventes, leur propre chapitre.
+      // Lot « Quartier » (planches Q2, Q3) — une page par bloc coché, chacune avec son titre ; les
+      // ventes, leur propre chapitre.
       await expect(study.getByTestId('study-quartier')).toBeVisible();
       await expect(study).toContainText('Informations publiques telles qu’au');
+      const blocks = checked.filter((id) => id !== 'ventes').length;
+      await expect(study.locator('[data-study-page="quartier"]')).toHaveCount(blocks);
       await expect(
-        study.locator('[data-study-page="quartier"]').first().getByTestId('study-chapter-title'),
-      ).toContainText('Ce que votre acheteur demandera');
+        study.locator('[data-study-page="quartier"] [data-testid="study-chapter-title"]'),
+      ).toHaveCount(blocks);
+      if (checked.includes('risques'))
+        await expect(study.locator('[data-study-gauge]').first()).toBeVisible();
       if (checked.includes('ventes')) {
         await expect(study.getByTestId('study-sales')).toBeVisible();
         // Lot « Quartier » — l'Étude montre exactement les ventes cochées.
@@ -227,39 +232,15 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
     if (checked.includes('ventes')) {
       await test.step('Les ventes : par surface, lisibles, sur une page imprimée', async () => {
         const study = page.getByTestId('market-study');
-        // Mission 163 A — la page des ventes : le titre-conclusion, la fourchette de surface dans
-        // le chapeau, toutes les ventes sur la frise ; les prix écrits ne se chevauchent pas.
+        // Lot « Quartier » (planche Q2) — la page des ventes : le titre-conclusion, la fourchette de
+        // surface, les grands chiffres, le tableau des ventes cochées ; plus de frise dans l'Étude.
         const block = study.locator('[data-study-page="sales"]');
         await expect(block.getByTestId('study-chapter-title')).toContainText(
           /(maisons|appartements) comme (la|le) vôtre se sont vendu(e)?s autour de chez vous/,
         );
         await expect(block).toContainText(/de \d+ à \d[\d\u202f\u00a0]*\u00a0m²/);
-        const sales = await block.evaluate((node) => {
-          const texts = [...node.querySelectorAll('svg text[data-price-label]')].map((t) =>
-            t.getBoundingClientRect(),
-          );
-          const overlaps = texts.some((a, i) =>
-            texts.some(
-              (b, j) =>
-                j > i &&
-                a.left < b.right &&
-                b.left < a.right &&
-                a.top < b.bottom &&
-                b.top < a.bottom,
-            ),
-          );
-          return { labels: texts.length, overlaps };
-        });
-        expect(sales.overlaps).toBe(false);
-        expect(sales.labels).toBeGreaterThan(0);
-        // Correctifs 163 — jamais un prix sur l'axe des années : chaque prix écrit finit au-dessus.
-        const onAxis = await block.evaluate((node) => {
-          const axis = node.querySelector('svg line')!.getBoundingClientRect().top;
-          return [...node.querySelectorAll('svg text[data-price-label]')].some(
-            (label) => label.getBoundingClientRect().bottom > axis,
-          );
-        });
-        expect(onAxis).toBe(false);
+        await expect(block.locator('[data-study-kpis] > div')).toHaveCount(3);
+        await expect(block.locator('svg')).toHaveCount(0);
         // Imprimées, les pages où sont les ventes ne débordent pas de leur feuille A4.
         await page.emulateMedia({ media: 'print' });
         await page.setViewportSize({ width: 794, height: 1123 });
@@ -279,8 +260,8 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
 
     // Mission 163 A — tous les blocs cochés, ventes comprises : les pages dans l'ordre de la maquette
     // M163-fil-conducteur, et imprimée, une page A4 par page. Mission 163 C — Mme Garcia n'a pas de
-    // prix convenu : pas de « Où se place votre prix », 7 pages.
-    await test.step('L’Étude en fil conducteur : 7 pages dans l’ordre, imprimées sans débord', async () => {
+    // prix convenu : pas de « Où se place votre prix ». Lot « Quartier » : une page par bloc coché.
+    await test.step('L’Étude en fil conducteur : les pages dans l’ordre, imprimées sans débord', async () => {
       await page.goto(`/builder/${garcia}/etude-de-marche`);
       await expect(page.getByTestId('market-study')).toBeVisible({ timeout: 60_000 });
       const pages = await page
@@ -293,6 +274,10 @@ test('le quartier coché bloc par bloc, au Live et dans l’Étude de marché', 
           'competitors',
           'competitors',
           'sales',
+          'quartier',
+          'quartier',
+          'quartier',
+          'quartier',
           'quartier',
           'next',
         ]);

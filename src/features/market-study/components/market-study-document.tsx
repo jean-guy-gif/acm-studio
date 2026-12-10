@@ -9,7 +9,9 @@ import type {
   MarketStudyStory,
   StudyBand,
   StudyCard,
-  StudyTile,
+  StudyKpi,
+  StudyQuartierPage,
+  StudyQuartierRow,
 } from '@/features/market-study/types';
 import { NeighbourhoodLinkBlock } from '@/features/neighbourhood-link/components/neighbourhood-link-block';
 import { rankingChunks } from '@/features/market-study/services/study-story';
@@ -57,6 +59,23 @@ function Page({
 type Printed = { printed?: boolean };
 const tid = (printed: boolean | undefined, id: string) => (printed ? undefined : id);
 
+// Lot « Quartier » (planches Q2, Q3) — les grands chiffres d'un bandeau, la mise en page de ceux du
+// résumé.
+function Kpis({ kpis }: { kpis: StudyKpi[] }) {
+  return (
+    <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4" data-study-kpis="">
+      {kpis.map((kpi) => (
+        <div key={`${kpi.value}-${kpi.label}`}>
+          <div className="font-title text-4xl leading-none font-bold text-zinc-900">
+            {kpi.value}
+          </div>
+          <div className="mt-1 text-xs text-zinc-600">{kpi.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Band({ band, children, printed }: { band: StudyBand; children?: ReactNode } & Printed) {
   return (
     <header className="flex flex-col bg-zinc-100 px-5 pt-7 pb-5 sm:px-8 print:px-[14mm] print:pt-[9mm] print:pb-[6mm]">
@@ -74,6 +93,8 @@ function Band({ band, children, printed }: { band: StudyBand; children?: ReactNo
       {band.lead ? (
         <p className="mt-2.5 max-w-[165mm] text-[0.95rem] text-zinc-700">{band.lead}</p>
       ) : null}
+      {band.kpis && band.kpis.length > 0 ? <Kpis kpis={band.kpis} /> : null}
+      {band.note ? <p className="mt-3 text-xs text-zinc-600">{band.note}</p> : null}
       {children}
     </header>
   );
@@ -214,141 +235,6 @@ function CompetitorCard({
   );
 }
 
-// La frise des ventes réelles : toutes les ventes en points, les ventes retenues numérotées comme
-// le tableau ; seuls le prix le plus bas et le plus haut s'écrivent. Aucune moyenne (M159).
-// Deux largeurs de dessin : 640 pour l'écran large et l'A4, 360 pour le téléphone, où les textes
-// gardent leur taille lisible.
-export function SalesFrise({
-  sales,
-  width,
-  className,
-  printed,
-}: {
-  sales: NonNullable<MarketStudyStory['sales']>;
-  width: number;
-  className: string;
-} & Printed) {
-  const height = width < 500 ? 210 : 190;
-  const left = 30;
-  const right = 20;
-  const top = 24;
-  const bottom = 30;
-  const time = (month: string) => {
-    const [year, mm] = month.split('-').map(Number);
-    return (year ?? 0) + ((mm ?? 1) - 0.5) / 12;
-  };
-  const times = sales.points.map((point) => time(point.month));
-  const first = Math.floor(Math.min(...times));
-  const last = Math.floor(Math.max(...times)) + 1;
-  const prices = sales.points.map((point) => point.price);
-  const lo = Math.min(...prices);
-  const hi = Math.max(...prices);
-  const x = (value: number) => left + ((value - first) / (last - first)) * (width - left - right);
-  const base = height - bottom;
-  // Correctifs 163 — le point le plus bas reste au-dessus de l'axe des années, son prix aussi :
-  // jamais un prix écrit sur l'axe (retour de Jean-Guy, 23/11).
-  const floor = base - 18;
-  const y = (price: number) =>
-    hi === lo ? (top + floor) / 2 : top + (1 - (price - lo) / (hi - lo)) * (floor - top);
-  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  const lowest = sales.points.findIndex((point) => point.price === lo);
-  const highest = sales.points.findIndex((point) => point.price === hi);
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className={`h-auto w-full text-brand-deep ${className}`}
-      role="img"
-      data-testid={tid(printed, 'study-sales-frise')}
-    >
-      <line x1={left} x2={width - right} y1={base} y2={base} stroke="#9aa7b1" />
-      {years.map((year) => (
-        <g key={year}>
-          <line x1={x(year)} x2={x(year)} y1={base} y2={base + 5} stroke="#9aa7b1" />
-          <text x={x(year)} y={base + 18} textAnchor="middle" fontSize={10} fill="#4b5964">
-            {year}
-          </text>
-        </g>
-      ))}
-      {sales.points.map((point, i) =>
-        point.mark == null ? (
-          <g key={i}>
-            <line
-              x1={x(time(point.month))}
-              x2={x(time(point.month))}
-              y1={y(point.price)}
-              y2={base}
-              stroke="#d5dbe0"
-            />
-            <circle
-              cx={x(time(point.month))}
-              cy={y(point.price)}
-              r={4}
-              fill="#fff"
-              stroke="#9aa7b1"
-              strokeWidth={1.5}
-            />
-          </g>
-        ) : null,
-      )}
-      {sales.points.map((point, i) =>
-        point.mark != null ? (
-          <g key={i}>
-            <line
-              x1={x(time(point.month))}
-              x2={x(time(point.month))}
-              y1={y(point.price)}
-              y2={base}
-              stroke="currentColor"
-              strokeWidth={1.2}
-            />
-            <circle cx={x(time(point.month))} cy={y(point.price)} r={8} fill="currentColor" />
-            <text
-              x={x(time(point.month))}
-              y={y(point.price) + 3.4}
-              textAnchor="middle"
-              fontSize={9}
-              fontWeight={700}
-              fill="#fff"
-            >
-              {point.mark}
-            </text>
-          </g>
-        ) : null,
-      )}
-      {lowest >= 0 ? (
-        <text
-          data-price-label=""
-          // Près du bord droit, le prix s'écrit à gauche de son point.
-          x={
-            x(time(sales.points[lowest]!.month)) +
-            (x(time(sales.points[lowest]!.month)) > width - 80 ? -11 : 11)
-          }
-          textAnchor={x(time(sales.points[lowest]!.month)) > width - 80 ? 'end' : 'start'}
-          y={y(lo) + 4}
-          fontSize={10}
-          fontWeight={700}
-          fill="#1b2730"
-        >
-          {sales.low}
-        </text>
-      ) : null}
-      {highest >= 0 && highest !== lowest ? (
-        <text
-          data-price-label=""
-          x={x(time(sales.points[highest]!.month))}
-          y={y(hi) - 11}
-          textAnchor="middle"
-          fontSize={10}
-          fontWeight={700}
-          fill="#1b2730"
-        >
-          {sales.high}
-        </text>
-      ) : null}
-    </svg>
-  );
-}
-
 function StudyVerdict({
   subject,
   note,
@@ -471,23 +357,6 @@ function StudyRanking({
       {first ? <RankingReglette subject={subject} /> : null}
       <RankingTable rows={rows} language={language} />
       {last ? <RankingLegend language={language} /> : null}
-    </div>
-  );
-}
-
-function Tile({ tile }: { tile: StudyTile }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-lg border border-zinc-200 px-4 py-3 break-inside-avoid print:gap-0.5 print:py-2">
-      <span className="text-[0.66rem] font-bold tracking-[0.1em] text-brand-deep uppercase">
-        {tile.title}
-      </span>
-      <p className="leading-snug font-bold">{tile.headline}</p>
-      {tile.detail.map((line) => (
-        <p key={line} className="text-sm text-zinc-600 print:text-xs">
-          {line}
-        </p>
-      ))}
-      {tile.source ? <p className={`mt-1 ${source}`}>{tile.source}</p> : null}
     </div>
   );
 }
@@ -638,105 +507,81 @@ function Source({ text }: { text: string }) {
 
 type Sales = NonNullable<MarketStudyStory['sales']>;
 
-function SalesLegend({ sales }: { sales: Sales }) {
-  return (
-    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
-      <span className="flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-full bg-brand-deep" />
-        {sales.legendKept}
-      </span>
-      {sales.legendOthers ? (
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-full border-[1.5px] border-zinc-400 bg-white" />
-          {sales.legendOthers}
-        </span>
-      ) : null}
-    </p>
-  );
-}
-
+// Lot « Quartier » (planche Q2) — les ventes cochées : la date, la rue et sa distance, le bien vendu,
+// le prix ; jamais un numéro de rue ni un prix au m².
 function SalesTable({ sales }: { sales: Sales }) {
   return (
     <div className="break-inside-avoid">
       <h3 className={h3}>{sales.tableTitle}</h3>
-      {sales.tableNote ? <p className="text-sm text-zinc-600">{sales.tableNote}</p> : null}
       <table className="mt-1 w-full border-collapse text-sm">
         <thead className="[display:table-header-group]">
           <tr className="border-b-[1.5px] border-zinc-800 text-left text-[0.66rem] text-zinc-500">
-            <th className="py-1 pr-2" />
-            <th className="py-1 pr-2 font-semibold">{sales.columns.month}</th>
+            <th className="py-1 pr-2 font-semibold">{sales.columns.date}</th>
             <th className="py-1 pr-2 font-semibold max-sm:hidden">{sales.columns.street}</th>
-            <th className="py-1 pr-2 text-right font-semibold">{sales.columns.rooms}</th>
-            <th className="py-1 pr-2 text-right font-semibold">{sales.columns.surface}</th>
-            <th className="py-1 pr-2 text-right font-semibold max-sm:hidden">
-              {sales.columns.distance}
-            </th>
+            <th className="py-1 pr-2 font-semibold">{sales.columns.sold}</th>
             <th className="py-1 text-right font-semibold">{sales.columns.price}</th>
           </tr>
         </thead>
         <tbody>
-          {sales.rows.map((sale) => (
-            <tr key={sale.mark} className="border-b border-zinc-200 break-inside-avoid">
-              <td className="py-1.5 pr-2">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-deep text-[0.65rem] font-bold text-white">
-                  {sale.mark}
-                </span>
+          {sales.rows.map((sale, index) => (
+            <tr key={index} className="border-b border-zinc-200 align-top break-inside-avoid">
+              <td className="py-1.5 pr-2 whitespace-nowrap">{sale.month}</td>
+              <td className="py-1.5 pr-2 max-sm:hidden">
+                {sale.street ?? ''}
+                {sale.distance ? (
+                  <span className="block text-xs text-zinc-500">{sale.distance}</span>
+                ) : null}
               </td>
-              <td className="py-1.5 pr-2">{sale.month}</td>
-              <td className="py-1.5 pr-2 max-sm:hidden">{sale.street ?? ''}</td>
-              <td className="py-1.5 pr-2 text-right">{sale.rooms ?? ''}</td>
-              <td className="py-1.5 pr-2 text-right whitespace-nowrap">{sale.surface ?? ''}</td>
-              <td className="py-1.5 pr-2 text-right whitespace-nowrap max-sm:hidden">
-                {sale.distance ?? ''}
-              </td>
+              <td className="py-1.5 pr-2">{sale.sold}</td>
               <td className="py-1.5 text-right font-bold whitespace-nowrap">{sale.price}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function SalesRead({ sales }: { sales: Sales }) {
-  return (
-    <div className="break-inside-avoid">
-      <h3 className={h3}>{sales.readTitle}</h3>
-      <ol className="mt-1 list-decimal pl-5">
-        {sales.read.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ol>
+      <p className="mt-2 text-xs text-zinc-600">◆ {sales.note}</p>
     </div>
   );
 }
 
 type Quartier = NonNullable<MarketStudyStory['quartier']>;
 
-function QuartierTiles({ quartier }: { quartier: Quartier }) {
+// Lot « Quartier » (planche Q3) — une jauge en cases pleines et vides, lisible en noir et blanc :
+// un niveau de risque n'est pas une couleur de marque.
+function Gauge({ gauge }: { gauge: NonNullable<StudyQuartierRow['gauge']> }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {quartier.planning ? <Tile tile={quartier.planning} /> : null}
-      {quartier.permits ? <Tile tile={quartier.permits} /> : null}
-    </div>
+    <span className="flex items-center gap-1" data-study-gauge={gauge.value}>
+      {Array.from({ length: gauge.max }, (_, i) => (
+        <i
+          key={i}
+          className={`inline-block h-2.5 w-7 rounded-sm border-[1.5px] border-zinc-800 ${
+            i < gauge.value ? 'bg-zinc-800' : 'bg-white'
+          }`}
+        />
+      ))}
+      <b className="ml-1.5 text-sm">{gauge.label}</b>
+    </span>
   );
 }
 
-function QuartierRisks({ risks }: { risks: NonNullable<Quartier['risks']> }) {
+function QuartierRows({ page }: { page: StudyQuartierPage }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 px-4 py-3 break-inside-avoid print:gap-1 print:py-2">
-      <span className="text-[0.66rem] font-bold tracking-[0.1em] text-brand-deep uppercase">
-        {risks.title}
-      </span>
-      <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 print:gap-y-1">
-        {risks.cells.map((cell) => (
-          <div key={cell.title} className="border-b border-zinc-200 pb-1.5 print:pb-1">
-            <div className="font-bold print:text-sm">{cell.title}</div>
-            <div className="text-sm text-zinc-600 print:text-xs">{cell.text}</div>
+    <div className="break-inside-avoid">
+      {page.heading ? <h3 className={h3}>{page.heading}</h3> : null}
+      <div className="mt-1 flex flex-col">
+        {page.rows.map((row, index) => (
+          <div
+            key={index}
+            className="grid grid-cols-1 gap-x-4 border-b border-zinc-200 py-2 text-sm sm:grid-cols-[45mm_1fr]"
+          >
+            <div className="font-bold">{row.title}</div>
+            <div className="flex flex-col gap-0.5">
+              {row.gauge ? <Gauge gauge={row.gauge} /> : null}
+              <span className="text-zinc-700">{row.text}</span>
+              {row.scale ? <span className="text-xs text-zinc-500">{row.scale}</span> : null}
+            </div>
           </div>
         ))}
       </div>
-      <p className={source}>{risks.source}</p>
     </div>
   );
 }
@@ -753,34 +598,6 @@ function QuartierTalk({ quartier }: { quartier: Quartier }) {
         ))}
       </ol>
     </div>
-  );
-}
-
-// La copropriété et Vivre ici côte à côte : la page tient sur une feuille.
-function QuartierExtra({ quartier, vivreIci }: { quartier: Quartier; vivreIci: ReactNode }) {
-  return quartier.condominium && vivreIci ? (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Tile tile={quartier.condominium} />
-      {vivreIci}
-    </div>
-  ) : (
-    <>
-      {quartier.condominium ? <Tile tile={quartier.condominium} /> : null}
-      {vivreIci}
-    </>
-  );
-}
-
-function QuartierEnd({
-  story,
-  quartier,
-  printed,
-}: { story: MarketStudyStory; quartier: Quartier } & Printed) {
-  return (
-    <>
-      {quartier.avis ? <Avis story={story} text={quartier.avis} printed={printed} /> : null}
-      <p className={source}>{quartier.frozen}</p>
-    </>
   );
 }
 
@@ -970,9 +787,6 @@ export function MarketStudyDocument({ document }: DocumentProps) {
   const vivreIci = document.neighbourhood ? (
     <NeighbourhoodLinkBlock link={document.neighbourhood} language={language} />
   ) : null;
-  const quartierEnd = story.quartier ? (
-    <QuartierEnd story={story} quartier={story.quartier} />
-  ) : null;
 
   return (
     <article
@@ -1032,16 +846,12 @@ export function MarketStudyDocument({ document }: DocumentProps) {
             ))
           : null}
 
-        {/* 02 · Les ventes réelles : toutes sur la frise, les ventes retenues numérotées et listées. */}
+        {/* 02 · Les ventes réelles (planche Q2) : les grands chiffres, les ventes cochées. */}
         {story.sales ? (
           <Page name="sales">
             <Band band={story.sales.band} />
             <div className={pageBody} data-testid="study-sales">
-              <SalesFrise sales={story.sales} width={640} className="block max-sm:hidden" />
-              <SalesFrise sales={story.sales} width={360} className="hidden max-sm:block" />
-              <SalesLegend sales={story.sales} />
               <SalesTable sales={story.sales} />
-              <SalesRead sales={story.sales} />
               <Avis story={story} text={story.sales.avis} />
               <Source text={story.sales.source} />
             </div>
@@ -1076,42 +886,26 @@ export function MarketStudyDocument({ document }: DocumentProps) {
             ))
           : null}
 
-        {/* 04 · Ce que votre acheteur demandera : le quartier, à la fin. */}
-        {story.quartier ? (
-          <Page name="quartier">
-            <Band band={story.quartier.band} />
-            <div
-              className={pageBody.replace('print:gap-3', 'print:gap-2')}
-              data-testid="study-quartier"
-            >
-              {story.quartier.planning || story.quartier.permits ? (
-                <QuartierTiles quartier={story.quartier} />
-              ) : null}
-              {story.quartier.risks ? <QuartierRisks risks={story.quartier.risks} /> : null}
-              {story.quartier.split ? (
-                story.quartier.condominium ? (
-                  <Tile tile={story.quartier.condominium} />
-                ) : null
-              ) : (
-                <>
-                  <QuartierTalk quartier={story.quartier} />
-                  <QuartierExtra quartier={story.quartier} vivreIci={vivreIci} />
-                  {quartierEnd}
-                </>
-              )}
-            </div>
-          </Page>
-        ) : null}
-        {/* Trop long pour une feuille : la suite du quartier sur une seconde page. */}
-        {story.quartier?.split ? (
-          <Page name="quartier">
-            <div className={pageBody}>
-              <QuartierTalk quartier={story.quartier} />
-              {vivreIci}
-              {quartierEnd}
-            </div>
-          </Page>
-        ) : null}
+        {/* 04 · Ce que votre acheteur demandera (planches Q2, Q3) : une page par bloc coché, le
+            lien « Vivre ici » sur la dernière. */}
+        {story.quartier
+          ? story.quartier.pages.map((page, index, pages) => (
+              <Page key={page.block} name="quartier">
+                <Band band={page.band} />
+                <div
+                  className={pageBody}
+                  data-testid={index === 0 ? 'study-quartier' : undefined}
+                  data-study-block={page.block}
+                >
+                  {page.rows.length > 0 ? <QuartierRows page={page} /> : null}
+                  {page.talk ? <QuartierTalk quartier={story.quartier!} /> : null}
+                  {index === pages.length - 1 ? vivreIci : null}
+                  {page.avis ? <Avis story={story} text={page.avis} /> : null}
+                  <Source text={page.source} />
+                </div>
+              </Page>
+            ))
+          : null}
 
         {/* La suite : trois étapes, les papiers, ses questions, le conseiller, les sources. */}
         <Page name="next">
@@ -1182,7 +976,7 @@ function PrintedStudy({ document, vivreIci }: DocumentProps & { vivreIci: ReactN
                 ? story.sales?.band
                 : u.chapter === 'ranking'
                   ? story.ranking?.band
-                  : story.quartier?.band;
+                  : story.quartier?.pages[u.index ?? 0]?.band;
           if (band) out.push(unit(key, u, <Band band={band} printed />, false));
           break;
         }
@@ -1222,30 +1016,19 @@ function PrintedStudy({ document, vivreIci }: DocumentProps & { vivreIci: ReactN
                 <Avis story={story} text={story.ranking.avis} printed />
                 <Source text={story.ranking.source} />
               </>
-            ) : story.quartier ? (
-              <QuartierEnd story={story} quartier={story.quartier} printed />
+            ) : u.chapter === 'quartier' && story.quartier?.pages[u.index ?? 0] ? (
+              <>
+                {story.quartier.pages[u.index ?? 0]!.avis ? (
+                  <Avis story={story} text={story.quartier.pages[u.index ?? 0]!.avis!} printed />
+                ) : null}
+                <Source text={story.quartier.pages[u.index ?? 0]!.source} />
+              </>
             ) : null;
           out.push(unit(key, u, <div className="flex flex-col gap-[3mm]">{content}</div>));
           break;
         }
-        case 'sales-frise':
-          if (story.sales)
-            out.push(
-              unit(
-                key,
-                u,
-                <div className="flex flex-col gap-[3mm]">
-                  <SalesFrise sales={story.sales} width={640} className="block" printed />
-                  <SalesLegend sales={story.sales} />
-                </div>,
-              ),
-            );
-          break;
         case 'sales-table':
           if (story.sales) out.push(unit(key, u, <SalesTable sales={story.sales} />));
-          break;
-        case 'sales-read':
-          if (story.sales) out.push(unit(key, u, <SalesRead sales={story.sales} />));
           break;
         case 'ranking-head':
           if (story.ranking && ranking.subject)
@@ -1289,27 +1072,16 @@ function PrintedStudy({ document, vivreIci }: DocumentProps & { vivreIci: ReactN
         case 'ranking-legend':
           out.push(unit(key, u, <RankingLegend language={language} printed />));
           break;
-        case 'quartier-tiles':
-          if (story.quartier) out.push(unit(key, u, <QuartierTiles quartier={story.quartier} />));
+        case 'quartier-rows': {
+          const page = story.quartier?.pages[u.index ?? 0];
+          if (page) out.push(unit(key, u, <QuartierRows page={page} />));
           break;
-        case 'quartier-risks':
-          if (story.quartier?.risks)
-            out.push(unit(key, u, <QuartierRisks risks={story.quartier.risks} />));
-          break;
+        }
         case 'quartier-talk':
           if (story.quartier) out.push(unit(key, u, <QuartierTalk quartier={story.quartier} />));
           break;
         case 'quartier-extra':
-          if (story.quartier)
-            out.push(
-              unit(
-                key,
-                u,
-                <div className="flex flex-col gap-[3mm]">
-                  <QuartierExtra quartier={story.quartier} vivreIci={vivreIci} />
-                </div>,
-              ),
-            );
+          out.push(unit(key, u, vivreIci));
           break;
         case 'next-head':
           out.push(unit(key, u, <NextHead story={story} printed />, false));
