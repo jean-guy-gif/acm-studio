@@ -63,3 +63,13 @@ describe('le guide de prise en main : la ligne des portails', () => {
     expect(guide).toContain(`« ${BUDGET_REACHED_LABEL.replace(/\s+/g, ' ')} »`);
   });
 });
+
+// Lot « Guide » (Jean-Guy, 11/12) — l'adresse de l'outil est le nom de domaine d'ACM Studio, celui
+// que portent les liens depuis la bascule du 10/12 ; l'ancienne adresse marche toujours, le guide
+// ne la donne plus.
+describe('le guide de prise en main : l’adresse de l’outil', () => {
+  it('est acm.myacademia.ai', () => {
+    expect(guide).toContain('L’adresse de l’outil : acm.myacademia.ai.');
+    expect(guide).not.toContain('vercel.app');
+  });
+});

@@ -83,6 +83,10 @@ de commencer. Ce qui devient une règle produit va dans `docs/DECISIONS.md` ; ic
 
 ## La démo et les tests
 
+- 10/12 · Ouvrir l'annonce · Aucune spec ne montre une carte de Prospection hors démo avec une
+  annonce : les concurrents du parcours sont saisis sans annonce, et celles de la démo ont un hôte
+  qui ne se résout pas (M114). Un geste qui dépend d'une vraie annonce sur ces cartes se prouve
+  par le rendu du composant (`renderToStaticMarkup`) et se regarde en production, sans cliquer.
 - 05/11 · M129 · Une recherche des nouveaux venus par point : des rendus faits À LA MAIN sur le
   dossier de Mougins (mise à jour, recherche, retenue) font tomber l'e2e démo suivant à la l.641
   (`newcomers-proposal` introuvable), qui réutilise les dossiers existants. Les rendus se font
