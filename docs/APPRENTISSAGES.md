@@ -1372,6 +1372,11 @@ privileges for role postgres grant execute on functions to public` (sans schéma
   en `overflow: hidden` coupe sans le dire. Prettier reformate le HTML sans changer le rendu
   (pages comparées au pixel près).
 
+- 11/12 · Lot Guide · Changer un mot du guide : `prettier --write` sur le HTML d'abord (la ligne
+  raccourcie se rewrappe, sinon `format:check` échoue), puis `npm run guide:pdf` ; la preuve que
+  rien d'autre ne change est `pdftotext -layout` de l'ancien PDF (`git show HEAD:…`) et du nouveau,
+  comparés : seule la phrase changée diffère.
+
 ## L'atelier et les hooks
 
 - 10/12 · Bascule des liens · `atelier/cartes.test.mjs` (« la dernière fusion se lit par
